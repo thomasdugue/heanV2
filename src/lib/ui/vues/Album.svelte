@@ -11,6 +11,9 @@
   // ⚠️ Un cas de contraste connu reste sous le seuil : la ligne sélectionnée, où le voile
   // `glass-hi` se superpose à la partie la plus claire du bandeau. Le correctif n'est pas le
   // gris mais l'opacité du bandeau — décision ouverte.
+  import BadgeQualite from '../composants/BadgeQualite.svelte';
+  import BarreOutils from '../coquille/BarreOutils.svelte';
+  import FicheTechnique from '../composants/FicheTechnique.svelte';
   import LignePiste from '../composants/LignePiste.svelte';
   import Pochette from '../composants/Pochette.svelte';
   import Bouton from '../composants/Bouton.svelte';
@@ -18,11 +21,13 @@
   import { bibliotheque } from '../../library/etat';
   import { estFavorite } from '../../library/collections.svelte';
   import { grouperEnAlbums } from '../../library/groupement';
-  import { allerALArtiste } from '../../etat/vue.svelte';
+  import { allerALArtiste, peutRevenir, revenir } from '../../etat/vue.svelte';
+  import { ouvrirLePanneau } from '../../etat/panneau.svelte';
+  import { ouvrirLeRetour } from '../../etat/retour.svelte';
   import { ambianceDe, variablesDAmbiance, SANS_POCHETTE, type Ambiance } from '../couleur';
   import { pochetteDAlbum } from '../../library/pochettes';
   import { gestes } from '../gestes';
-  import { compte, duree } from '../affichage';
+  import { compte, duree, frequence } from '../affichage';
 
   interface Props {
     cle: string;
@@ -31,11 +36,63 @@
 
   let { cle, enLecture }: Props = $props();
 
+  let saisie = $state('');
+
   const album = $derived(grouperEnAlbums(bibliotheque.pistes).find((a) => a.cle === cle));
   const pistes = $derived(album?.pistes ?? []);
   const artiste = $derived(pistes[0]?.album_artiste?.trim() || pistes[0]?.artiste || '');
   const annee = $derived(pistes.find((p) => p.annee !== null)?.annee ?? null);
   const total = $derived(pistes.reduce((n, p) => n + p.duree_ms, 0));
+
+  /** La meilleure qualité du disque : celle que le badge annonce. Un album en 24/192 avec une
+   *  piste bonus en 16/44,1 reste un disque haute résolution. */
+  const sommet = $derived.by(() => {
+    let hz = 0;
+    let bits = 0;
+    for (const p of pistes) {
+      const h = p.echantillonnage ?? 0;
+      if (h > hz || (h === hz && (p.bits ?? 0) > bits)) {
+        hz = h;
+        bits = Math.max(bits, p.bits ?? 0);
+      }
+    }
+    return { hz, bits };
+  });
+
+  /** Ce que la colonne de droite dit. Une valeur inconnue ne fait pas de ligne (voir
+   *  `FicheTechnique`) : on n'écrit jamais « — » pour meubler. */
+  const fiche = $derived.by(() => {
+    const p = pistes[0];
+    const formats = [...new Set(pistes.map((t) => t.format.toUpperCase()))].join(', ');
+    const debits = pistes.map((t) => t.debit ?? 0).filter((d) => d > 0);
+    const moyen = debits.length > 0 ? Math.round(debits.reduce((a, b) => a + b, 0) / debits.length) : 0;
+    const distantes = pistes.filter((t) => t.path.startsWith('smb://')).length;
+    return [
+      {
+        titre: 'Album',
+        paires: [
+          { cle: 'Artist', valeur: artiste },
+          ...(annee !== null ? [{ cle: 'Year', valeur: String(annee) }] : []),
+          ...(p?.genre ? [{ cle: 'Genre', valeur: p.genre }] : []),
+          { cle: 'Tracks', valeur: String(pistes.length) },
+          { cle: 'Duration', valeur: duree(total) },
+        ],
+      },
+      {
+        titre: 'Files',
+        paires: [
+          ...(formats !== '' ? [{ cle: 'Format', valeur: formats }] : []),
+          ...(sommet.bits > 0 ? [{ cle: 'Bit depth', valeur: `${sommet.bits} bit` }] : []),
+          ...(sommet.hz > 0 ? [{ cle: 'Sample rate', valeur: frequence(sommet.hz) }] : []),
+          ...(moyen > 0 ? [{ cle: 'Avg. bitrate', valeur: `${moyen} kbps` }] : []),
+          {
+            cle: 'Source',
+            valeur: distantes === pistes.length ? 'Network share' : distantes === 0 ? 'This Mac' : 'Mixed',
+          },
+        ],
+      },
+    ];
+  });
 
   let ambiance = $state<Ambiance>(SANS_POCHETTE);
 
@@ -79,6 +136,26 @@
     <div class="bandeau" aria-hidden="true"></div>
     <span class="filigrane" aria-hidden="true">{album.nom}</span>
 
+    <div class="outils">
+      <BarreOutils
+        id="q-album"
+        invite="Search tracks, albums, artists"
+        bind:valeur={saisie}
+        onreglages={() => ouvrirLePanneau('reglages')}
+        onretour={ouvrirLeRetour}
+      />
+    </div>
+
+    {#if peutRevenir()}
+      <!-- Le retour de la planche. Il n'existait pas : l'application tenait déjà une pile de
+           navigation que rien à l'écran ne permettait de remonter. -->
+      <button type="button" class="retour" title="Back" aria-label="Back" onclick={revenir}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m15 18-6-6 6-6" />
+        </svg>
+      </button>
+    {/if}
+
     <header>
       <Pochette cle={album.cle} genre="album" chemins={pistes.map((p) => p.path)} taille={180} nom={album.nom} />
       <div class="textes">
@@ -87,7 +164,12 @@
         <p class="meta">
           <button type="button" class="lien" onclick={() => allerALArtiste({ nom: artiste })}>{artiste}</button>
           {#if annee !== null}<span class="pt">·</span><span>{annee}</span>{/if}
-          <span class="pt">·</span><span>{compte(pistes.length, 'track')}</span>
+        </p>
+        <p class="meta">
+          {#if sommet.hz > 0}
+            <BadgeQualite bits={sommet.bits > 0 ? sommet.bits : null} echantillonnage={sommet.hz} forme="longue" />
+          {/if}
+          <span>{compte(pistes.length, 'track')}</span>
           <span class="pt">·</span><span>{duree(total)}</span>
         </p>
         <div class="actions">
@@ -101,16 +183,23 @@
       </div>
     </header>
 
-    <div class="liste" onclick={auGeste} role="presentation">
-      {#each pistes as piste, i (piste.path)}
-        <LignePiste
-          {piste}
-          numero={piste.piste}
-          index={i}
-          enLecture={piste.path === enLecture}
-          favorite={estFavorite(piste.path)}
-        />
-      {/each}
+    <!-- La liste et la fiche côte à côte, et qui s'empilent sous 900 px : `flex-wrap` avec
+         `420px` de base pour la liste, comme la planche. -->
+    <div class="corps">
+      <section class="liste" aria-label="Album tracks" onclick={auGeste} role="presentation">
+        {#each pistes as piste, i (piste.path)}
+          <LignePiste
+            {piste}
+            numero={piste.piste}
+            index={i}
+            enLecture={piste.path === enLecture}
+            favorite={estFavorite(piste.path)}
+            avecArtiste={false}
+          />
+        {/each}
+      </section>
+
+      <FicheTechnique sections={fiche} />
     </div>
   </div>
 {/if}
@@ -164,11 +253,55 @@
     -webkit-text-fill-color: transparent;
   }
 
+  .outils {
+    padding: var(--sp-lg) 30px 0;
+  }
+
+  .retour {
+    position: absolute;
+    top: 76px;
+    left: 30px;
+    z-index: 2;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--glass-border);
+    color: var(--color-text-muted);
+    transition:
+      color var(--transition-fast),
+      border-color var(--transition-fast),
+      background-color var(--transition-fast);
+  }
+
+  .retour svg { width: 16px; height: 16px; }
+
+  .retour:hover {
+    color: var(--color-text);
+    background: var(--glass-md);
+    border-color: var(--glass-hi);
+  }
+
   header {
     display: flex;
     align-items: flex-end;
     gap: var(--sp-xl);
-    padding: 120px var(--sp-xl) var(--sp-xl);
+    padding: 64px 30px var(--sp-xl);
+  }
+
+  .corps {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--sp-2xl);
+    padding: 0 30px;
+  }
+
+  .liste {
+    flex: 999 1 420px;
+    min-width: 0;
   }
 
   .textes {

@@ -33,6 +33,7 @@
   import * as col from './lib/library/collections.svelte';
   import * as lecture from './lib/etat/lecture.svelte';
   import { ouvrirLePanneau, panneauOuvert } from './lib/etat/panneau.svelte';
+  import { fermerLeRetour, retourOuvert } from './lib/etat/retour.svelte';
   import { aller, oublierLaPlaylist } from './lib/etat/vue.svelte';
   import { ajouterALaFile, file, retirerDeLaFile } from './lib/etat/file.svelte';
   import { brancherLesGestes, type CibleDeMenu } from './lib/ui/gestes';
@@ -59,7 +60,6 @@
   // verre (`backdrop-filter`) devient le bloc conteneur de ses descendants en
   // `position: fixed`, donc la modale s'y retrouvait centrée dans 360 px — vu à l'écran.
   let ajoutDeSource = $state(false);
-  let retourDeBeta = $state(false);
   /** Les clés d'album les plus récemment entrées en bibliothèque. Elles viennent de la BASE
    *  (`ajoutee_le`) : la date d'entrée n'est pas sur la piste, donc rien ne peut la deviner. */
   let recemment = $state.raw<readonly string[]>([]);
@@ -225,7 +225,6 @@
       {recemment}
       piste={pisteCourante}
       onjouerPause={() => void lecture.jouerOuPause()}
-      onretour={() => (retourDeBeta = true)}
       onrenommerPlaylist={(id) => {
         const p = col.playlistParId(id);
         if (p) demande = { genre: 'renommer', id: p.id, nom: p.nom };
@@ -323,12 +322,12 @@
   />
 {/if}
 
-{#if retourDeBeta}
+{#if retourOuvert()}
   <ModaleRetour
     {etat}
     {version}
     pistes={bibliotheque.pistes.length}
-    onfermer={() => (retourDeBeta = false)}
+    onfermer={fermerLeRetour}
     onenvoye={(m) => poserUnAvis(m)}
   />
 {/if}

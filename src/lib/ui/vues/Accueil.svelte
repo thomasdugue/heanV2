@@ -32,6 +32,7 @@
   import { albumsRecents } from '../ecoutes.svelte';
   import { aller, allerALAlbum } from '../../etat/vue.svelte';
   import { ouvrirLePanneau } from '../../etat/panneau.svelte';
+  import { ouvrirLeRetour } from '../../etat/retour.svelte';
   import { gestes } from '../gestes';
   import type { EtatLecture, Track } from '../../../ipc/client';
 
@@ -43,11 +44,9 @@
     /** Les clés d'album les plus récemment entrées en bibliothèque, venues de la base. */
     recemment?: readonly string[];
     onjouerPause: () => void;
-    /** « Give feedback » : la modale est posée par `App.svelte` (INV-31). */
-    onretour: () => void;
   }
 
-  let { etat, piste, erreur = null, recemment = [], onjouerPause, onretour }: Props = $props();
+  let { etat, piste, erreur = null, recemment = [], onjouerPause }: Props = $props();
 
   const albums = $derived(grouperEnAlbums(bibliotheque.pistes));
   const parCle = $derived(new Map(albums.map((a) => [a.cle, a])));
@@ -85,7 +84,7 @@
 <div class="accueil">
   <EnteteAccueil
     onreglages={() => ouvrirLePanneau('reglages')}
-    {onretour}
+    onretour={ouvrirLeRetour}
     onchoisir={(t) => {
       if (t.cible.nom === 'album') aller({ nom: 'album', cle: t.cible.cle });
       else if (t.cible.nom === 'artiste') aller({ nom: 'artiste', artiste: t.cible.artiste });

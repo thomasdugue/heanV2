@@ -30,6 +30,11 @@
     /** `retirer` ajoute une troisième action : retirer de la file ou de cette playlist.
      *  Un menu dit le verbe du lieu où il s'ouvre, et V1 ne le faisait pas. */
     avecRetrait?: boolean;
+    /** La colonne « Album ». La planche `Pistes` l'a, la planche `Album` non — sur la page
+     *  d'un disque, répéter son nom douze fois ne dit rien. */
+    avecAlbum?: boolean;
+    /** La colonne « Artist ». Même raison : sur la page d'un disque, elle est déjà en titre. */
+    avecArtiste?: boolean;
   }
 
   let {
@@ -40,11 +45,15 @@
     favorite = false,
     index,
     avecRetrait = false,
+    avecAlbum = false,
+    avecArtiste = true,
   }: Props = $props();
 </script>
 
 <div
   class="ligne"
+  class:avecAlbum
+  class:sansArtiste={!avecArtiste}
   class:enLecture
   class:selectionnee
   data-index={index}
@@ -74,7 +83,8 @@
   {/if}
 
   <span class="titre">{piste.titre}</span>
-  <span class="artiste">{piste.artiste}</span>
+  {#if avecArtiste}<span class="artiste">{piste.artiste}</span>{/if}
+  {#if avecAlbum}<span class="artiste">{piste.album}</span>{/if}
   <BadgeQualite bits={piste.bits} echantillonnage={piste.echantillonnage} />
   <span class="duree">{duree(piste.duree_ms)}</span>
 
@@ -105,17 +115,26 @@
 <style>
   .ligne {
     display: grid;
-    /* La colonne d'actions fait 84 px et non 60 : trois boutons de 24 et deux écarts de 4.
-       C'est le prix du déclencheur visible de menu contextuel. */
-    grid-template-columns: 22px 28px minmax(0, 1fr) 170px 92px 52px 84px;
+    /* Les colonnes de la planche `Pistes` : `22px 24px 1fr 150px 150px 124px 52px 84px`.
+       Celle des actions fait 84 px et non 60 : trois boutons de 24 et deux écarts de 4, le
+       prix du déclencheur visible de menu contextuel. */
+    grid-template-columns: 22px 24px minmax(0, 1fr) 150px 124px 52px 84px;
     align-items: center;
     gap: 14px;
-    padding: 0 var(--sp-lg);
+    padding: 0 var(--sp-base);
     /* 48 px, et ce n'est pas négociable : la vue Pistes calcule ses positions dessus. */
     height: 48px;
     box-sizing: border-box;
     cursor: pointer;
     border-left: 3px solid transparent;
+  }
+
+  .ligne.avecAlbum {
+    grid-template-columns: 22px 24px minmax(0, 1fr) 150px 150px 124px 52px 84px;
+  }
+
+  .ligne.sansArtiste {
+    grid-template-columns: 22px 24px minmax(0, 1fr) 124px 52px 84px;
   }
 
   /* Un survol de ligne est un VOILE, jamais une couleur. V1 posait un gris opaque, ce qui

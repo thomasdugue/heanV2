@@ -6,16 +6,20 @@
   //
   // **La section des pistes isolées fait toute la largeur** (V010). En V1 elle héritait d'une
   // grille et se retrouvait coincée dans une colonne.
+  import BarreOutils from '../coquille/BarreOutils.svelte';
   import CarteAlbum from '../composants/CarteAlbum.svelte';
+  import Pochette from '../composants/Pochette.svelte';
   import LignePiste from '../composants/LignePiste.svelte';
   import Bouton from '../composants/Bouton.svelte';
   import EtatVide from '../composants/EtatVide.svelte';
   import { bibliotheque } from '../../library/etat';
   import { estFavorite } from '../../library/collections.svelte';
   import { grouperParArtiste } from '../../library/groupement';
-  import { allerALAlbum } from '../../etat/vue.svelte';
+  import { allerALAlbum, peutRevenir, revenir } from '../../etat/vue.svelte';
+  import { ouvrirLePanneau } from '../../etat/panneau.svelte';
+  import { ouvrirLeRetour } from '../../etat/retour.svelte';
   import { gestes } from '../gestes';
-  import { compte } from '../affichage';
+  import { duree } from '../affichage';
 
   interface Props {
     artiste: string;
@@ -24,11 +28,21 @@
 
   let { artiste, enLecture }: Props = $props();
 
+  let saisie = $state('');
+
   const trouve = $derived(grouperParArtiste(bibliotheque.pistes).find((a) => a.nom === artiste));
   const albums = $derived(trouve?.albums ?? []);
   /** Les pistes dont l'album ne compte qu'un morceau : elles n'ont pas de disque à elles. */
   const isolees = $derived(albums.filter((a) => a.pistes.length === 1).flatMap((a) => a.pistes));
   const vrais = $derived(albums.filter((a) => a.pistes.length > 1));
+  const total = $derived((trouve?.pistes ?? []).reduce((n, p) => n + p.duree_ms, 0));
+
+  /** Les trois nombres de la planche, en colonnes : la valeur au-dessus, l'unité dessous. */
+  const chiffres = $derived([
+    { v: vrais.length.toLocaleString('en-US'), u: vrais.length === 1 ? 'album' : 'albums' },
+    { v: (trouve?.pistes.length ?? 0).toLocaleString('en-US'), u: 'tracks' },
+    { v: duree(total), u: 'total' },
+  ]);
 
   function auClicAlbum(e: MouseEvent): void {
     const carte = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
@@ -59,19 +73,53 @@
   <div class="page">
     <span class="filigrane" aria-hidden="true">{trouve.nom}</span>
 
+    <div class="outils">
+      <BarreOutils
+        id="q-artiste"
+        invite="Search tracks, albums, artists"
+        bind:valeur={saisie}
+        onreglages={() => ouvrirLePanneau('reglages')}
+        onretour={ouvrirLeRetour}
+      />
+    </div>
+
+    {#if peutRevenir()}
+      <button type="button" class="retour" title="Back" aria-label="Back" onclick={revenir}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m15 18-6-6 6-6" />
+        </svg>
+      </button>
+    {/if}
+
     <header>
-      <h1>{trouve.nom}</h1>
-      <p class="meta">
-        {compte(vrais.length, 'album')}
-        <span class="pt">·</span>
-        {compte(trouve.pistes.length, 'track')}
-      </p>
+      <!-- Le rond de la planche : la pochette du premier album, faute de photo d'artiste —
+           rien dans la bibliothèque n'en porte, et V1 faisait déjà ainsi. -->
+      <span class="rond">
+        <Pochette
+          cle={vrais[0]?.cle ?? trouve.nom}
+          genre="album"
+          chemins={vrais[0]?.pistes.map((p) => p.path) ?? []}
+          taille={160}
+          nom={trouve.nom}
+          rayon="50%"
+        />
+      </span>
+      <div class="textes">
+        <span class="sur">Artist</span>
+        <h1>{trouve.nom}</h1>
+        <div class="chiffres">
+          {#each chiffres as c (c.u)}
+            <span class="chiffre"><span class="v">{c.v}</span> <span class="u">{c.u}</span></span>
+          {/each}
+        </div>
       <div class="actions">
         <Bouton variante="primaire" onclick={() => gestes.jouer(trouve.pistes, 0, trouve.nom)}>
           <svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg>
           Play all
         </Bouton>
+        <Bouton onclick={() => gestes.jouer(trouve.pistes, Math.floor(Math.random() * trouve.pistes.length), trouve.nom)}>Shuffle</Bouton>
         <Bouton onclick={() => gestes.ajouterALaFile(trouve.pistes)}>Add to queue</Bouton>
+      </div>
       </div>
     </header>
 
@@ -130,17 +178,99 @@
     -webkit-text-fill-color: transparent;
   }
 
+  .outils {
+    padding: var(--sp-lg) 30px 0;
+  }
+
+  .retour {
+    position: absolute;
+    top: 76px;
+    left: 30px;
+    z-index: 2;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--glass-border);
+    color: var(--color-text-muted);
+    transition:
+      color var(--transition-fast),
+      border-color var(--transition-fast),
+      background-color var(--transition-fast);
+  }
+
+  .retour svg { width: 16px; height: 16px; }
+
+  .retour:hover {
+    color: var(--color-text);
+    background: var(--glass-md);
+    border-color: var(--glass-hi);
+  }
+
   header {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--sp-xl);
+    padding: 64px 30px var(--sp-xl);
+  }
+
+  .rond {
+    display: block;
+    width: 160px;
+    height: 160px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    overflow: hidden;
+  }
+
+  .textes {
     display: flex;
     flex-direction: column;
     gap: var(--sp-sm);
-    padding: 140px var(--sp-xl) var(--sp-xl);
+    min-width: 0;
+  }
+
+  .sur {
+    font-family: var(--font-mono);
+    font-size: var(--fs-caption);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
   }
 
   h1 {
     margin: 0;
+    font-family: var(--font-sans);
     font-size: var(--fs-page-title);
     font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  /* Les trois nombres de la planche : la valeur en clair, l'unité en gris à côté. Ils
+     remplacent la phrase « 18 albums · 214 tracks » parce qu'un nombre qu'on cherche se
+     trouve plus vite dans une colonne que dans une phrase. */
+  .chiffres {
+    display: flex;
+    gap: var(--sp-lg);
+    flex-wrap: wrap;
+  }
+
+  .chiffre .v {
+    font-family: var(--font-mono);
+    font-size: var(--fs-subheading);
+    font-weight: 600;
+    color: var(--color-text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .chiffre .u {
+    font-family: var(--font-mono);
+    font-size: var(--fs-caption);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
   }
 
   h2 {
@@ -153,16 +283,6 @@
     font-weight: 500;
     color: var(--color-text-muted);
   }
-
-  .meta {
-    margin: 0;
-    display: flex;
-    gap: var(--sp-sm);
-    font-size: var(--fs-body);
-    color: var(--color-text-muted);
-  }
-
-  .pt { color: var(--color-text-faint); }
 
   .actions {
     display: flex;

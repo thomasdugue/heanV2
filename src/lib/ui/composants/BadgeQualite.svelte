@@ -18,9 +18,12 @@
     echantillonnage: number | null;
     /** `liste` pour une ligne de piste, `carte` pour un carrousel : même badge, 1 px d'écart. */
     taille?: 'liste' | 'carte';
+    /** `courte` écrit `24/192`, `longue` écrit `24 bit · 192 kHz`. La planche `Albums` emploie
+     *  la longue sur ses cartes, où la place existe et où le mot lève l'ambiguïté. */
+    forme?: 'courte' | 'longue';
   }
 
-  let { bits, echantillonnage, taille = 'liste' }: Props = $props();
+  let { bits, echantillonnage, taille = 'liste', forme = 'courte' }: Props = $props();
 
   /** Le palier, en kHz. C'est la fréquence qui décide du métal, jamais la profondeur. */
   const palier = $derived.by(() => {
@@ -32,10 +35,16 @@
     return 'aucun';
   });
 
-  /** `24/192`, et `192` seul quand la profondeur manque — un MP3 n'en a pas. */
+  /** `24/192`, et `192` seul quand la profondeur manque — un MP3 n'en a pas. En forme longue,
+   *  `44.1` garde sa décimale : c'est la fréquence du CD, et `44` ne la nomme pas. */
   const texte = $derived.by(() => {
-    const khz = echantillonnage === null || echantillonnage <= 0 ? null : Math.round(echantillonnage / 1000);
-    if (khz === null) return bits !== null && bits > 0 ? `${bits} bit` : '—';
+    const hz = echantillonnage ?? 0;
+    if (hz <= 0) return bits !== null && bits > 0 ? `${bits} bit` : '—';
+    if (forme === 'longue') {
+      const khz = Number((hz / 1000).toFixed(1)).toString();
+      return bits !== null && bits > 0 ? `${bits} bit · ${khz} kHz` : `${khz} kHz`;
+    }
+    const khz = Math.round(hz / 1000);
     return bits !== null && bits > 0 ? `${bits}/${khz}` : `${khz}k`;
   });
 </script>

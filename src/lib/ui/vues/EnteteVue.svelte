@@ -1,6 +1,12 @@
 <script lang="ts">
   // L'en-tête d'une vue de bibliothèque : un titre, un compte, et ce qui trie.
   //
+  // **Aux mesures des planches** (relevées le 2026-12-02) : titre à 28 px en 600 avec un
+  // interlettrage de −0,02 em, et le compte SOUS le titre en Geist Mono 11 — pas à côté en
+  // 12. Les planches écrivent « 284 albums · sorted by artist » : le tri appliqué fait partie
+  // de la phrase, parce qu'une liste triée autrement qu'on ne croit est une liste qu'on lit
+  // de travers.
+  //
   // **L'interface est en anglais.** Le menu de tri des Albums et des Artistes était en
   // français en V1 — « Artiste A → Z », « Derniers Ajouts » — au milieu d'une application
   // anglaise. Ce n'est pas un écart assumé, c'est une incohérence de V1 qu'on corrige.
@@ -25,7 +31,7 @@
 <header class="entete">
   <div class="gauche">
     <h1>{titre}</h1>
-    <span class="compte">{compte}</span>
+    <span class="compte">{compte}{#if libelleActif !== ''} · sorted by {libelleActif.toLowerCase()}{/if}</span>
   </div>
 
   <div class="droite">
@@ -33,11 +39,11 @@
 
     {#if tris.length > 0}
       <div class="tri">
-        <button type="button" class="declencheur" aria-expanded={ouvert} onclick={() => (ouvert = !ouvert)}>
-          <span>{libelleActif}</span>
+        <button type="button" class="declencheur" title="Sort" aria-expanded={ouvert} onclick={() => (ouvert = !ouvert)}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="m6 9 6 6 6-6" />
+            <path d="M3 6h18" /><path d="M7 12h10" /><path d="M10 18h4" />
           </svg>
+          <span>Sort</span>
         </button>
         {#if ouvert}
           <ul class="choix" role="listbox" aria-label="Sort by">
@@ -67,30 +73,30 @@
 <style>
   .entete {
     display: flex;
-    align-items: flex-end;
+    align-items: flex-start;
     justify-content: space-between;
     gap: var(--sp-base);
-    padding: var(--sp-xl) var(--sp-xl) var(--sp-base);
   }
 
   .gauche {
-    display: flex;
-    align-items: baseline;
-    gap: var(--sp-md);
     min-width: 0;
   }
 
   h1 {
     margin: 0;
+    font-family: var(--font-sans);
     font-size: var(--fs-page-title);
-    font-weight: 500;
-    letter-spacing: -0.01em;
+    font-weight: 600;
+    letter-spacing: -0.02em;
   }
 
   .compte {
+    display: block;
+    margin: 6px 0 var(--sp-xl);
     font-family: var(--font-mono);
-    font-size: var(--fs-body);
+    font-size: var(--fs-small);
     color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
   }
 
   .droite {
@@ -104,23 +110,31 @@
     position: relative;
   }
 
+  /* Le bouton de tri des planches : bordure `color-border-light`, rayon 6, `8px 14px`, et une
+     icône de trois traits décroissants plutôt qu'un chevron — elle dit « trier », pas
+     « déplier ». */
   .declencheur {
-    height: 28px;
-    padding: 0 var(--sp-md);
     display: flex;
     align-items: center;
     gap: var(--sp-sm);
-    border-radius: var(--radius-md);
-    border: 1px solid var(--glass-hi);
+    padding: var(--sp-sm) 14px;
+    border-radius: 6px;
+    border: 1px solid var(--color-border-light);
+    background: transparent;
     font-size: var(--fs-body);
     color: var(--color-text-muted);
+    transition:
+      color var(--transition-fast),
+      border-color var(--transition-fast),
+      background-color var(--transition-fast);
   }
 
-  .declencheur svg { width: 14px; height: 14px; }
+  .declencheur svg { width: 13px; height: 13px; }
 
   .declencheur:hover {
-    background: var(--glass-md);
+    background: var(--glass-lo);
     color: var(--color-text);
+    border-color: var(--color-accent);
   }
 
   .choix {
@@ -140,19 +154,33 @@
   }
 
   .choix button {
+    position: relative;
     width: 100%;
-    padding: var(--sp-sm) var(--sp-base);
+    padding: var(--sp-sm) 14px var(--sp-sm) 30px;
     text-align: left;
     font-size: var(--fs-label);
-    color: var(--color-text);
+    color: var(--color-text-muted);
     white-space: nowrap;
+    transition:
+      color var(--transition-fast),
+      background-color var(--transition-fast);
   }
 
   .choix button:hover {
-    background: var(--glass-md);
+    background: var(--color-bg-elevated);
+    color: var(--color-text);
   }
 
+  /* La coche des planches, posée à gauche. Elle occupe sa gouttière MÊME quand elle est
+     absente, donc les libellés ne se décalent pas selon le tri choisi. */
   .choix button.actif {
-    color: var(--color-accent);
+    color: var(--color-text);
+    background: var(--color-bg-active);
+  }
+
+  .choix button.actif::before {
+    content: '✓';
+    position: absolute;
+    left: var(--sp-md);
   }
 </style>

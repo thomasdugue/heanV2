@@ -27,8 +27,6 @@
     /** Les clés d'album les plus récemment entrées en bibliothèque, venues de la base. */
     recemment: readonly string[];
     onjouerPause: () => void;
-    /** « Give feedback » : la modale est posée par la coquille (INV-31). */
-    onretour: () => void;
     onrenommerPlaylist: (id: number) => void;
     onsupprimerPlaylist: (id: number) => void;
     onretirerDePlaylist: (id: number, chemin: string) => void;
@@ -40,7 +38,6 @@
     erreur,
     recemment,
     onjouerPause,
-    onretour,
     onrenommerPlaylist,
     onsupprimerPlaylist,
     onretirerDePlaylist,
@@ -52,9 +49,9 @@
 </script>
 
 {#if courante.nom === 'accueil'}
-  <Accueil {etat} {erreur} {recemment} {piste} {onjouerPause} {onretour} />
+  <Accueil {etat} {erreur} {recemment} {piste} {onjouerPause} />
 {:else if courante.nom === 'albums'}
-  <Albums />
+  <Albums {recemment} />
 {:else if courante.nom === 'album'}
   <Album cle={courante.cle} {enLecture} />
 {:else if courante.nom === 'artistes'}

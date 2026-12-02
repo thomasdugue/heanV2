@@ -9,12 +9,16 @@
   // **Le glisser-déposer est manuel** (PLAT-4) : le drag & drop HTML5 ne fonctionne pas dans
   // la WebView. Pour cette passe, le réordonnancement se fait par deux boutons de la ligne —
   // voir le résumé de session : le glissement à la souris est un geste de plus à porter.
+  import BarreOutils from '../coquille/BarreOutils.svelte';
   import LignePiste from '../composants/LignePiste.svelte';
+  import MosaiquePochettes from '../composants/MosaiquePochettes.svelte';
   import Bouton from '../composants/Bouton.svelte';
   import EtatVide from '../composants/EtatVide.svelte';
   import { bibliotheque } from '../../library/etat';
   import { estFavorite, playlistParId } from '../../library/collections.svelte';
   import { gestes } from '../gestes';
+  import { ouvrirLePanneau } from '../../etat/panneau.svelte';
+  import { ouvrirLeRetour } from '../../etat/retour.svelte';
   import { compte, duree } from '../affichage';
 
   interface Props {
@@ -27,14 +31,23 @@
 
   let { id, enLecture, onrenommer, onsupprimer, onretirer }: Props = $props();
 
+  let saisie = $state('');
+
   const playlist = $derived(playlistParId(id));
   /** Les pistes que la bibliothèque connaît encore. Une piste absente — NAS muet, disque
    *  débranché — n'est pas montrée, et elle n'est pas perdue : elle revient avec sa source. */
-  const pistes = $derived(
+  const toutes = $derived(
     (playlist?.pistes ?? []).map((c) => bibliotheque.parChemin.get(c)).filter((p) => p !== undefined),
   );
-  const manquantes = $derived((playlist?.pistes.length ?? 0) - pistes.length);
-  const total = $derived(pistes.reduce((n, p) => n + p.duree_ms, 0));
+  /** Le filtre de la planche : « Search in playlist ». Il ne cherche QUE là-dedans — c'est
+   *  ce qui le distingue du champ de l'accueil, et le texte d'invite le dit. */
+  const pistes = $derived.by(() => {
+    const quoi = saisie.trim().toLowerCase();
+    if (quoi === '') return toutes;
+    return toutes.filter((p) => `${p.titre} ${p.artiste} ${p.album}`.toLowerCase().includes(quoi));
+  });
+  const manquantes = $derived((playlist?.pistes.length ?? 0) - toutes.length);
+  const total = $derived(toutes.reduce((n, p) => n + p.duree_ms, 0));
 
   function auGeste(e: MouseEvent): void {
     const cible = e.target as HTMLElement | null;
@@ -57,7 +70,22 @@
 {#if !playlist}
   <EtatVide titre="This playlist is gone" cause="It may have been deleted from another window." />
 {:else}
+  <div class="outils">
+    <BarreOutils
+      id="q-playlist"
+      invite="Search in playlist"
+      bind:valeur={saisie}
+      onreglages={() => ouvrirLePanneau('reglages')}
+      onretour={ouvrirLeRetour}
+    />
+  </div>
+
   <header>
+    <!-- La mosaïque de quatre pochettes de la planche, en 140 px. C'est la même que celle de
+         la barre latérale, à un facteur près : une seule implémentation (INV-11, INV-12). -->
+    <span class="mosaique">
+      <MosaiquePochettes chemins={playlist.pistes} taille={140} />
+    </span>
     <div class="titre">
       <span class="sur">Playlist</span>
       <h1>{playlist.nom}</h1>
@@ -79,6 +107,8 @@
           <svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg>
           Play
         </Bouton>
+        <Bouton onclick={() => gestes.jouer(pistes, Math.floor(Math.random() * pistes.length), playlist.nom)}>Shuffle</Bouton>
+        <Bouton onclick={() => gestes.ajouterALaFile(pistes)}>Add to queue</Bouton>
       {/if}
       <button type="button" class="ico" aria-label="Rename playlist" title="Rename" onclick={onrenommer}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -95,8 +125,10 @@
 
   {#if pistes.length === 0}
     <EtatVide
-      titre="Nothing in here yet"
-      cause="Right-click a track, an album or an artist and choose « Add to playlist »."
+      titre={saisie.trim() === '' ? 'Nothing in here yet' : 'No track matches'}
+      cause={saisie.trim() === ''
+        ? 'Right-click a track, an album or an artist and choose « Add to playlist », or import an M3U from the sidebar.'
+        : `Nothing in this playlist matches “${saisie.trim()}”.`}
     />
   {:else}
     <div class="liste" onclick={auGeste} role="presentation">
@@ -115,15 +147,28 @@
 {/if}
 
 <style>
+  .outils {
+    padding: var(--sp-lg) 30px 0;
+  }
+
   header {
     display: flex;
     align-items: flex-end;
-    justify-content: space-between;
-    gap: var(--sp-base);
-    padding: var(--sp-xl) var(--sp-xl) var(--sp-base);
+    gap: var(--sp-xl);
+    padding: 26px 30px var(--sp-base);
+  }
+
+  .mosaique {
+    display: block;
+    width: 140px;
+    height: 140px;
+    flex: 0 0 auto;
+    border-radius: var(--radius-md);
+    overflow: hidden;
   }
 
   .titre {
+    flex: 1 1 auto;
     display: flex;
     flex-direction: column;
     gap: var(--sp-xs);

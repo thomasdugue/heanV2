@@ -1,14 +1,14 @@
 <script lang="ts">
-  // La rangée du haut de l'accueil : chercher, donner un retour, ouvrir les réglages.
+  // La recherche de l'accueil : la rangée d'outils, et son panneau de résultats.
   //
-  // **Les trois manquaient.** Le champ de recherche est la première chose que la planche `Main`
-  // pose dans la zone de contenu ; l'engrenage est la deuxième porte vers les réglages, celle
-  // qui est là où l'on regarde ; « Give feedback » est le seul chemin par lequel un testeur
-  // peut dire quelque chose. L'application n'avait aucun des trois.
+  // **Elle n'existait pas.** Le champ de recherche est la première chose que la planche `Main`
+  // pose dans la zone de contenu, et l'application n'en avait aucun — une bibliothèque de
+  // 3 421 pistes ne se parcourait qu'en descendant des listes.
   //
-  // **Le panneau de résultats est posé sur une surface en verre, et il s'en sort.** Il est en
+  // **Le panneau est posé sur une surface en verre, et il s'en sort.** Il est en
   // `position: absolute` dans un parent `relative`, pas en `fixed` : INV-31 ne le concerne donc
   // pas — ce qu'une surface filtrée emprisonne, c'est un descendant `fixed`.
+  import BarreOutils from './BarreOutils.svelte';
   import Pochette from '../composants/Pochette.svelte';
   import { chercher, normaliser, type Trouvaille } from '../../library/recherche';
   import { bibliotheque } from '../../library/etat';
@@ -24,7 +24,6 @@
   let { onreglages, onretour, onchoisir }: Props = $props();
 
   let saisie = $state('');
-  let champ: HTMLInputElement | undefined = $state();
 
   // Le regroupement est fait UNE fois par bibliothèque chargée, pas à chaque frappe : deux
   // `Map` sur 3 421 pistes à chaque caractère, c'est le défaut de V1 qui reconstruisait sa vue
@@ -40,114 +39,48 @@
     // Le champ se vide : laisser la recherche ouverte derrière la page qu'on vient d'ouvrir
     // ferait réapparaître le panneau au moindre clic ailleurs.
     saisie = '';
-    champ?.blur();
     onchoisir(t);
   }
 </script>
 
-<div class="entete">
-  <label class="invisible" for="recherche">Search</label>
-  <span class="enveloppe">
-    <input
-      id="recherche"
-      type="search"
-      placeholder="Search tracks, albums, artists"
-      bind:this={champ}
-      bind:value={saisie}
-      onkeydown={(e) => {
-        // Échap vide le champ au lieu de laisser le navigateur décider : dans une WebView,
-        // le geste natif du champ `search` n'est pas garanti.
-        if (e.key === 'Escape') saisie = '';
-      }}
-    />
-
-    {#if ouvert}
-      <span class="panneau" role="listbox" aria-label="Search results">
-        {#if rien}
-          <span class="aucun">No results for “{saisie.trim()}”</span>
-        {/if}
-        {#each sections as section (section.titre)}
-          <span class="titre-section">{section.titre}</span>
-          {#each section.trouvailles as t (t.titre + t.chemin)}
-            <button type="button" class="resultat" role="option" aria-selected="false" onclick={() => choisir(t)}>
-              <span class="vignette" class:rond={t.rond}>
-                <Pochette
-                  cle={t.cible.nom === 'album' ? t.cible.cle : t.chemin}
-                  genre={t.cible.nom === 'album' ? 'album' : 'piste'}
-                  taille={44}
-                  nom={t.titre}
-                  rayon={t.rond ? '50%' : 'var(--radius-sm)'}
-                />
-              </span>
-              <span class="deux">
-                <span class="l1">{t.titre}</span>
-                <span class="l2">{t.detail}</span>
-              </span>
-            </button>
+<div class="accueil-entete">
+  <BarreOutils invite="Search tracks, albums, artists" bind:valeur={saisie} {onreglages} {onretour}>
+    {#snippet sous()}
+      {#if ouvert}
+        <span class="panneau" role="listbox" aria-label="Search results">
+          {#if rien}
+            <span class="aucun">No results for “{saisie.trim()}”</span>
+          {/if}
+          {#each sections as section (section.titre)}
+            <span class="titre-section">{section.titre}</span>
+            {#each section.trouvailles as t (t.titre + t.chemin)}
+              <button type="button" class="resultat" role="option" aria-selected="false" onclick={() => choisir(t)}>
+                <span class="vignette" class:rond={t.rond}>
+                  <Pochette
+                    cle={t.cible.nom === 'album' ? t.cible.cle : t.chemin}
+                    genre={t.cible.nom === 'album' ? 'album' : 'piste'}
+                    taille={44}
+                    nom={t.titre}
+                    rayon={t.rond ? '50%' : 'var(--radius-sm)'}
+                  />
+                </span>
+                <span class="deux">
+                  <span class="l1">{t.titre}</span>
+                  <span class="l2">{t.detail}</span>
+                </span>
+              </button>
+            {/each}
           {/each}
-        {/each}
-      </span>
-    {/if}
-  </span>
-
-  <!-- `margin-left: auto` sur le premier des deux : c'est lui qui pousse la paire à droite,
-       et la planche le fait ainsi plutôt qu'avec un remplisseur. -->
-  <button type="button" class="retour" title="Give feedback" onclick={onretour}>
-    Give feedback
-    <span class="beta">BETA</span>
-  </button>
-
-  <button type="button" class="engrenage" title="Settings" aria-label="Settings" onclick={onreglages}>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-    </svg>
-  </button>
+        </span>
+      {/if}
+    {/snippet}
+  </BarreOutils>
 </div>
 
 <style>
-  /* `20px 0 28px`, écart de 12 : les mesures de la planche. */
-  .entete {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-md);
+  /* `20px 0 28px` : la mesure de la planche pour la rangée de l'accueil. */
+  .accueil-entete {
     padding: var(--sp-lg) 0 28px;
-  }
-
-  .invisible {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .enveloppe {
-    position: relative;
-    display: inline-block;
-    width: 420px;
-    max-width: 100%;
-  }
-
-  input {
-    box-sizing: border-box;
-    width: 100%;
-    padding: 9px var(--sp-md);
-    background: var(--glass-bg);
-    border: 1px solid var(--glass-border);
-    border-radius: var(--radius-sm);
-    color: var(--color-text);
-    font: inherit;
-    outline: none;
-    transition: border-color var(--transition-normal);
-  }
-
-  input:focus {
-    border-color: var(--glass-hi);
-  }
-
-  input::placeholder {
-    color: var(--color-text-muted);
   }
 
   /* Les valeurs de V1 (`search-results-panel`), que la planche reprend telles quelles. */
@@ -232,60 +165,6 @@
     font-size: var(--fs-body);
     color: var(--color-text-muted);
     text-align: center;
-  }
-
-  .retour {
-    margin-left: auto;
-    display: flex;
-    align-items: center;
-    gap: var(--sp-sm);
-    height: 36px;
-    padding: 0 var(--sp-md);
-    box-sizing: border-box;
-    border: 1px solid var(--glass-border);
-    border-radius: var(--radius-sm);
-    color: var(--color-text-muted);
-    font-size: var(--fs-small);
-    white-space: nowrap;
-    transition:
-      color var(--transition-fast),
-      border-color var(--transition-fast);
-  }
-
-  .retour:hover {
-    color: var(--color-text);
-    border-color: var(--glass-hi);
-  }
-
-  .beta {
-    font-size: 9px;
-    letter-spacing: 0.12em;
-    padding: 2px 5px;
-    border-radius: 3px;
-    background: var(--color-border);
-    color: var(--color-text);
-  }
-
-  .engrenage {
-    width: 36px;
-    height: 36px;
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid var(--glass-border);
-    border-radius: var(--radius-sm);
-    color: var(--color-text-muted);
-    transition:
-      color var(--transition-fast),
-      border-color var(--transition-fast);
-  }
-
-  .engrenage svg { width: 16px; height: 16px; }
-
-  .engrenage:hover {
-    color: var(--color-text);
-    border-color: var(--glass-hi);
   }
 
   .panneau::-webkit-scrollbar { width: 6px; }
