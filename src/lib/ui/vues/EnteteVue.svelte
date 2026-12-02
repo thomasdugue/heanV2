@@ -16,7 +16,7 @@
     titre: string;
     compte: string;
     /** Les tris possibles, et celui qui est actif. */
-    tris?: readonly { id: string; libelle: string }[];
+    tris?: readonly { id: string; libelle: string; court?: string }[];
     triActif?: string;
     ontrier?: (id: string) => void;
     actions?: Snippet;
@@ -25,13 +25,16 @@
   let { titre, compte, tris = [], triActif, ontrier, actions }: Props = $props();
 
   let ouvert = $state(false);
-  const libelleActif = $derived(tris.find((t) => t.id === triActif)?.libelle ?? '');
+  const actif = $derived(tris.find((t) => t.id === triActif));
+  /** Le sous-titre dit le CRITÈRE, pas le libellé du menu : « sorted by artist » et non
+   *  « sorted by artist a → z ». La flèche appartient au menu, où elle montre le sens. */
+  const critere = $derived(actif?.court ?? actif?.libelle.replace(/\s*[A-Z] → [A-Z]$/, '').toLowerCase() ?? '');
 </script>
 
 <header class="entete">
   <div class="gauche">
     <h1>{titre}</h1>
-    <span class="compte">{compte}{#if libelleActif !== ''} · sorted by {libelleActif.toLowerCase()}{/if}</span>
+    <span class="compte">{compte}{#if critere !== ''}{` · sorted by ${critere}`}{/if}</span>
   </div>
 
   <div class="droite">

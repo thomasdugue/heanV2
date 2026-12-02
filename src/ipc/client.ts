@@ -36,6 +36,10 @@ export function appVersion(): Promise<string> {
   return commands.appVersion();
 }
 
+/** Quitte l'application. La planche `PanSettings` pose ce bouton, et sur macOS fermer la
+ *  fenêtre ne quitte pas le processus. */
+export const { quitApp } = commands;
+
 // Les commandes de la bibliothèque sont réexportées SOUS LEUR NOM GÉNÉRÉ, et c'est voulu.
 // `tests/architecture/une-seule-source-de-pistes.test.ts` tient INV-06 en cherchant ces
 // noms-là dans tout `src/` : les renommer ici (`listerPistes`…) rendrait le détecteur

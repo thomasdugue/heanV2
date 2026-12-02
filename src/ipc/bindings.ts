@@ -8,6 +8,16 @@ export const commands = {
 	/**  Version de l'application, telle que déclarée dans `Cargo.toml`. */
 	appVersion: (options?: InvokeOptions) => __TAURI_INVOKE<string>("app_version", undefined, options),
 	/**
+	 *  Quitte l'application. La planche `PanSettings` pose ce bouton tout en bas, et il n'y avait
+	 *  aucun moyen de fermer Hean depuis l'application elle-même — seulement ⌘Q, ou la croix de
+	 *  la fenêtre, qui sur macOS ne quitte PAS le processus.
+	 * 
+	 *  `exit(0)` et non `AppHandle::exit` différé : le code de sortie zéro dit que c'est voulu,
+	 *  et c'est ce que le journal verra. Rien n'est à sauvegarder au passage — la bibliothèque est
+	 *  en SQLite avec le WAL activé, et les réglages d'interface sont écrits à chaque changement.
+	 */
+	quitApp: (options?: InvokeOptions) => __TAURI_INVOKE<void>("quit_app", undefined, options),
+	/**
 	 *  Envoie un retour de bêta. Rend `()` : il n'y a rien à rapporter d'une issue créée côté
 	 *  serveur, et renvoyer son numéro demanderait que le worker le relaie.
 	 */

@@ -32,6 +32,7 @@
   import { ouvrirLePanneau, panneauOuvert } from './lib/etat/panneau.svelte';
   import { fermerLeRetour, retourOuvert } from './lib/etat/retour.svelte';
   import { bienvenueAMontrer, nePlusMontrerLaBienvenue } from './lib/etat/premier-lancement.svelte';
+  import { preferences } from './lib/etat/preferences.svelte';
   import { aller, oublierLaPlaylist } from './lib/etat/vue.svelte';
   import { ajouterALaFile, file, retirerDeLaFile } from './lib/etat/file.svelte';
   import { brancherLesGestes, type CibleDeMenu } from './lib/ui/gestes';
@@ -74,18 +75,15 @@
     bienvenueAMontrer(estChargee(), bibliotheque.pistes.length, dossiers.length + sources.length),
   );
   const paroles = $derived(parolesCourantes());
-  /** La barre de lecture n'existe que s'il y a quelque chose à dire — et les panneaux en
-   *  dépendent : sans elle, les cinq descendent jusqu'en bas. */
+  /** Sans quelque chose à dire, pas de barre — et les panneaux descendent alors jusqu'en bas. */
   const avecBarre = $derived(pisteCourante !== null || file().length > 0);
 
   onMount(() => {
     const arreterLeSondage = lecture.sonder();
     // « Recently Added » vient de la BASE et pas des pistes : elle se redemande chaque fois
-    // que la bibliothèque change, d'où qu'elle vienne — scan de disque ou scan réseau. C'est
-    // le dépôt qui prévient, et lui seul sait si le scan a trouvé quelque chose (V004).
-    const oublier = depot.surChangement(() => {
-      void depot.albumsRecemmentAjoutes(12).then((l) => (recemment = l));
-    });
+    // que la bibliothèque change, d'où qu'elle vienne. C'est le dépôt qui prévient, et lui
+    // seul sait si le scan a trouvé quelque chose (V004).
+    const oublier = depot.surChangement(() => void depot.albumsRecemmentAjoutes(12).then((l) => (recemment = l)));
     void demarrer();
     return () => {
       arreterLeSondage();
@@ -96,6 +94,8 @@
   async function demarrer(): Promise<void> {
     try {
       version = await appVersion();
+      // Le volume de départ, appliqué avant que quoi que ce soit joue.
+      void lecture.reglerLeVolume(preferences().volumeDeDepart);
       await depot.charger();
       await chargerLesCollections();
       dossiers = await depot.dossiers();

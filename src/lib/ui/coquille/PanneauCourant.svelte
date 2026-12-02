@@ -145,6 +145,7 @@
         }}
         onperipherique={(id) => void lecture.choisirLaSortie(id)}
         onexclusif={(actif) => void lecture.reglerLExclusif(actif)}
+        onvolume={(v) => void lecture.reglerLeVolume(v)}
       />
     {/if}
   </Panneau>

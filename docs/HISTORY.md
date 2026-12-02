@@ -1882,3 +1882,19 @@ cd $HOME/Documents/Thomas/heanV2 && npm run tauri dev
   porte**. `add_network_source` cède à `confirm_network_source` — un partage ne se déclare plus
   sans s'y être connecté. Vérifié contre **le vrai NAS** (`tests/partages_reels.rs`), seule épreuve
   de la connexion au niveau serveur. **Non porté** : recherche, carrousels, « Now Playing », `Onboard`, égaliseur.
+
+- **2026-12-02** (nuit — les seize planches ouvertes) : « intègre-les au pixel près ». Les 16
+  `.dc.html` lus, mesure par mesure. Barre latérale : légende LIBRARY, `9px 12px` au rayon 4,
+  icônes de 14 dessinées comme les planches (grille de 14, « Tracks » pleine), bloc Indexing.
+  Accueil : recherche, engrenage, « Give feedback », bande Now Playing en `200px 1fr auto` avec la
+  **plaque de métal brossé** (dégradé à cinq arrêts, reflet qui suit la souris), Recently Added /
+  Played / Top Artists / Mixes. Barre de lecture en `auto 220px 1fr auto` + **choix de la sortie**,
+  qui n'existait que dans les réglages. Plein écran : **champ de particules** en CSS (54 + 16, graine
+  fixe — pas de canvas, PLAT). Albums/Artists : rail alphabétique, colonnes fixes, badges.
+  Pistes : colonnes triables, « N on the NAS ». Album : fiche technique. File : ce qui joue épinglé.
+  Infos : **compte des doublons** (21 % de la bibliothèque). Égaliseur : la courbe à huit points.
+  **`Onboard` porté comme une PORTE** : il pose la question, la modale `SourceNAS` reste la route.
+  Développé en passant : recherche, import M3U, retour de bêta (worker + `ureq`), trois mélanges
+  calculés, `recently_added_albums` qui lit enfin `ajoutee_le`, `quit_app`, volume de départ, avis.
+  Tokens des planches dans **un second fichier** : `tokens.css` reste le relevé de e12a200.
+  **Non porté, et dit** : les interrupteurs de `PanSettings` qui ne commanderaient rien.

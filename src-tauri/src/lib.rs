@@ -21,6 +21,7 @@ use tauri_specta::{collect_commands, Builder};
 pub fn ipc_builder() -> Builder<tauri::Wry> {
     Builder::<tauri::Wry>::new().commands(collect_commands![
         commands::app_version,
+        commands::quit_app,
         commands::retour::send_feedback,
         commands::bibliotheque::list_tracks,
         commands::bibliotheque::scan_library,

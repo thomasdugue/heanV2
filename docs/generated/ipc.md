@@ -5,11 +5,12 @@
 V1 appelait ses 86 commandes et ses 17 events par des chaînes de caractères, vérifiées nulle part.
 Ici, renommer une commande côté Rust casse la compilation du frontend.
 
-## Commandes (41)
+## Commandes (42)
 
 | TypeScript | Rust | Retour |
 |---|---|---|
 | `appVersion` | `app_version` | `string` |
+| `quitApp` | `quit_app` | `void` |
 | `sendFeedback` | `send_feedback` | `null` |
 | `listTracks` | `list_tracks` | `Track_Serialize[]` |
 | `scanLibrary` | `scan_library` | `RapportDeScan` |
