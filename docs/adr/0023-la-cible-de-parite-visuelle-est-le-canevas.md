@@ -65,8 +65,10 @@ produit, et cet ADR n'en est pas le lieu. Elles restent ouvertes, dans l'index.
 
 ## Ce que cette décision ne couvre pas
 
-- **DM Sans n'est toujours pas embarquée.** `--font-sans` la nomme, aucun fichier ne l'est, et
-  la CSP impose `font-src 'self'` : l'application retombe sur la fonte système sans prévenir.
-  C'est le point bloquant du design, et il demande un téléchargement que Thomas doit autoriser.
-- **Geist Mono est redistribuée sans sa licence**, ce que l'OFL exige. Même nature.
+- ~~**DM Sans n'est pas embarquée**~~ — **réglé le 2026-12-02**, quelques heures après cet ADR :
+  Thomas a autorisé le téléchargement, les deux sous-ensembles `latin` et `latin-ext` sont dans
+  `src/assets/fonts/` (93 Ko), et la fonte rend vraiment — mesuré à l'écran, pas seulement
+  déclaré. La ligne est barrée et non supprimée : un ADR ne se réécrit pas.
+- ~~**Geist Mono est redistribuée sans sa licence**~~ — **réglé le même jour**. Les deux `OFL.txt`
+  sont à côté des fichiers.
 - **L'écart 24** : la plaque qui lit l'égaliseur. Seule sa *condition d'affichage* est décidée.
