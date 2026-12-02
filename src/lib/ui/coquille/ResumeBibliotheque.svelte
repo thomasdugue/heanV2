@@ -1,6 +1,8 @@
 <script lang="ts">
-  // Le pied de la barre latérale : ce que la bibliothèque contient, et la porte pour y
-  // ajouter quelque chose.
+  // Le corps replié du bloc « Indexing » : ce que la bibliothèque contient, et la porte pour y
+  // ajouter quelque chose. La planche `Main` le range DANS ce bloc, pas sous lui — d'où
+  // l'absence de bordure ici : celle du bloc parent est déjà la bonne, et deux filets
+  // superposés font une ligne deux fois trop épaisse.
   //
   // **C'est le bouton qui manquait, et son absence fermait l'application sur elle-même.**
   // Les réglages ne s'ouvraient que depuis la barre de lecture, qui n'existe que si un
@@ -73,16 +75,17 @@
 </div>
 
 <style>
+  /* `0 10px 12px` et une grille de cinq colonnes égales à 4 px d'écart : les mesures de la
+     planche. Une grille et non un `space-between` — sans colonnes égales, « 1,906 » pousse
+     ses voisins et la rangée se réorganise à chaque fin de scan. */
   .resume {
     flex: 0 0 auto;
-    padding: var(--sp-md) var(--sp-base) var(--sp-base);
-    border-top: 1px solid var(--glass-border);
+    padding: 0 10px var(--sp-md);
   }
 
   .cellules {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: var(--sp-xs);
   }
 
@@ -124,12 +127,12 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: var(--sp-sm);
+    gap: 6px;
     padding: 7px 0;
     border: 1px solid var(--color-border-light);
     border-radius: var(--radius-sm);
     color: var(--color-text-muted);
-    font-size: var(--fs-body);
+    font-size: var(--fs-small);
     transition:
       border-color var(--transition-fast),
       color var(--transition-fast);

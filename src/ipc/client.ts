@@ -44,6 +44,18 @@ export function appVersion(): Promise<string> {
 export const { listTracks, scanLibrary, writeMetadata, bulkEdit, excludeTrack, addLibraryRoot, libraryRoots } =
   commands;
 
+// `recentlyAddedAlbums` rend des CLÉS d'album, pas des pistes : elle ne traverse donc pas
+// INV-06, et l'interface retrouve les albums dans la liste qu'elle a déjà. Elle alimente
+// « Recently Added » sur l'accueil, que la colonne `ajoutee_le` permettait depuis la
+// migration 1 sans que rien ne la lise.
+export const { recentlyAddedAlbums } = commands;
+
+// Le retour de bêta (ADR : aucune — voir `commands/retour.rs` pour le raisonnement sur la
+// dépendance HTTP). Il ne descend que : la commande rend `null`, parce qu'il n'y a rien à
+// rapporter d'une issue créée côté serveur.
+export const { sendFeedback } = commands;
+export type { Retour_Deserialize as Retour } from './bindings';
+
 // Les commandes réseau (ADR 0016). Aucune ne rend de piste : un scan rend un rapport, et
 // c'est le dépôt qui recharge la liste si ce rapport dit que quelque chose a bougé (V004).
 export const { networkSources, confirmNetworkSource, saveNetworkPassword, scanNetworkSource } = commands;

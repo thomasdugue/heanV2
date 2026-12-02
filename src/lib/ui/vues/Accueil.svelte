@@ -1,22 +1,34 @@
 <script lang="ts">
-  // L'accueil : la bande de lecture, puis ce qu'on vient d'écouter, puis la bibliothèque.
+  // L'accueil, **à la structure de la planche `Main`**.
+  //
+  // Ce qui a changé le 2026-12-02 : la planche pose SIX blocs — la rangée de recherche, la
+  // bande « Now Playing », puis quatre sections. La version d'avant en avait deux, et aucun
+  // des deux ne portait le nom de la planche : « Jump back in » et « From your library » au
+  // lieu de « Recently Added », « Recently Played », « Top Artists » et « Mixes ».
+  //
+  // **Les quatre sections sont des questions différentes posées à la même bibliothèque**, et
+  // c'est ce qui justifie qu'il y en ait quatre plutôt qu'une grille :
+  //   Recently Added  — ce que le dernier scan a trouvé. Vient de la base (`ajoutee_le`).
+  //   Recently Played — ce qu'on a lancé ici. Vient du relevé local (`ui/ecoutes`).
+  //   Top Artists     — qui occupe le plus de place. Vient du regroupement.
+  //   Mixes           — trois sélections calculées (`library/melanges`).
   //
   // **La home s'affiche complète, sans flash ni état partiel** (V001). En V1, le scan
   // déclenchait un rechargement inconditionnel qui entrait en course avec le premier rendu.
   // Ici le rechargement est conditionnel côté dépôt (V004), et l'écran attend que la
   // bibliothèque soit chargée avant de choisir entre « vide » et « remplie ».
-  //
-  // **La grille de reprise fait 3 colonnes au-delà de 768 px, 2 entre 480 et 768, 1 en
-  // dessous, 6 éléments au plus** (V002). Les carrousels, eux, s'étendent jusqu'au bord droit
-  // sans faire gonfler la grille (V003) : c'est `min-width: 0` sur la zone de contenu qui le
-  // tient, et il est posé dans `App.svelte`.
   import BandeLecture from '../coquille/BandeLecture.svelte';
-  import CarteAlbum from '../composants/CarteAlbum.svelte';
-  import EtatVide from '../composants/EtatVide.svelte';
-  import Bouton from '../composants/Bouton.svelte';
   import BlocErreur from '../composants/BlocErreur.svelte';
+  import Bouton from '../composants/Bouton.svelte';
+  import Carrousel from '../composants/Carrousel.svelte';
+  import CarteAlbum from '../composants/CarteAlbum.svelte';
+  import CartesMelange from '../composants/CartesMelange.svelte';
+  import EnteteAccueil from '../coquille/EnteteAccueil.svelte';
+  import EtatVide from '../composants/EtatVide.svelte';
+  import Pochette from '../composants/Pochette.svelte';
   import { bibliotheque, estChargee } from '../../library/etat';
-  import { grouperEnAlbums } from '../../library/groupement';
+  import { grouperEnAlbums, grouperParArtiste } from '../../library/groupement';
+  import { melangesDe } from '../../library/melanges';
   import { albumsRecents } from '../ecoutes.svelte';
   import { aller, allerALAlbum } from '../../etat/vue.svelte';
   import { ouvrirLePanneau } from '../../etat/panneau.svelte';
@@ -28,155 +40,296 @@
     piste: Track | null;
     /** Ce qui a empêché la bibliothèque de se charger, s'il y a eu quelque chose. */
     erreur?: string | null;
+    /** Les clés d'album les plus récemment entrées en bibliothèque, venues de la base. */
+    recemment?: readonly string[];
     onjouerPause: () => void;
+    /** « Give feedback » : la modale est posée par `App.svelte` (INV-31). */
+    onretour: () => void;
   }
 
-  let { etat, piste, erreur = null, onjouerPause }: Props = $props();
+  let { etat, piste, erreur = null, recemment = [], onjouerPause, onretour }: Props = $props();
 
   const albums = $derived(grouperEnAlbums(bibliotheque.pistes));
   const parCle = $derived(new Map(albums.map((a) => [a.cle, a])));
 
-  /** Au plus six, et seulement ceux qui existent encore dans la bibliothèque. */
-  const reprise = $derived(
-    albumsRecents()
-      .map((cle) => parCle.get(cle))
-      .filter((a) => a !== undefined)
-      .slice(0, 6),
+  /** Ce que le dernier scan a trouvé. L'ordre vient de la base (`ajoutee_le DESC`) : le
+   *  frontend ne le recalcule pas, il ne pourrait pas — la date n'est pas sur la piste. */
+  const ajoutes = $derived(
+    recemment.map((cle) => parCle.get(cle)).filter((a) => a !== undefined).slice(0, 12),
   );
 
-  /** Un choix stable pour la session : une sélection qui change à chaque rendu donnerait
-   *  l'impression que l'écran clignote. L'ordre vient de la clé d'album, donc il est le même
-   *  d'un rendu à l'autre et différent d'une bibliothèque à l'autre. */
-  const parcourir = $derived([...albums].sort((a, b) => a.cle.localeCompare(b.cle)).slice(0, 12));
+  /** Ce qu'on a lancé sur cette machine, le plus récent d'abord. Six au plus : la planche en
+   *  met six dans sa grille de trois colonnes. */
+  const joues = $derived(
+    albumsRecents().map((cle) => parCle.get(cle)).filter((a) => a !== undefined).slice(0, 6),
+  );
 
-  function auClic(groupe: 'reprise' | 'parcourir', e: MouseEvent): void {
+  /** Les artistes qui occupent le plus de place, mesurée en albums puis en pistes. Dix : de
+   *  quoi remplir la rangée sans qu'elle devienne la vue « Artistes ». */
+  const tetes = $derived(
+    [...grouperParArtiste(bibliotheque.pistes)]
+      .sort((a, b) => b.albums.length - a.albums.length || b.pistes.length - a.pistes.length)
+      .slice(0, 10),
+  );
+
+  const melanges = $derived(melangesDe(albums, bibliotheque.pistes, new Set(albumsRecents())));
+
+  function auClic(liste: readonly { cle: string }[], e: MouseEvent): void {
     const carte = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
     if (!carte) return;
-    const liste = groupe === 'reprise' ? reprise : parcourir;
     const album = liste[Number(carte.dataset.index)];
     if (album) allerALAlbum(album);
   }
 </script>
 
-{#if piste}
-  <BandeLecture
-    {piste}
-    {etat}
-    entete={etat.en_lecture ? 'Now playing' : 'Resume'}
-    {onjouerPause}
+<div class="accueil">
+  <EnteteAccueil
+    onreglages={() => ouvrirLePanneau('reglages')}
+    {onretour}
+    onchoisir={(t) => {
+      if (t.cible.nom === 'album') aller({ nom: 'album', cle: t.cible.cle });
+      else if (t.cible.nom === 'artiste') aller({ nom: 'artiste', artiste: t.cible.artiste });
+      else gestes.jouer([t.cible.piste], 0, 'Search');
+    }}
   />
-{/if}
 
-{#if !estChargee() && erreur !== null}
-  <!-- **Aucun état sans sortie.** Sans ce bloc, une bibliothèque qui ne se charge pas laisse
-       un écran NOIR et muet : ni titre, ni cause, ni bouton. C'est le cul-de-sac que V1 avait
-       au premier lancement, et je l'avais reproduit — vu à l'écran, pas en lisant le code. -->
-  <div class="panne">
-    <BlocErreur
-      cause="Hean could not read its library."
-      geste="The database lives in Application Support. If this keeps happening, quitting and reopening Hean rebuilds the connection."
-      brut={erreur}
-    >
-      {#snippet issue()}
-        <Bouton variante="primaire" onclick={() => ouvrirLePanneau('reglages')}>Open settings</Bouton>
-      {/snippet}
-    </BlocErreur>
-  </div>
-{:else if estChargee() && albums.length === 0}
-  <EtatVide
-    titre="Your library is empty"
-    cause="Hean plays the files you already own. Point it at a folder on this Mac or at a share on your NAS, and it will index what's there."
-  >
-    {#snippet issue()}
-      <Bouton variante="primaire" onclick={() => ouvrirLePanneau('reglages')}>Add music</Bouton>
-    {/snippet}
-  </EtatVide>
-{:else if albums.length > 0}
-  {#if reprise.length > 0}
-    <section>
-      <h2>Jump back in</h2>
-      <div class="reprise" onclick={(e) => auClic('reprise', e)} role="presentation">
-        {#each reprise as album, i (album.cle)}
-          <CarteAlbum {album} index={i} taille={132} />
-        {/each}
-      </div>
-    </section>
+  {#if piste}
+    <BandeLecture {piste} {etat} entete={etat.en_lecture ? 'Now Playing' : 'Resume'} {onjouerPause} />
   {/if}
 
-  <section>
-    <h2>From your library</h2>
-    <div class="carrousel" data-carrousel onclick={(e) => auClic('parcourir', e)} role="presentation">
-      {#each parcourir as album, i (album.cle)}
-        <CarteAlbum {album} index={i} taille={150} />
-      {/each}
+  {#if !estChargee() && erreur !== null}
+    <!-- **Aucun état sans sortie.** Sans ce bloc, une bibliothèque qui ne se charge pas laisse
+         un écran NOIR et muet : ni titre, ni cause, ni bouton. C'est le cul-de-sac que V1 avait
+         au premier lancement, et je l'avais reproduit — vu à l'écran, pas en lisant le code. -->
+    <div class="panne">
+      <BlocErreur
+        cause="Hean could not read its library."
+        geste="The database lives in Application Support. If this keeps happening, quitting and reopening Hean rebuilds the connection."
+        brut={erreur}
+      >
+        {#snippet issue()}
+          <Bouton variante="primaire" onclick={() => ouvrirLePanneau('reglages')}>Open settings</Bouton>
+        {/snippet}
+      </BlocErreur>
     </div>
-  </section>
+  {:else if estChargee() && albums.length === 0}
+    <EtatVide
+      titre="Your library is empty"
+      cause="Hean plays the files you already own. Point it at a folder on this Mac or at a share on your NAS, and it will index what's there."
+    >
+      {#snippet issue()}
+        <Bouton variante="primaire" onclick={() => ouvrirLePanneau('reglages')}>Add music</Bouton>
+      {/snippet}
+    </EtatVide>
+  {:else if albums.length > 0}
+    {#if ajoutes.length > 0}
+      <span class="legende">Recent</span>
+      <h2>Recently Added</h2>
+      <div onclick={(e) => auClic(ajoutes, e)} role="presentation">
+        <Carrousel>
+          {#snippet enfants()}
+            {#each ajoutes as album, i (album.cle)}
+              <CarteAlbum {album} index={i} taille={180} />
+            {/each}
+          {/snippet}
+        </Carrousel>
+      </div>
+    {/if}
 
-  <div class="tout">
-    <Bouton onclick={() => aller({ nom: 'albums' })}>See all albums</Bouton>
-    <Bouton onclick={() => gestes.jouer(bibliotheque.pistes, 0, 'All tracks')}>Play everything</Bouton>
-  </div>
-{/if}
+    {#if joues.length > 0}
+      <h2>Recently Played</h2>
+      <div class="grille" onclick={(e) => auClic(joues, e)} role="presentation">
+        {#each joues as album, i (album.cle)}
+          <button type="button" class="ligne" data-index={i}>
+            <span class="vignette">
+              <Pochette
+                cle={album.cle}
+                genre="album"
+                chemins={album.pistes.map((p) => p.path)}
+                taille={48}
+                nom={album.nom}
+                rayon="var(--radius-sm)"
+              />
+            </span>
+            <span class="deux">
+              <span class="l1">{album.nom}</span>
+              <span class="l2">{album.pistes[0]?.album_artiste?.trim() || album.pistes[0]?.artiste || ''}</span>
+            </span>
+          </button>
+        {/each}
+      </div>
+    {/if}
+
+    {#if tetes.length > 0}
+      <h2>Top Artists</h2>
+      <Carrousel>
+        {#snippet enfants()}
+          {#each tetes as artiste (artiste.nom)}
+            <button type="button" class="rond" onclick={() => aller({ nom: 'artiste', artiste: artiste.nom })}>
+              <span class="cercle">
+                <Pochette
+                  cle={artiste.albums[0]?.cle ?? ''}
+                  genre="album"
+                  chemins={artiste.pistes.map((p) => p.path)}
+                  taille={120}
+                  nom={artiste.nom}
+                  rayon="50%"
+                />
+              </span>
+              <span class="nom">{artiste.nom}</span>
+              <span class="combien">{artiste.albums.length === 1 ? '1 album' : `${artiste.albums.length} albums`}</span>
+            </button>
+          {/each}
+        {/snippet}
+      </Carrousel>
+    {/if}
+
+    {#if melanges.length > 0}
+      <h2>Mixes</h2>
+      <CartesMelange {melanges} onjouer={(m) => gestes.jouer(m.pistes, 0, m.nom)} />
+    {/if}
+  {/if}
+</div>
 
 <style>
+  /* `0 30px 32px` : la mesure de la planche pour la zone de contenu de l'accueil. */
+  .accueil {
+    padding: 0 30px 32px;
+  }
+
   .panne {
-    padding: var(--sp-xl);
     max-width: 640px;
   }
 
-  section {
-    padding-bottom: var(--sp-lg);
+  .legende {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: var(--fs-caption);
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+    margin-bottom: 10px;
   }
 
   h2 {
-    margin: 0;
-    padding: var(--sp-md) var(--sp-xl);
-    font-family: var(--font-mono);
-    font-size: var(--fs-caption);
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    font-weight: 500;
-    color: var(--color-text-muted);
+    margin: 0 0 var(--sp-base);
+    font-family: var(--font-sans);
+    font-size: var(--fs-section-title);
+    font-weight: 600;
+    letter-spacing: -0.02em;
   }
 
   /* Trois colonnes, deux, puis une. Les paliers sont ceux de V1 et ils sont vérifiés par le
      contrat anti-régression (V002). */
-  .reprise {
+  .grille {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--sp-base);
-    padding: 0 var(--sp-xl);
+    margin-bottom: 48px;
   }
 
   @media (max-width: 768px) {
-    .reprise {
+    .grille {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 
   @media (max-width: 480px) {
-    .reprise {
+    .grille {
       grid-template-columns: minmax(0, 1fr);
     }
   }
 
-  /* Le carrousel s'étend jusqu'au bord droit : son rembourrage de fin est dans le flux, et
-     il ne gonfle pas la grille parce que la zone de contenu porte `min-width: 0` (V003). */
-  .carrousel {
+  .ligne {
     display: flex;
-    gap: var(--sp-base);
-    padding: 0 var(--sp-xl) var(--sp-sm);
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
+    align-items: center;
+    gap: var(--sp-md);
+    min-width: 0;
+    padding: 10px;
+    border-radius: var(--radius-md);
+    background: var(--color-bg-lighter);
+    border: 1px solid var(--glass-xs);
+    text-align: left;
+    transition:
+      background-color var(--transition-fast),
+      border-color var(--transition-fast);
   }
 
-  .carrousel > :global(*) {
-    scroll-snap-align: start;
+  .ligne:hover {
+    background: var(--color-bg-surface);
+    border-color: var(--glass-md);
   }
 
-  .tout {
-    display: flex;
-    gap: var(--sp-sm);
-    padding: var(--sp-md) var(--sp-xl) var(--sp-3xl);
+  .vignette {
+    flex: 0 0 auto;
+    display: block;
+    width: 48px;
+    height: 48px;
+  }
+
+  .deux {
+    min-width: 0;
+  }
+
+  .l1 {
+    display: block;
+    font-size: var(--fs-label);
+    color: var(--color-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .l2 {
+    display: block;
+    font-size: var(--fs-small);
+    color: var(--color-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .rond {
+    width: 120px;
+    text-align: center;
+  }
+
+  .cercle {
+    display: block;
+    width: 120px;
+    height: 120px;
+    margin-bottom: 10px;
+    border-radius: 50%;
+    overflow: hidden;
+    transition: transform 0.3s var(--ease-out-expo);
+  }
+
+  .rond:hover .cercle {
+    transform: scale(1.04);
+  }
+
+  .nom {
+    display: block;
+    font-size: var(--fs-body);
+    color: var(--color-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .combien {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: var(--fs-caption);
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cercle,
+    .rond:hover .cercle {
+      transition: none;
+      transform: none;
+    }
   }
 </style>

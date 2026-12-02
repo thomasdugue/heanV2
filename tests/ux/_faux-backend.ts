@@ -120,6 +120,12 @@ export function creerFauxBackend(initiales: readonly Track[] = []): FauxBackend 
       compter('libraryRoots');
       return Promise.resolve([]);
     },
+    /** Les clés d'album dans l'ordre où le faux dépôt les a reçues : la base, elle, trie par
+     *  `ajoutee_le`, mais un faux qui inventerait des dates ne prouverait rien de plus. */
+    recentlyAddedAlbums: (combien: number) => {
+      compter('recentlyAddedAlbums');
+      return Promise.resolve([...new Set([...magasin.values()].map((p) => p.cle_album))].slice(0, combien));
+    },
 
     sources: [],
     motsDePasse: new Map<string, string>(),

@@ -20,27 +20,26 @@
   import BarreLecture from './lib/ui/coquille/BarreLecture.svelte';
   import ModalesPlaylist from './lib/ui/coquille/ModalesPlaylist.svelte';
   import PanneauCourant from './lib/ui/coquille/PanneauCourant.svelte';
+  import Avis from './lib/ui/composants/Avis.svelte';
   import MenuContextuel from './lib/ui/composants/MenuContextuel.svelte';
+  import ModaleRetour from './lib/ui/coquille/ModaleRetour.svelte';
   import ModaleSourceReseau from './lib/ui/coquille/ModaleSourceReseau.svelte';
-  import Accueil from './lib/ui/vues/Accueil.svelte';
-  import Album from './lib/ui/vues/Album.svelte';
-  import Albums from './lib/ui/vues/Albums.svelte';
-  import Artiste from './lib/ui/vues/Artiste.svelte';
-  import Artistes from './lib/ui/vues/Artistes.svelte';
-  import Favoris from './lib/ui/vues/Favoris.svelte';
-  import Pistes from './lib/ui/vues/Pistes.svelte';
-  import PlaylistVue from './lib/ui/vues/Playlist.svelte';
+  import VueCourante from './lib/ui/coquille/VueCourante.svelte';
   import PleinEcran from './lib/ui/vues/PleinEcran.svelte';
 
-  import { appVersion, lyricsForTrack, type RapportDeScan, type SourceReseau, type Track } from './ipc/client';
+  import { appVersion, type RapportDeScan, type SourceReseau, type Track } from './ipc/client';
   import { bibliotheque, creerDepot } from './lib/library/repository';
   import { basculerLeFavori, chargerLesCollections } from './lib/library/collections.svelte';
   import * as col from './lib/library/collections.svelte';
   import * as lecture from './lib/etat/lecture.svelte';
   import { ouvrirLePanneau, panneauOuvert } from './lib/etat/panneau.svelte';
-  import { aller, oublierLaPlaylist, vue } from './lib/etat/vue.svelte';
+  import { aller, oublierLaPlaylist } from './lib/etat/vue.svelte';
   import { ajouterALaFile, file, retirerDeLaFile } from './lib/etat/file.svelte';
   import { brancherLesGestes, type CibleDeMenu } from './lib/ui/gestes';
+  import * as actions from './lib/ui/actions-de-menu';
+  import { avisCourant, effacerLAvis, poserUnAvis } from './lib/ui/avis.svelte';
+  import { importerUnM3U } from './lib/ui/import-m3u';
+  import { demanderLesParoles, parolesCourantes } from './lib/ui/paroles.svelte';
   import { entreesDePlaylist, entreesDuMenu, type EntreeDeMenu } from './lib/ui/menus';
   import type { Demande } from './lib/ui/coquille/ModalesPlaylist.svelte';
 
@@ -60,24 +59,37 @@
   // verre (`backdrop-filter`) devient le bloc conteneur de ses descendants en
   // `position: fixed`, donc la modale s'y retrouvait centrée dans 360 px — vu à l'écran.
   let ajoutDeSource = $state(false);
+  let retourDeBeta = $state(false);
+  /** Les clés d'album les plus récemment entrées en bibliothèque. Elles viennent de la BASE
+   *  (`ajoutee_le`) : la date d'entrée n'est pas sur la piste, donc rien ne peut la deviner. */
+  let recemment = $state.raw<readonly string[]>([]);
   let menu = $state<{ x: number; y: number; entrees: EntreeDeMenu[]; cible: CibleDeMenu | null; playlist?: number } | null>(null);
   let demande = $state<Demande | null>(null);
   let aAjouter = $state.raw<readonly Track[]>([]);
   let pisteInfos = $state<Track | null>(null);
-  let paroles = $state<string | null | undefined>(undefined);
 
   const etat = $derived(lecture.etat());
   const pisteCourante = $derived(lecture.pisteCourante());
-  const courante = $derived(vue());
   const ouvert = $derived(panneauOuvert());
+  const avis = $derived(avisCourant());
+  const paroles = $derived(parolesCourantes());
   /** La barre de lecture n'existe que s'il y a quelque chose à dire — et les panneaux en
    *  dépendent : sans elle, les cinq descendent jusqu'en bas. */
   const avecBarre = $derived(pisteCourante !== null || file().length > 0);
 
   onMount(() => {
     const arreterLeSondage = lecture.sonder();
+    // « Recently Added » vient de la BASE et pas des pistes : elle se redemande chaque fois
+    // que la bibliothèque change, d'où qu'elle vienne — scan de disque ou scan réseau. C'est
+    // le dépôt qui prévient, et lui seul sait si le scan a trouvé quelque chose (V004).
+    const oublier = depot.surChangement(() => {
+      void depot.albumsRecemmentAjoutes(12).then((l) => (recemment = l));
+    });
     void demarrer();
-    return arreterLeSondage;
+    return () => {
+      arreterLeSondage();
+      oublier();
+    };
   });
 
   async function demarrer(): Promise<void> {
@@ -121,23 +133,9 @@
     },
   });
 
-  // Les paroles sont lues quand le panneau s'ouvre, et pas avant : c'est un aller-retour par
-  // piste, et sur une piste distante il traverse le réseau.
   $effect(() => {
     const piste = ouvert === 'paroles' ? (pisteInfos ?? pisteCourante) : null;
-    if (!piste) {
-      paroles = undefined;
-      return;
-    }
-    const attendue = piste.path;
-    paroles = undefined;
-    void lyricsForTrack(attendue)
-      .then((lues) => {
-        if (attendue === piste.path) paroles = lues;
-      })
-      .catch(() => {
-        paroles = null;
-      });
+    demanderLesParoles(piste?.path ?? null);
   });
 
   /** Enveloppe une action qui parle au backend : occupé, erreur affichée, jamais d'exception
@@ -162,6 +160,31 @@
     if (!etat.en_lecture && nouvelle.length > 0) void lecture.lancer(nouvelle, 0, 'Queue');
   }
 
+  /** Les capacités que `actions-de-menu` reçoit. Écrites une fois, pour les deux menus. */
+  const capacites: actions.Capacites = {
+    jouer: (chemins, index, origine) => void lecture.lancer(chemins, index, origine),
+    ajouterALaFile: (pistes) => ajouterALaFile(pistes),
+    allerALAlbum: (cle) => aller({ nom: 'album', cle }),
+    allerALArtiste: (artiste) => aller({ nom: 'artiste', artiste }),
+    ouvrirSurLaPiste: (piste, lequel) => {
+      pisteInfos = piste;
+      ouvrirLePanneau(lequel);
+    },
+    renommer: (p) => (demande = { genre: 'renommer', id: p.id, nom: p.nom }),
+    supprimer: (p) => (demande = { genre: 'supprimer', id: p.id, nom: p.nom }),
+    choisirUnePlaylist: (pistes) => {
+      aAjouter = pistes;
+      demande = { genre: 'choisir', combien: pistes.length };
+    },
+    retirerDeLaFile: retirerLaFile,
+    retirerDUnePlaylist: async (contenant, chemin) => {
+      await avec(() => col.retirerDUnePlaylist(contenant, [chemin]));
+    },
+    exclure: async (chemin) => {
+      await avec(() => depot.exclure(chemin));
+    },
+  };
+
   async function choisirDansLeMenu(id: string): Promise<void> {
     const ouvertSur = menu;
     menu = null;
@@ -171,38 +194,13 @@
       const p = col.playlistParId(ouvertSur.playlist);
       if (!p) return;
       const pistes = p.pistes.map((c) => bibliotheque.parChemin.get(c)).filter((x) => x !== undefined);
-      if (id === 'jouerPlaylist') void lecture.lancer(p.pistes, 0, p.nom);
-      if (id === 'filePlaylist') ajouterALaFile(pistes);
-      if (id === 'renommer') demande = { genre: 'renommer', id: p.id, nom: p.nom };
-      if (id === 'supprimer') demande = { genre: 'supprimer', id: p.id, nom: p.nom };
+      actions.surUnePlaylist(id, { id: p.id, nom: p.nom, chemins: p.pistes, pistes }, capacites);
       return;
     }
 
-    const cible = ouvertSur.cible;
-    if (!cible) return;
-    const premiere = cible.pistes[0];
-    const contenant = cible.contenant;
-    if (id === 'jouer') void lecture.lancer(cible.pistes.map((p) => p.path), 0, 'Selection');
-    else if (id === 'file') ajouterALaFile(cible.pistes);
-    else if (id === 'playlist') {
-      aAjouter = cible.pistes;
-      demande = { genre: 'choisir', combien: cible.pistes.length };
-    } else if (id === 'album' && premiere) aller({ nom: 'album', cle: premiere.cle_album });
-    else if (id === 'artiste' && premiere) {
-      aller({ nom: 'artiste', artiste: premiere.album_artiste?.trim() || premiere.artiste });
-    } else if (id === 'infos' && premiere) {
-      pisteInfos = premiere;
-      ouvrirLePanneau('infos');
-    } else if (id === 'paroles' && premiere) {
-      pisteInfos = premiere;
-      ouvrirLePanneau('paroles');
-    } else if (id === 'retirerFile' && cible.index !== undefined) retirerLaFile(cible.index);
-    else if (id === 'retirerPlaylist' && contenant !== undefined && premiere) {
-      await avec(() => col.retirerDUnePlaylist(contenant, [premiere.path]));
-    } else if (id === 'exclure') {
-      for (const p of cible.pistes) await avec(() => depot.exclure(p.path));
-    }
+    if (ouvertSur.cible) await actions.surDesPistes(id, ouvertSur.cible, capacites);
   }
+
 </script>
 
 <div class="app">
@@ -213,38 +211,31 @@
       menu = { x: e.clientX, y: e.clientY, entrees: entreesDePlaylist(), cible: null, playlist: id };
     }}
     onajouterDuContenu={() => ouvrirLePanneau('reglages')}
+    onimporterM3U={(f) => void importerUnM3U(f)}
+    onreindexer={async () => {
+      const r = await avec(() => depot.scanner());
+      if (r) rapport = r;
+    }}
   />
 
   <main class="contenu" class:avecBarre>
-    {#if courante.nom === 'accueil'}
-      <Accueil {etat} piste={pisteCourante} {erreur} onjouerPause={() => void lecture.jouerOuPause()} />
-    {:else if courante.nom === 'albums'}
-      <Albums />
-    {:else if courante.nom === 'album'}
-      <Album cle={courante.cle} enLecture={etat.piste || null} />
-    {:else if courante.nom === 'artistes'}
-      <Artistes />
-    {:else if courante.nom === 'artiste'}
-      <Artiste artiste={courante.artiste} enLecture={etat.piste || null} />
-    {:else if courante.nom === 'pistes'}
-      <Pistes enLecture={etat.piste || null} />
-    {:else if courante.nom === 'favoris'}
-      <Favoris enLecture={etat.piste || null} />
-    {:else if courante.nom === 'playlist'}
-      <PlaylistVue
-        id={courante.id}
-        enLecture={etat.piste || null}
-        onrenommer={() => {
-          const p = col.playlistParId(courante.id);
-          if (p) demande = { genre: 'renommer', id: p.id, nom: p.nom };
-        }}
-        onsupprimer={() => {
-          const p = col.playlistParId(courante.id);
-          if (p) demande = { genre: 'supprimer', id: p.id, nom: p.nom };
-        }}
-        onretirer={(chemin) => void avec(() => col.retirerDUnePlaylist(courante.id, [chemin]))}
-      />
-    {/if}
+    <VueCourante
+      {etat}
+      {erreur}
+      {recemment}
+      piste={pisteCourante}
+      onjouerPause={() => void lecture.jouerOuPause()}
+      onretour={() => (retourDeBeta = true)}
+      onrenommerPlaylist={(id) => {
+        const p = col.playlistParId(id);
+        if (p) demande = { genre: 'renommer', id: p.id, nom: p.nom };
+      }}
+      onsupprimerPlaylist={(id) => {
+        const p = col.playlistParId(id);
+        if (p) demande = { genre: 'supprimer', id: p.id, nom: p.nom };
+      }}
+      onretirerDePlaylist={(id, chemin) => void avec(() => col.retirerDUnePlaylist(id, [chemin]))}
+    />
   </main>
 
   <PanneauCourant
@@ -288,6 +279,10 @@
   {/if}
 </div>
 
+{#if avis}
+  <Avis texte={avis.texte} genre={avis.genre} onfermer={effacerLAvis} />
+{/if}
+
 {#if menu}
   <MenuContextuel
     x={menu.x}
@@ -323,6 +318,16 @@
       demande = null;
       aAjouter = [];
     }}
+  />
+{/if}
+
+{#if retourDeBeta}
+  <ModaleRetour
+    {etat}
+    {version}
+    pistes={bibliotheque.pistes.length}
+    onfermer={() => (retourDeBeta = false)}
+    onenvoye={(m) => poserUnAvis(m)}
   />
 {/if}
 

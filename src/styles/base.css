@@ -8,9 +8,12 @@
      un panneau s'arrête AU-DESSUS de la barre de lecture, donc les deux doivent lire la même
      valeur. Écrites deux fois, elles divergeraient au premier ajustement. */
   --l-sidebar: 280px;
-  /* 48 px et non 56 : c'est la valeur que le contrat anti-régression nomme (V016), et une
-     seule largeur repliée sert les deux déclencheurs — le bouton et le repli sous 900 px. */
+  /* DEUX largeurs repliées, parce qu'il y a deux déclencheurs et deux sources. Le repli
+     automatique sous 900 px fait 48 px : c'est la valeur que le contrat anti-régression
+     nomme (V016), parce que c'est celle de V1. Le repli au bouton fait 56 px : c'est la
+     mesure de la planche `Main`. Les confondre trahirait l'une des deux. */
   --l-sidebar-repliee: 48px;
+  --l-sidebar-pliee: 56px;
   --l-player: 92px;
   /* La bande réservée aux boutons de fenêtre macOS. `titleBarStyle: Overlay` les fait
      flotter au-dessus du contenu : sans cette réserve, ils recouvrent le haut de la

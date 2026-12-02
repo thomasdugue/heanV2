@@ -139,13 +139,11 @@ pub const MIGRATIONS: &[Migration] = &[Migration {
     ",
 }];
 
-/// La clé de la liste d'exclusion dans le `config.json` de V1.
-///
-/// Elle est ici, et nulle part ailleurs, parce que c'est la règle d'INV-06 : un seul fichier
-/// nomme cette liste. **`pub(crate)` et non `pub`, depuis le 2026-11-25** : sa valeur *est* le
-/// nom de la table que le détecteur cherche à la lettre, donc l'exporter laissait écrire
-/// `DELETE FROM {CLE_V1_EXCLUSIONS}` n'importe où sans que rien ne le voie. Ce qui sort du
-/// crate est `reprise_v1::config_de_v1` — voir là-bas pour le reste du raisonnement.
+/// La clé de la liste d'exclusion dans le `config.json` de V1. Elle est ici et nulle part
+/// ailleurs (INV-06 : un seul fichier nomme cette liste). **`pub(crate)` et non `pub`, depuis
+/// le 2026-11-25** : sa valeur *est* le nom de la table que le détecteur cherche à la lettre,
+/// donc l'exporter laissait écrire `DELETE FROM {CLE_V1_EXCLUSIONS}` n'importe où sans que
+/// rien ne le voie. Ce qui sort du crate est `reprise_v1::config_de_v1`.
 pub(crate) const CLE_V1_EXCLUSIONS: &str = "excluded_paths";
 
 /// La clé des dossiers de bibliothèque dans le `config.json` de V1. `pub(crate)` pour la même
@@ -156,10 +154,9 @@ pub(crate) const CLE_V1_RACINES: &str = "library_paths";
 const COLONNES: &str = "path, titre, artiste, album, album_artiste, cle_album, annee, piste, \
                         disque, genre, duree_ms, format, echantillonnage, bits, debit";
 
-/// **Le filtre d'INV-06.** Il n'existe qu'ici, et toute requête qui rend des pistes le
-/// porte. Une piste exclue est aussi effacée de `tracks` au scan suivant — la double
-/// précaution est voulue : l'effacement garde la base petite, le filtre garantit qu'une
-/// piste exclue reste invisible même si un chemin d'écriture oubliait de l'effacer.
+/// **Le filtre d'INV-06.** Il n'existe qu'ici, et toute requête qui rend des pistes le porte.
+/// Une piste exclue est aussi effacée de `tracks` au scan suivant : l'effacement garde la base
+/// petite, le filtre la garde invisible même si un chemin d'écriture oubliait de l'effacer.
 const NON_EXCLUE: &str = "path NOT IN (SELECT path FROM excluded_paths)";
 
 #[derive(Debug, thiserror::Error)]
@@ -176,12 +173,10 @@ pub enum Erreur {
 
 pub struct Depot {
     /// `pub(super)` et non privé **depuis le 2026-11-25**, pour que `reglages.rs` porte les
-    /// tables qui ne sont pas des pistes (dossiers de bibliothèque, sources réseau,
-    /// marqueurs de reprise) sans un étage de délégation vide. Même frontière que
-    /// `lignes.rs` : ce fichier-ci décide **ce qui** entre et sort de la bibliothèque, ses
-    /// voisins savent **comment** une donnée s'écrit. Ce qui reste gardé par un test est la
-    /// surface d'écriture de `tracks` — `lignes::inserer` — et le nom de la table des
-    /// chemins exclus, qui n'apparaît que dans ce fichier.
+    /// tables qui ne sont pas des pistes (dossiers, sources réseau, marqueurs de reprise) sans
+    /// un étage de délégation vide. Même frontière que `lignes.rs` : ce fichier-ci décide **ce
+    /// qui** entre et sort, ses voisins savent **comment** une donnée s'écrit. Ce qu'un test
+    /// garde : la surface d'écriture de `tracks`, et le nom de la table des chemins exclus.
     pub(super) conn: Connection,
 }
 
@@ -226,6 +221,26 @@ impl Depot {
         Ok(out)
     }
 
+    /// Les clés d'album les plus récemment ENTRÉES dans la bibliothèque.
+    ///
+    /// Une requête et pas un champ sur `Track` : « quand ce fichier est-il entré dans ma
+    /// bibliothèque » est une propriété de la BASE, pas du fichier, et `metadonnees.rs` — qui
+    /// construit les `Track` depuis les tags — ne pourrait pas l'inventer. La colonne existe
+    /// depuis la migration 1 et survivait aux rescans sans que rien ne la lise.
+    ///
+    /// `MAX(ajoutee_le)` et non `MIN` : un album complété en deux fois vient d'arriver.
+    pub fn albums_recents(&self, combien: u32) -> Result<Vec<String>, Erreur> {
+        let sql = format!(
+            "SELECT cle_album, MAX(ajoutee_le) AS entree FROM tracks WHERE {NON_EXCLUE} \
+             GROUP BY cle_album ORDER BY entree DESC, cle_album LIMIT ?1"
+        );
+        let mut stmt = self.conn.prepare(&sql)?;
+        let out = stmt
+            .query_map(params![combien], |r| r.get::<_, String>(0))?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(out)
+    }
+
     /// Une piste précise, ou `None` si elle est absente ou exclue. Passe par le même filtre.
     pub fn piste(&self, chemin: &str) -> Result<Option<Track>, Erreur> {
         let sql = format!("SELECT {COLONNES} FROM tracks WHERE path = ?1 AND {NON_EXCLUE}");
@@ -237,7 +252,7 @@ impl Depot {
 
     // --- suppression permanente (INV-06, B09) -----------------------------------------
 
-    /// Exclut une piste **définitivement**. Le fichier reste sur le disque ; c'est la
+    /// Exclut une piste **définitivement** : le fichier reste sur le disque, c'est la
     /// bibliothèque qui ne le reprendra plus, y compris après un scan.
     pub fn exclure(&mut self, chemin: &str) -> Result<(), Erreur> {
         let tx = self.conn.transaction()?;
@@ -252,19 +267,15 @@ impl Depot {
 
     pub fn chemins_exclus(&self) -> Result<Vec<String>, Erreur> {
         let mut stmt = self.conn.prepare("SELECT path FROM excluded_paths ORDER BY path")?;
-        let out = stmt
-            .query_map([], |r| r.get::<_, String>(0))?
-            .collect::<Result<Vec<_>, _>>()?;
-        Ok(out)
+        let out = stmt.query_map([], |r| r.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>();
+        Ok(out?)
     }
 
     // --- scan (B02, B03) ---------------------------------------------------------------
 
     /// Scanne les racines enregistrées et met la base à jour, **en une transaction**.
-    ///
     /// Différentiel : un fichier dont la taille et la date n'ont pas bougé n'est pas relu
-    /// (B03). C'est ce qui rend V004 possible — un deuxième scan ne trouve rien, donc
-    /// l'interface n'a rien à recharger.
+    /// (B03). C'est ce qui rend V004 possible — un deuxième scan ne trouve rien.
     pub fn scanner(&mut self) -> Result<RapportDeScan, Erreur> {
         let racines = self.racines()?;
         let parcours = scan::parcourir(&racines);
@@ -275,12 +286,10 @@ impl Depot {
         self.appliquer(&entrees, &Perimetre::Disque, conclusion)
     }
 
-    /// Taille et date des pistes que la base connaît dans ce périmètre.
-    ///
-    /// Publique **pour les sources distantes**, où relire un fichier coûte un aller-retour
-    /// réseau : l'inventaire SMB s'en sert pour n'ouvrir que ce qui est nouveau ou dont
-    /// l'empreinte a bougé (ADR 0016 §4). Un scan de disque, lui, n'en a pas besoin — il
-    /// relit un fichier pour le prix d'un `stat`.
+    /// Taille et date des pistes que la base connaît dans ce périmètre. Publique **pour les
+    /// sources distantes**, où relire un fichier coûte un aller-retour réseau : l'inventaire
+    /// SMB n'ouvre que ce qui est nouveau ou dont l'empreinte a bougé (ADR 0016 §4). Un scan
+    /// de disque n'en a pas besoin — il relit un fichier pour le prix d'un `stat`.
     pub fn empreintes_connues(&self, perimetre: &Perimetre) -> Result<Vec<(String, i64, i64)>, Erreur> {
         self.empreintes(perimetre)
     }
@@ -288,15 +297,14 @@ impl Depot {
     /// Applique un inventaire : **dans ce périmètre**, la bibliothèque devient ce que cet
     /// inventaire dit. Hors de lui, rien ne bouge.
     ///
-    /// **INV-27.** Un parcours de disque ne revoit aucune piste du NAS ; sans restriction,
-    /// la boucle des « disparues » effacerait les 3 137 pistes réseau de Thomas à son
-    /// premier passage, et le premier scan du NAS ses 305 pistes locales. La règle n'est
-    /// pas écrite en prose mais portée par un type sans variante « tout ».
+    /// **INV-27.** Un parcours de disque ne revoit aucune piste du NAS ; sans restriction, la
+    /// boucle des « disparues » effacerait les 3 137 pistes réseau de Thomas à son premier
+    /// passage, et le premier scan du NAS ses 305 pistes locales. La règle n'est pas écrite en
+    /// prose mais portée par un type sans variante « tout ».
     ///
     /// Ce qui est décidé ici et nulle part ailleurs : **le périmètre et la liste des chemins
-    /// exclus** (INV-06). Ce qui se passe ensuite — écrire une ligne, en effacer une — est
-    /// mécanique, et c'est `lignes` qui le sait, comme pour toutes les autres écritures de
-    /// piste.
+    /// exclus** (INV-06). Écrire ou effacer une ligne est mécanique, et c'est `lignes` qui le
+    /// sait, comme pour toutes les autres écritures de piste.
     pub fn appliquer(
         &mut self,
         entrees: &[Entree],
@@ -319,9 +327,8 @@ impl Depot {
         Ok(rapport)
     }
 
-    /// Taille et date de modification des pistes connues. En `i64` et non en `u64` :
-    /// SQLite n'a pas d'entier non signé, et rusqlite refuse `u64` — forcer la conversion
-    /// ici évite qu'elle se fasse à l'aveugle dans une requête.
+    /// Taille et date de modification des pistes connues. En `i64` et non `u64` : SQLite n'a
+    /// pas d'entier non signé, et forcer la conversion ici évite qu'elle se fasse à l'aveugle.
     fn empreintes(&self, perimetre: &Perimetre) -> Result<Vec<(String, i64, i64)>, Erreur> {
         let mut stmt = self.conn.prepare("SELECT path, taille, mtime_ns FROM tracks")?;
         let out = stmt
@@ -331,8 +338,8 @@ impl Depot {
             .collect::<Result<Vec<_>, _>>()?;
         // Le tri se fait en Rust et non en SQL : un `LIKE` sur un préfixe choisi par
         // l'utilisateur demanderait de l'échapper, et `Perimetre::contient` est la SEULE
-        // définition de « ce périmètre contient ce chemin ». Deux définitions — une en SQL,
-        // une en Rust — finiraient par diverger, et c'est une règle 🔴 qui en dépend.
+        // définition de « ce périmètre contient ce chemin ». Deux définitions divergeraient,
+        // et c'est une règle 🔴 qui en dépend.
         Ok(out.into_iter().filter(|(p, _, _)| perimetre.contient(p)).collect())
     }
 
@@ -344,8 +351,7 @@ impl Depot {
         // Une édition vide est un non-événement, pas une erreur : on rend la piste telle
         // qu'elle est. Sans ce court-circuit, `editer_en_lot` rendait un vecteur vide et le
         // `pop()` levait « piste inconnue » — un message qui accuse la piste alors que rien
-        // n'avait été demandé. Relevé en relecture ; un message d'erreur faux coûte plus
-        // cher qu'une absence de message, parce qu'il envoie chercher au mauvais endroit.
+        // n'avait été demandé. Un message faux envoie chercher au mauvais endroit.
         if edition.est_vide() {
             return self
                 .piste(chemin)?
@@ -357,12 +363,10 @@ impl Depot {
 
     /// Le bulk edit de V1 (B08) : N pistes, les champs laissés à `None` ne bougent pas.
     ///
-    /// Les fichiers sont écrits un par un — c'est le disque, on ne peut pas faire autrement
-    /// — mais la base est mise à jour **en une seule transaction**. Si une écriture de
-    /// fichier échoue au milieu, les précédentes sont déjà sur le disque : la transaction
-    /// est alors annulée et le scan suivant rattrapera ces fichiers, puisque leur date de
-    /// modification a changé. Le contraire — base à jour, fichier non écrit — serait la
-    /// perte silencieuse d'INV-07.
+    /// Les fichiers sont écrits un par un — c'est le disque — mais la base est mise à jour **en
+    /// une seule transaction**. Si une écriture échoue au milieu, les précédentes sont déjà sur
+    /// le disque : la transaction est annulée et le scan suivant les rattrapera, leur date ayant
+    /// changé. Le contraire — base à jour, fichier non écrit — serait la perte d'INV-07.
     pub fn editer_en_lot(&mut self, chemins: &[String], edition: &Edition) -> Result<Vec<Track>, Erreur> {
         if edition.est_vide() {
             return Ok(Vec::new());

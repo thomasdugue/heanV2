@@ -79,6 +79,20 @@ export const TOKENS = {
   '--metal-bronze': "#cd7f32",
   '--metal-platine': "#c0c5ce",
   '--metal-or': "#ffd700",
+  '--plaque-metal': "linear-gradient(135deg, #5c6168 0%, #9ba1a9 28%, #c0c5ce 50%, #9ba1a9 72%, #5c6168 100%)",
+  '--plaque-lustre': "linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, 0.05) 24%, rgba(255, 255, 255, 0.55) 44%, rgba(255, 255, 255, 0.85) 50%, rgba(255, 255, 255, 0.55) 56%, rgba(255, 255, 255, 0.05) 76%, transparent 100%)",
+  '--plaque-reflet': "linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.55) 50%, transparent 62%)",
+  '--plaque-balai': "linear-gradient(100deg, transparent 40%, rgba(255, 255, 255, 0.85) 50%, transparent 60%)",
+  '--plaque-relief': "inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.3)",
+  '--plaque-relief-barre': "inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -1px 0 rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.35)",
+  '--plaque-bord': "#8f949b",
+  '--plaque-encre': "#14171a",
+  '--plaque-encre-lumiere': "0 1px 0 rgba(255, 255, 255, 0.4)",
+  '--plaque-vis-lumiere': "inset 0 1px 1px rgba(255, 255, 255, 0.35)",
+  '--pochette-relief': "inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 30px rgba(0, 0, 0, 0.4)",
+  '--ombre-bouton-rond': "0 2px 12px rgba(0, 0, 0, 0.4)",
+  '--voile-carte': "linear-gradient(90deg, rgba(10, 10, 10, 0.88) 0%, rgba(10, 10, 10, 0.35) 55%, transparent 100%)",
+  '--ruban-carrousel': "rgba(255, 255, 255, 0.28)",
 } as const;
 
 export type TokenName = keyof typeof TOKENS;

@@ -58,7 +58,7 @@ describe('home', () => {
     // Et un carrousel n'a pas de barre du tout : son geste est horizontal, et une barre
     // horizontale sous une rangée de pochettes coupe la rangée suivante.
     expect(socle).toMatch(/\[data-carrousel\]::-webkit-scrollbar\s*\{[^}]*height:\s*0/);
-    expect(lire('src/lib/ui/vues/Accueil.svelte'), 'le carrousel porte le marqueur').toContain(
+    expect(lire('src/lib/ui/composants/Carrousel.svelte'), 'le carrousel porte le marqueur').toContain(
       'data-carrousel',
     );
   });

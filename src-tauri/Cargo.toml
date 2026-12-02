@@ -55,6 +55,21 @@ rusqlite = { version = "0.43", features = ["bundled"] }
 # au-delà de la `rust-version` du crate (ADR 0008 — la chaîne d'outils est épinglée).
 lofty = "0.22"
 
+# Le retour de bêta (planche `Main`, bouton « Give feedback »). Les deux secrets qui le
+# portent — `NOIR_WORKER_URL`, `NOIR_WORKER_SECRET` — existaient dans `secrets.rs` depuis le
+# socle sans que rien ne les lise : il manquait un client HTTP.
+#
+# `ureq` et non `reqwest` : reqwest tire `tokio`, soit un exécuteur asynchrone complet pour un
+# seul POST par retour de bêta. `ureq` est bloquant et synchrone, ce qui convient exactement —
+# la commande qui l'appelle est `async` et l'envoie sur le pool de Tauri, donc le fil de la
+# fenêtre ne le voit pas. `rustls` plutôt que `native-tls` : pas de lien vers Security.framework,
+# donc une dépendance système de moins dans un binaire qui en porte déjà 92 (Samba).
+#
+# ⚠️ C'est une dépendance NOUVELLE, ajoutée le 2026-12-02 pour que le bouton des planches ne
+# soit pas un bouton mort. Si Thomas préfère `tauri-plugin-http`, le changement tient dans
+# `commands/retour.rs` : rien d'autre ne fait de requête HTTP.
+ureq = { version = "3.0", default-features = false, features = ["json", "rustls", "platform-verifier"] }
+
 # NAS/SMB (ADR 0016). `pavao` enveloppe `libsmbclient`, la bibliothèque C de Samba — donc
 # `brew install samba` est nécessaire pour COMPILER (son build.rs panique sinon, et la CI
 # l'installe). C'est le prix du seul chemin qui lit un partage SMB sans l'avoir monté :

@@ -10,6 +10,7 @@ pub mod lecture;
 pub mod playlists;
 pub mod pochettes;
 pub mod reseau;
+pub mod retour;
 
 /// Version de l'application, telle que déclarée dans `Cargo.toml`.
 #[tauri::command]

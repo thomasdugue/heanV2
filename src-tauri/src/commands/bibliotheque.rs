@@ -64,6 +64,20 @@ pub fn scan_library(etat: State<'_, Bibliotheque>) -> Result<RapportDeScan, Stri
     depot(&etat).scanner().map_err(|e| echec("scan de la bibliothèque", e))
 }
 
+/// Les clés d'album les plus récemment entrées dans la bibliothèque.
+///
+/// Elle rend des CLÉS et non des pistes, donc elle ne traverse pas INV-06 : l'interface
+/// retrouve les albums dans la liste qu'elle a déjà, et rien d'autre ne construit de liste de
+/// pistes. C'est ce qui alimente « Recently Added » sur l'accueil, que la planche `Main` pose
+/// et que rien ne remplissait.
+#[tauri::command]
+#[specta::specta]
+pub fn recently_added_albums(etat: State<'_, Bibliotheque>, combien: u32) -> Result<Vec<String>, String> {
+    depot(&etat)
+        .albums_recents(combien)
+        .map_err(|e| echec("lecture des albums récents", e))
+}
+
 /// Ajoute un dossier de bibliothèque (B04) et rend la liste complète des racines.
 #[tauri::command]
 #[specta::specta]

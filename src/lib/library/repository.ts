@@ -19,6 +19,7 @@ import {
   excludeTrack,
   libraryRoots,
   listTracks,
+  recentlyAddedAlbums,
   networkSources,
   saveNetworkPassword,
   scanLibrary,
@@ -44,6 +45,9 @@ export interface Backend {
   excludeTrack: (path: string) => Promise<null>;
   addLibraryRoot: (path: string) => Promise<string[]>;
   libraryRoots: () => Promise<string[]>;
+  /** Les clés d'album les plus récemment entrées en bibliothèque. Des clés, pas des
+   *  pistes : « Recently Added » retrouve les albums dans la liste déjà chargée. */
+  recentlyAddedAlbums: (combien: number) => Promise<string[]>;
   // Les sources réseau (ADR 0016). Elles passent par ce dépôt-ci et pas par un second :
   // 91 % de la bibliothèque de Thomas vient de là, donc un scan réseau change la même
   // liste de pistes qu'un scan de disque, et c'est le même rechargement conditionnel qui
@@ -70,6 +74,7 @@ export const IPC_REELLE: Backend = {
   excludeTrack: (path) => excludeTrack(path),
   addLibraryRoot: (path) => addLibraryRoot(path),
   libraryRoots: () => libraryRoots(),
+  recentlyAddedAlbums: (combien) => recentlyAddedAlbums(combien),
   networkSources: () => networkSources(),
   confirmNetworkSource: (nom, hote, partage, cheminDistant) =>
     confirmNetworkSource(nom, hote, partage, cheminDistant),
@@ -96,6 +101,8 @@ export interface Depot {
   exclure: (chemin: string) => Promise<void>;
   ajouterUnDossier: (chemin: string) => Promise<string[]>;
   dossiers: () => Promise<string[]>;
+  /** Les clés d'album les plus récemment ajoutées, les plus récentes d'abord. */
+  albumsRecemmentAjoutes: (combien: number) => Promise<string[]>;
   /** Les sources réseau enregistrées (ADR 0016). */
   sourcesReseau: () => Promise<SourceReseau[]>;
   /** Confirme la source que la modale vient d'explorer. L'utilisateur et le mot de passe
@@ -184,6 +191,7 @@ export function creerDepot(backend: Backend = IPC_REELLE): Depot {
 
     ajouterUnDossier: (chemin) => backend.addLibraryRoot(chemin),
     dossiers: () => backend.libraryRoots(),
+    albumsRecemmentAjoutes: (combien) => backend.recentlyAddedAlbums(combien),
 
     sourcesReseau: () => backend.networkSources(),
     confirmerUneSourceReseau: (nom, hote, partage, cheminDistant) =>

@@ -7,6 +7,11 @@ import type { InvokeOptions } from "@tauri-apps/api/core";
 export const commands = {
 	/**  Version de l'application, telle que déclarée dans `Cargo.toml`. */
 	appVersion: (options?: InvokeOptions) => __TAURI_INVOKE<string>("app_version", undefined, options),
+	/**
+	 *  Envoie un retour de bêta. Rend `()` : il n'y a rien à rapporter d'une issue créée côté
+	 *  serveur, et renvoyer son numéro demanderait que le worker le relaie.
+	 */
+	sendFeedback: (retour: Retour_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("send_feedback", { retour }, options),
 	/**  Toutes les pistes de la bibliothèque, chemins exclus filtrés (INV-06). */
 	listTracks: (options?: InvokeOptions) => __TAURI_INVOKE<Track_Serialize[]>("list_tracks", undefined, options),
 	/**
@@ -17,6 +22,15 @@ export const commands = {
 	 *  avec le premier rendu de la home.
 	 */
 	scanLibrary: (options?: InvokeOptions) => __TAURI_INVOKE<RapportDeScan>("scan_library", undefined, options),
+	/**
+	 *  Les clés d'album les plus récemment entrées dans la bibliothèque.
+	 * 
+	 *  Elle rend des CLÉS et non des pistes, donc elle ne traverse pas INV-06 : l'interface
+	 *  retrouve les albums dans la liste qu'elle a déjà, et rien d'autre ne construit de liste de
+	 *  pistes. C'est ce qui alimente « Recently Added » sur l'accueil, que la planche `Main` pose
+	 *  et que rien ne remplissait.
+	 */
+	recentlyAddedAlbums: (combien: number, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("recently_added_albums", { combien }, options),
 	/**  Ajoute un dossier de bibliothèque (B04) et rend la liste complète des racines. */
 	addLibraryRoot: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("add_library_root", { path }, options),
 	/**  Les dossiers de bibliothèque enregistrés. */
@@ -358,6 +372,55 @@ export type RapportDeScan = {
 	 *  interrompre le scan. Le détail part dans le journal, via `tracing` (INV-21).
 	 */
 	illisibles: number,
+};
+
+/**  Ce que la modale envoie. Elle ne **descend** que : rien de tout ça ne remonte. */
+export type Retour = Retour_Serialize | Retour_Deserialize;
+
+/**  Ce que la modale envoie. Elle ne **descend** que : rien de tout ça ne remonte. */
+export type Retour_Deserialize = {
+	/**  `Bug`, `Feature`, `UX` ou `Other`. Il devient une étiquette d'issue. */
+	genre: string,
+	titre: string,
+	description: string,
+	/**  Facultatif, pour qu'on puisse répondre. Il n'est écrit nulle part ailleurs. */
+	email?: string | null,
+	/**  `Blocker`, `High`, `Medium`, `Low` — seulement pour un bug. */
+	severite?: string | null,
+	/**
+	 *  Le bloc de diagnostic que la modale a MONTRÉ à l'utilisateur avant d'envoyer.
+	 * 
+	 *  C'est un écart assumé avec la planche, qui propose « Attach recent logs — last ~200 KB ».
+	 *  heanV2 journalise sur la sortie standard et n'écrit **aucun fichier de journal** : il n'y
+	 *  a littéralement rien à joindre. Plutôt qu'un interrupteur qui ne fait rien, la modale
+	 *  montre les quelques lignes qui aident vraiment — version, macOS, sortie audio, format en
+	 *  cours — et l'utilisateur voit exactement ce qu'il envoie. Un bloc opaque de 200 Ko qu'on
+	 *  accepte sans le lire est le contraire d'un consentement.
+	 */
+	diagnostics?: string | null,
+};
+
+/**  Ce que la modale envoie. Elle ne **descend** que : rien de tout ça ne remonte. */
+export type Retour_Serialize = {
+	/**  `Bug`, `Feature`, `UX` ou `Other`. Il devient une étiquette d'issue. */
+	genre: string,
+	titre: string,
+	description: string,
+	/**  Facultatif, pour qu'on puisse répondre. Il n'est écrit nulle part ailleurs. */
+	email: string | null,
+	/**  `Blocker`, `High`, `Medium`, `Low` — seulement pour un bug. */
+	severite: string | null,
+	/**
+	 *  Le bloc de diagnostic que la modale a MONTRÉ à l'utilisateur avant d'envoyer.
+	 * 
+	 *  C'est un écart assumé avec la planche, qui propose « Attach recent logs — last ~200 KB ».
+	 *  heanV2 journalise sur la sortie standard et n'écrit **aucun fichier de journal** : il n'y
+	 *  a littéralement rien à joindre. Plutôt qu'un interrupteur qui ne fait rien, la modale
+	 *  montre les quelques lignes qui aident vraiment — version, macOS, sortie audio, format en
+	 *  cours — et l'utilisateur voit exactement ce qu'il envoie. Un bloc opaque de 200 Ko qu'on
+	 *  accepte sans le lire est le contraire d'un consentement.
+	 */
+	diagnostics: string | null,
 };
 
 /**

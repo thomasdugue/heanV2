@@ -36,8 +36,10 @@ describe('interface', () => {
     // Le plafond de six est du code, donc il se lit : c'est la partie dure de ce
     // comportement, et la seule qui ne dépende pas d'un rendu.
     expect(accueil, 'la reprise est plafonnée à six éléments').toMatch(/\.slice\(0,\s*6\)/);
-    // Les trois paliers, dans l'ordre décroissant où le CSS les applique.
-    expect(accueil).toMatch(/\.reprise\s*\{[^}]*repeat\(3,/);
+    // Les trois paliers, dans l'ordre décroissant où le CSS les applique. La classe s'appelle
+    // `.grille` depuis l'intégration des planches (2026-12-02), qui a rendu son nom à la
+    // section : la planche `Main` l'appelle « Recently Played », pas « Jump back in ».
+    expect(accueil).toMatch(/\.grille\s*\{[^}]*repeat\(3,/);
     expect(accueil).toMatch(/max-width:\s*768px[\s\S]{0,200}repeat\(2,/);
     expect(accueil).toMatch(/max-width:\s*480px[\s\S]{0,200}minmax\(0,\s*1fr\)/);
     // `box-sizing: border-box` est la cause V1 : une largeur sans lui débordait sa colonne.
@@ -53,8 +55,12 @@ describe('interface', () => {
     expect(app, 'la zone de contenu doit porter min-width: 0').toMatch(
       /\.contenu\s*\{[^}]*min-width:\s*0/,
     );
-    // Et le carrousel défile horizontalement sans barre visible au repos.
-    expect(lire('src/lib/ui/vues/Accueil.svelte')).toMatch(/\.carrousel\s*\{[^}]*overflow-x:\s*auto/);
+    // Et le carrousel défile horizontalement sans barre visible au repos. Il vit dans son
+    // propre composant depuis l'intégration des planches : les deux rangées de l'accueil le
+    // partagent, et c'est lui qui porte l'indicateur de la planche.
+    expect(lire('src/lib/ui/composants/Carrousel.svelte')).toMatch(
+      /\.piste\s*\{[^}]*overflow-x:\s*auto/,
+    );
   });
 
   it('V010 — la section « loose tracks » d’une page artiste fait toute la largeur', () => {

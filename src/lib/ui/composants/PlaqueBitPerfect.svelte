@@ -18,12 +18,22 @@
   // compte. ⚠️ Deux rappels : le drapeau du moteur ne compare que la FRÉQUENCE, jamais la
   // profondeur de bits (`audio_engine.rs` de V1, l.546) ; et une bande à 0 dB est bypassée
   // côté Rust, donc le traitement commence au premier gain qui bouge.
+  //
+  // **Le rendu du métal vit dans `PlaqueMetal.svelte`**, et seulement pour l'état « metal ».
+  // Les planches ne connaissent que celui-là : les trois autres sont nés de la décision du
+  // 1er décembre, qui leur est postérieure. Les planches donnent donc la MATIÈRE de l'état
+  // qu'elles montrent, et la décision donne les trois états qu'elles ignorent.
+  import PlaqueMetal from './PlaqueMetal.svelte';
   import { frequence } from '../affichage';
 
   interface Props {
     sourceHz: number;
     sourceBits: number;
     sortieHz: number;
+    /** Le format du fichier, pour la ligne de caractéristiques de la bande d'accueil. */
+    format?: string;
+    /** `hero` dans la bande d'accueil, `barre` dans la barre de lecture. */
+    variante?: 'hero' | 'barre';
     /** Le drapeau du MOTEUR. Jamais une déduction sur le fichier. */
     bitPerfect: boolean;
     /** L'égaliseur traite-t-il le signal ? Faux tant que l'égaliseur n'est pas branché. */
@@ -32,7 +42,16 @@
     onouvrir?: () => void;
   }
 
-  let { sourceHz, sourceBits, sortieHz, bitPerfect, traitement = false, onouvrir }: Props = $props();
+  let {
+    sourceHz,
+    sourceBits,
+    sortieHz,
+    format = '',
+    variante = 'barre',
+    bitPerfect,
+    traitement = false,
+    onouvrir,
+  }: Props = $props();
 
   const metal = $derived(bitPerfect && !traitement);
   const rouge = $derived(bitPerfect && traitement);
@@ -42,9 +61,28 @@
   const out = $derived(
     bitPerfect ? src : `${frequence(sortieHz)} ↓`,
   );
+
+  /** Ce que la plaque de métal écrit. La bande d'accueil nomme le format et les deux chiffres
+   *  en clair ; la barre de lecture montre les DEUX bouts de la chaîne, parce que c'est là
+   *  qu'on vérifie qu'ils sont égaux. */
+  const specsMetal = $derived(
+    variante === 'hero'
+      ? [format.toUpperCase(), sourceBits > 0 ? `${sourceBits} bit` : null, frequence(sourceHz)]
+          .filter((x) => x !== null && x !== '')
+          .join(' · ')
+      : `SRC ${src} → OUT ${out}`,
+  );
+
+  const ditMetal = $derived(
+    `${specsMetal.replace(/ · /g, ', ').replace('→', 'to')}, bit perfect`,
+  );
 </script>
 
-<div class="plaque" class:metal class:cliquable={traitement} data-etat={metal ? 'metal' : rouge ? 'rouge' : gris ? 'gris' : 'neutre'}>
+{#if metal}
+  <PlaqueMetal specs={specsMetal} mot={variante === 'hero' ? 'BIT PERFECT' : 'Bit perfect'} dit={ditMetal} {variante} />
+{:else}
+
+<div class="plaque" class:cliquable={traitement} data-etat={metal ? 'metal' : rouge ? 'rouge' : gris ? 'gris' : 'neutre'}>
   <div class="chaine">
     <span class="lab">SRC</span>
     <span class="val">{src}</span>
@@ -58,16 +96,13 @@
     <span class="val">{out}</span>
   </div>
 
-  {#if metal}
-    <span class="mots" aria-hidden="true">BIT PERFECT</span>
-  {/if}
-
   {#if rouge}
     <p class="dit rouge">No longer bit-perfect — the equalizer is filtering the stream.</p>
   {:else if gris}
     <p class="dit">Processing on an already converted stream.</p>
   {/if}
 </div>
+{/if}
 
 <style>
   .plaque {
@@ -122,58 +157,6 @@
     background: var(--glass-hi);
   }
 
-  /* Sortie identique à la source, et rien dans la chaîne : tout passe au platine. */
-  .plaque.metal {
-    background: color-mix(in srgb, var(--metal-platine) 8%, transparent);
-    border-color: color-mix(in srgb, var(--metal-platine) 35%, transparent);
-  }
-
-  .plaque.metal .val {
-    color: var(--metal-platine);
-    font-weight: 700;
-    text-shadow: 0 0 6px color-mix(in srgb, var(--metal-platine) 50%, transparent);
-  }
-
-  .plaque.metal .lab,
-  .plaque.metal .fleche {
-    color: color-mix(in srgb, var(--metal-platine) 60%, transparent);
-  }
-
-  /* Le cycle : les specs se lisent, puis les mots sortent, puis on revient. Les deux parts
-     partagent la même durée, ce qui les garde en phase. Le cycle est réparti en TEMPS DE
-     LECTURE et non en pourcentages hérités : raccourcir la durée sans toucher aux parts
-     avait donné un mot visible 0,65 s, illisible. */
-  .plaque.metal .chaine {
-    animation: specs 15s var(--ease-smooth) infinite;
-  }
-
-  .mots {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: var(--font-mono);
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 3px;
-    color: var(--metal-platine);
-    opacity: 0;
-    animation: mots 15s var(--ease-smooth) infinite;
-  }
-
-  @keyframes specs {
-    0%, 74% { opacity: 1; }
-    78%, 94% { opacity: 0; }
-    98%, 100% { opacity: 1; }
-  }
-
-  @keyframes mots {
-    0%, 74% { opacity: 0; }
-    78%, 94% { opacity: 1; }
-    98%, 100% { opacity: 0; }
-  }
-
   .dit {
     margin: 0;
     font-size: var(--fs-caption);
@@ -185,17 +168,4 @@
     color: var(--color-error-muted);
   }
 
-  /* Tout s'arrête : les specs restent affichées, les mots restent cachés. Un cycle de 15 s
-     sur l'élément le plus regardé de l'écran est exactement ce qu'une réduction des
-     animations demande de supprimer. */
-  @media (prefers-reduced-motion: reduce) {
-    .plaque.metal .chaine,
-    .mots {
-      animation: none;
-    }
-
-    .mots {
-      opacity: 0;
-    }
-  }
 </style>

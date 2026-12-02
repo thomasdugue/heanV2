@@ -18,6 +18,11 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const REF = 'bootstrap/02-design/tokens.css';
+// La SECONDE source : les tokens qui viennent des planches et que V1 n'a jamais eus. Ils sont
+// dans leur propre fichier pour que `tokens.css` reste ce qu'il est — le relevé du commit
+// e12a200, la preuve que V2 ne dérive pas de sa cible de parité. Voir l'en-tête de ce
+// fichier-là pour le raisonnement complet.
+const REF_CANEVAS = 'bootstrap/02-design/tokens-canevas.css';
 
 // Les 10 variables posées par JS à l'exécution (relevé fait dans la référence elle-même).
 // Elles DOIVENT avoir une valeur par défaut dans :root — sans quoi toute déclaration qui les
@@ -49,11 +54,28 @@ export function parseRootTokens(css) {
   return out;
 }
 
-const tokens = parseRootTokens(readFileSync(resolve(root, REF), 'utf8'));
-if (tokens.length < 50) throw new Error(`${REF} : ${tokens.length} tokens, c'est trop peu — la référence a changé de forme`);
+const deV1 = parseRootTokens(readFileSync(resolve(root, REF), 'utf8'));
+if (deV1.length < 50) throw new Error(`${REF} : ${deV1.length} tokens, c'est trop peu — la référence a changé de forme`);
+
+const desPlanches = parseRootTokens(readFileSync(resolve(root, REF_CANEVAS), 'utf8'));
+if (desPlanches.length < 10) {
+  throw new Error(`${REF_CANEVAS} : ${desPlanches.length} tokens, c'est trop peu — la référence a changé de forme`);
+}
+
+// ⚠️ Un nom défini DEUX FOIS passerait en silence et la seconde déclaration gagnerait : une
+// planche écraserait un token de parité sans que personne le voie. C'est exactement la
+// famille de défaut que ce générateur existe pour empêcher.
+const doublons = desPlanches.map(([n]) => n).filter((n) => deV1.some(([v]) => v === n));
+if (doublons.length > 0) {
+  throw new Error(`${REF_CANEVAS} redéfinit des tokens de parité : ${doublons.join(', ')}`);
+}
+
+const tokens = [...deV1, ...desPlanches];
 
 const ENTETE = `/* FICHIER GÉNÉRÉ — NE PAS ÉDITER À LA MAIN.
-   Source : ${REF} (cible de parité, ADR 0004). Régénérer : npm run gen */`;
+   Sources : ${REF} (cible de parité V1, ADR 0004)
+             ${REF_CANEVAS} (les planches, ADR 0023)
+   Régénérer : npm run gen */`;
 
 writeFileSync(
   resolve(root, 'src/styles/tokens.css'),
@@ -73,11 +95,14 @@ writeFileSync(
 const md = tokens.map(([n, v]) => `| \`${n}\` | \`${v}\` |`).join('\n');
 writeFileSync(
   resolve(root, 'docs/generated/tokens.md'),
-  `# Tokens CSS — catalogue\n\n<!-- FICHIER GÉNÉRÉ — NE PAS ÉDITER. Source : ${REF}. Régénérer : npm run gen -->\n\n` +
-    `${tokens.length} variables, extraites de la cible de parité (ADR 0004).\n` +
+  `# Tokens CSS — catalogue\n\n<!-- FICHIER GÉNÉRÉ — NE PAS ÉDITER. Sources : ${REF}, ${REF_CANEVAS}. Régénérer : npm run gen -->\n\n` +
+    `${deV1.length} variables extraites de la cible de parité V1 (ADR 0004), ` +
+    `${desPlanches.length} relevées sur les planches (ADR 0023).\n` +
     `S'y ajoutent ${Object.keys(RUNTIME).length} variables posées par JS à l'exécution, ` +
     `déclarées avec une valeur par défaut dans \`src/styles/tokens.css\`.\n\n` +
     `| Variable | Valeur |\n|---|---|\n${md}\n`,
 );
 
-console.log(`tokens : ${tokens.length} variables + ${Object.keys(RUNTIME).length} runtime`);
+console.log(
+  `tokens : ${deV1.length} de parité + ${desPlanches.length} des planches + ${Object.keys(RUNTIME).length} runtime`,
+);
