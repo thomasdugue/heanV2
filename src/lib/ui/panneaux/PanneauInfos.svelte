@@ -5,8 +5,18 @@
   // manquante : un MP3 n'a pas de profondeur de bits, et écrire « — » en face de « Bit
   // depth » fait croire à une lecture ratée. C'est déjà la règle des cellules de mesure, et
   // elle vaut pour tout le panneau.
+  //
+  // **Les doublons sont comptés et dits.** 21 % de la bibliothèque de Thomas est en double —
+  // le même morceau en deux qualités, ou deux fois le même fichier à deux endroits. La
+  // planche `PanInfo` pose un bandeau « 2 duplicates found in library », et c'est le seul
+  // endroit de l'application d'où l'on peut voir le problème. Deux pistes comptent pour des
+  // doublons quand leur TITRE et leur ARTISTE coïncident : c'est faillible, et c'est pourquoi
+  // le bandeau ne propose rien — il signale.
   import Pochette from '../composants/Pochette.svelte';
   import Bouton from '../composants/Bouton.svelte';
+  import { bibliotheque } from '../../library/etat';
+  import { aller } from '../../etat/vue.svelte';
+  import { fermerLePanneau } from '../../etat/panneau.svelte';
   import type { Track } from '../../../ipc/client';
   import { duree, frequence } from '../affichage';
 
@@ -34,6 +44,23 @@
     return out;
   });
 
+  const artiste = $derived(piste.album_artiste?.trim() || piste.artiste);
+
+  /** Combien d'AUTRES pistes portent le même titre et le même artiste. */
+  const doublons = $derived.by(() => {
+    const titre = piste.titre.trim().toLowerCase();
+    const qui = piste.artiste.trim().toLowerCase();
+    if (titre === '') return 0;
+    return bibliotheque.pistes.filter(
+      (p) => p.path !== piste.path && p.titre.trim().toLowerCase() === titre && p.artiste.trim().toLowerCase() === qui,
+    ).length;
+  });
+
+  function allerA(ou: 'artiste' | 'album'): void {
+    fermerLePanneau();
+    aller(ou === 'album' ? { nom: 'album', cle: piste.cle_album } : { nom: 'artiste', artiste });
+  }
+
   /** Les cellules de mesure : la signature audiophile de Hean. */
   const cellules = $derived.by(() => {
     const out: { cle: string; valeur: string }[] = [];
@@ -48,7 +75,24 @@
 </script>
 
 <div class="haut">
-  <Pochette cle={piste.path} genre="piste" taille={120} nom={piste.album} />
+  <Pochette cle={piste.path} genre="piste" taille={160} nom={piste.album} rayon="var(--radius-md)" />
+
+  {#if doublons > 0}
+    <p class="doublons">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="8" y="8" width="13" height="13" rx="2" /><path d="M4 16V5a1 1 0 0 1 1-1h11" />
+      </svg>
+      {doublons === 1 ? '1 duplicate' : `${doublons} duplicates`} found in library
+    </p>
+  {/if}
+
+  <div class="liens">
+    <button type="button" class="lien" title="Go to artist" onclick={() => allerA('artiste')}>{artiste}</button>
+    {#if piste.album.trim() !== ''}
+      <button type="button" class="lien" title="Go to album" onclick={() => allerA('album')}>{piste.album}</button>
+    {/if}
+  </div>
+
   <div class="mesures">
     {#each cellules as c (c.cle)}
       <span class="cellule">
@@ -83,6 +127,50 @@
     gap: var(--sp-base);
     padding: var(--sp-lg);
     align-items: center;
+  }
+
+  /* Le bandeau des doublons : il SIGNALE, il ne propose rien. La comparaison titre+artiste
+     est faillible — deux prises live du même morceau ne sont pas un doublon — et une action
+     « supprimer » posée dessus effacerait des fichiers sur une heuristique. */
+  .doublons {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-sm);
+    width: 100%;
+    margin: 0;
+    padding: var(--sp-sm) var(--sp-md);
+    box-sizing: border-box;
+    border-radius: var(--radius-sm);
+    background: var(--glass-xs);
+    border: 1px solid var(--glass-md);
+    font-size: var(--fs-small);
+    color: var(--color-text-muted);
+  }
+
+  .doublons svg { width: 14px; height: 14px; flex: 0 0 auto; }
+
+  .liens {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--sp-xs);
+    width: 100%;
+  }
+
+  .lien {
+    max-width: 100%;
+    font-size: var(--fs-label);
+    color: var(--color-text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: color var(--transition-fast);
+  }
+
+  .lien:hover {
+    color: var(--color-text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
   .mesures {

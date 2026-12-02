@@ -2,7 +2,7 @@
 
 <!-- FICHIER GÉNÉRÉ — NE PAS ÉDITER. Sources : bootstrap/02-design/tokens.css, bootstrap/02-design/tokens-canevas.css. Régénérer : npm run gen -->
 
-79 variables extraites de la cible de parité V1 (ADR 0004), 17 relevées sur les planches (ADR 0023).
+79 variables extraites de la cible de parité V1 (ADR 0004), 19 relevées sur les planches (ADR 0023).
 S'y ajoutent 9 variables posées par JS à l'exécution, déclarées avec une valeur par défaut dans `src/styles/tokens.css`.
 
 | Variable | Valeur |
@@ -103,3 +103,5 @@ S'y ajoutent 9 variables posées par JS à l'exécution, déclarées avec une va
 | `--trait-convergence` | `rgba(198, 219, 235, 0.05)` |
 | `--trait-courant` | `rgba(120, 170, 210, 0.1)` |
 | `--lueur-convergence` | `radial-gradient(circle, rgba(198, 219, 235, 0.07) 0%, rgba(198, 219, 235, 0) 70%)` |
+| `--arete-boite` | `rgba(255, 255, 255, 0.14)` |
+| `--voile-bienvenue` | `rgba(0, 0, 0, 0.8)` |

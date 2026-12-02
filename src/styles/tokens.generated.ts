@@ -96,6 +96,8 @@ export const TOKENS = {
   '--trait-convergence': "rgba(198, 219, 235, 0.05)",
   '--trait-courant': "rgba(120, 170, 210, 0.1)",
   '--lueur-convergence': "radial-gradient(circle, rgba(198, 219, 235, 0.07) 0%, rgba(198, 219, 235, 0) 70%)",
+  '--arete-boite': "rgba(255, 255, 255, 0.14)",
+  '--voile-bienvenue': "rgba(0, 0, 0, 0.8)",
 } as const;
 
 export type TokenName = keyof typeof TOKENS;

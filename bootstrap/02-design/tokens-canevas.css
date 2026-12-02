@@ -65,3 +65,15 @@
   --trait-courant: rgba(120, 170, 210, 0.1);
   --lueur-convergence: radial-gradient(circle, rgba(198, 219, 235, 0.07) 0%, rgba(198, 219, 235, 0) 70%);
 }
+
+/* --- Le premier lancement (planche `Onboard`) ---------------------------------------------
+ * L'arête claire en haut de la boîte, et le balayage qui descend une carte au survol. La
+ * même valeur sert aux deux : c'est la même lumière.
+ */
+:root {
+  --arete-boite: rgba(255, 255, 255, 0.14);
+  /* 80 % de noir et non 70 comme `--voile-modale` : c'est la valeur de V1 que la planche
+     reprend, et l'écart tient à ce que cache chaque voile. Une modale laisse voir la page
+     qu'on retrouvera ; celui-ci cache une application vide, qui n'a rien à montrer. */
+  --voile-bienvenue: rgba(0, 0, 0, 0.8);
+}

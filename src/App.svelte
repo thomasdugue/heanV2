@@ -1,10 +1,6 @@
 <script lang="ts">
   // LA COQUILLE. Elle assemble, elle ne décide presque rien.
   //
-  // Elle remplace la coquille volontairement laide de la phase 2, dont le commentaire disait
-  // qu'elle serait jetée : « le design est la phase 4, et toute mise en forme écrite ici
-  // serait du travail à jeter ». C'est fait.
-  //
   // Ce qui est décidé ici et nulle part ailleurs : le CÂBLAGE. Les vues ne connaissent ni
   // l'IPC ni le dépôt — elles appellent des gestes (`ui/gestes.ts`), et c'est ce fichier qui
   // les branche. C'est le motif du médiateur de V1, la seule partie de son architecture que
@@ -23,17 +19,19 @@
   import Avis from './lib/ui/composants/Avis.svelte';
   import MenuContextuel from './lib/ui/composants/MenuContextuel.svelte';
   import ModaleRetour from './lib/ui/coquille/ModaleRetour.svelte';
+  import PremierLancement from './lib/ui/coquille/PremierLancement.svelte';
   import ModaleSourceReseau from './lib/ui/coquille/ModaleSourceReseau.svelte';
   import VueCourante from './lib/ui/coquille/VueCourante.svelte';
   import PleinEcran from './lib/ui/vues/PleinEcran.svelte';
 
   import { appVersion, type RapportDeScan, type SourceReseau, type Track } from './ipc/client';
-  import { bibliotheque, creerDepot } from './lib/library/repository';
+  import { bibliotheque, creerDepot, estChargee } from './lib/library/repository';
   import { basculerLeFavori, chargerLesCollections } from './lib/library/collections.svelte';
   import * as col from './lib/library/collections.svelte';
   import * as lecture from './lib/etat/lecture.svelte';
   import { ouvrirLePanneau, panneauOuvert } from './lib/etat/panneau.svelte';
   import { fermerLeRetour, retourOuvert } from './lib/etat/retour.svelte';
+  import { bienvenueAMontrer, nePlusMontrerLaBienvenue } from './lib/etat/premier-lancement.svelte';
   import { aller, oublierLaPlaylist } from './lib/etat/vue.svelte';
   import { ajouterALaFile, file, retirerDeLaFile } from './lib/etat/file.svelte';
   import { brancherLesGestes, type CibleDeMenu } from './lib/ui/gestes';
@@ -72,6 +70,9 @@
   const pisteCourante = $derived(lecture.pisteCourante());
   const ouvert = $derived(panneauOuvert());
   const avis = $derived(avisCourant());
+  const bienvenue = $derived(
+    bienvenueAMontrer(estChargee(), bibliotheque.pistes.length, dossiers.length + sources.length),
+  );
   const paroles = $derived(parolesCourantes());
   /** La barre de lecture n'existe que s'il y a quelque chose à dire — et les panneaux en
    *  dépendent : sans elle, les cinq descendent jusqu'en bas. */
@@ -138,8 +139,7 @@
     demanderLesParoles(piste?.path ?? null);
   });
 
-  /** Enveloppe une action qui parle au backend : occupé, erreur affichée, jamais d'exception
-   *  perdue. V1 avalait les siennes avec `unwrap_or_default()`. */
+  /** Occupé, erreur affichée, jamais d'exception perdue. V1 avalait les siennes. */
   async function avec<T>(action: () => Promise<T>): Promise<T | null> {
     occupe = true;
     erreur = null;
@@ -177,12 +177,8 @@
       demande = { genre: 'choisir', combien: pistes.length };
     },
     retirerDeLaFile: retirerLaFile,
-    retirerDUnePlaylist: async (contenant, chemin) => {
-      await avec(() => col.retirerDUnePlaylist(contenant, [chemin]));
-    },
-    exclure: async (chemin) => {
-      await avec(() => depot.exclure(chemin));
-    },
+    retirerDUnePlaylist: async (c, chemin) => void (await avec(() => col.retirerDUnePlaylist(c, [chemin]))),
+    exclure: async (chemin) => void (await avec(() => depot.exclure(chemin))),
   };
 
   async function choisirDansLeMenu(id: string): Promise<void> {
@@ -319,6 +315,20 @@
       demande = null;
       aAjouter = [];
     }}
+  />
+{/if}
+
+{#if bienvenue}
+  <PremierLancement
+    onlocal={() => {
+      nePlusMontrerLaBienvenue();
+      ouvrirLePanneau('reglages');
+    }}
+    onreseau={() => {
+      nePlusMontrerLaBienvenue();
+      ajoutDeSource = true;
+    }}
+    onplusTard={nePlusMontrerLaBienvenue}
   />
 {/if}
 

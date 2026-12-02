@@ -99,6 +99,7 @@
     {#if ouvert === 'file'}
       <PanneauFile
         index={etat.index}
+        joue={etat.en_lecture && !etat.en_pause}
         onjouer={(i) => void lecture.lancer(file(), i, 'Queue')}
         onretirer={retirerLaFile}
         onfavori={(c) => void basculerLeFavori(c)}
