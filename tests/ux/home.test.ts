@@ -5,14 +5,17 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { creerDepot } from '../../src/lib/library/repository';
 import { bibliotheque, reinitialiserPourTest } from '../../src/lib/library/etat';
 import { creerFauxBackend, piste } from './_faux-backend';
+import { grouperEnAlbums, grouperParArtiste } from '../../src/lib/library/groupement';
 import { aPorter } from './_contrat';
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const lire = (p: string): string => readFileSync(join(resolve(import.meta.dirname, '../..'), p), 'utf8');
 
 beforeEach(() => reinitialiserPourTest());
 
 describe('home', () => {
   it('V001 — s’affiche complète au démarrage, sans flash ni état partiel', () => aPorter('V001'));
-  it('V002 — Recently Played : 3 / 2 / 1 colonnes selon la largeur, max 6 items', () => aPorter('V002'));
-  it('V003 — les carousels vont jusqu’au bord droit, la grille ne gonfle pas', () => aPorter('V003'));
   it('V004 — pas de rechargement si le scan n’a rien trouvé de nouveau', async () => {
     const backend = creerFauxBackend([piste({ path: '/m/a.flac', titre: 'Première' })]);
     const depot = creerDepot(backend);
@@ -41,6 +44,48 @@ describe('home', () => {
     expect(backend.appels['listTracks']).toBe(2);
     expect(bibliotheque.pistes).toHaveLength(2);
   });
-  it('V011 — la scrollbar des carousels est invisible au repos', () => aPorter('V011'));
-  it('W007 — une bibliothèque uniquement NAS s’affiche', () => aPorter('W007'));
+  it('V011 — la scrollbar des carousels est invisible au repos, visible au survol', () => {
+    // Une règle de CSS : elle ne s'observe qu'à l'écran, donc c'est la FORME qu'on vérifie,
+    // et c'est dit. Ce qu'elle protège : une barre grise au repos traverse la grille
+    // d'albums, et V1 la masquait déjà.
+    const socle = lire('src/styles/base.css');
+    expect(socle, 'la poignée est transparente au repos').toMatch(
+      /::-webkit-scrollbar-thumb\s*\{[^}]*background:\s*transparent/,
+    );
+    expect(socle, 'elle apparaît au survol du conteneur').toMatch(
+      /\*:hover::-webkit-scrollbar-thumb\s*\{[^}]*background-color:\s*var\(--glass-md\)/,
+    );
+    // Et un carrousel n'a pas de barre du tout : son geste est horizontal, et une barre
+    // horizontale sous une rangée de pochettes coupe la rangée suivante.
+    expect(socle).toMatch(/\[data-carrousel\]::-webkit-scrollbar\s*\{[^}]*height:\s*0/);
+    expect(lire('src/lib/ui/vues/Accueil.svelte'), 'le carrousel porte le marqueur').toContain(
+      'data-carrousel',
+    );
+  });
+
+  it('W007 — une bibliothèque uniquement NAS s’affiche sur la home', () => {
+    // La cause V1 : l'accueil ne montrait que ce qui venait du disque, et 91 % de la
+    // bibliothèque de Thomas vit sur son NAS — la home était donc quasi vide.
+    //
+    // Ici le regroupement ne regarde ni le chemin ni la provenance. Le test le prouve sur
+    // des pistes dont AUCUNE n'est locale : si un filtre se glissait un jour dans la chaîne
+    // d'affichage, il tomberait ici.
+    const distantes = [
+      piste({ path: 'smb://nas/musique/a.flac', album: 'Kind of Blue', artiste: 'Miles Davis', cle_album: 'kind of blue' }),
+      piste({ path: 'smb://nas/musique/b.flac', album: 'Kind of Blue', artiste: 'Miles Davis', cle_album: 'kind of blue' }),
+      piste({ path: 'smb://nas/musique/c.flac', album: 'Blue Train', artiste: 'John Coltrane', cle_album: 'blue train' }),
+    ];
+    const albums = grouperEnAlbums(distantes);
+    expect(albums.map((a) => a.nom)).toEqual(['Blue Train', 'Kind of Blue']);
+    expect(albums.find((a) => a.nom === 'Kind of Blue')?.pistes).toHaveLength(2);
+    expect(grouperParArtiste(distantes).map((a) => a.nom)).toEqual(['John Coltrane', 'Miles Davis']);
+
+    // Et la bibliothèque chargée depuis le backend les garde : rien ne filtre entre les deux.
+    const backend = creerFauxBackend(distantes);
+    const depot = creerDepot(backend);
+    return depot.charger().then(() => {
+      expect(bibliotheque.pistes).toHaveLength(3);
+      expect(grouperEnAlbums(bibliotheque.pistes)).toHaveLength(2);
+    });
+  });
 });

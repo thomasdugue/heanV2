@@ -211,7 +211,7 @@
 
   <main class="contenu" class:avecBarre>
     {#if courante.nom === 'accueil'}
-      <Accueil {etat} piste={pisteCourante} onjouerPause={() => void lecture.jouerOuPause()} />
+      <Accueil {etat} piste={pisteCourante} {erreur} onjouerPause={() => void lecture.jouerOuPause()} />
     {:else if courante.nom === 'albums'}
       <Albums />
     {:else if courante.nom === 'album'}

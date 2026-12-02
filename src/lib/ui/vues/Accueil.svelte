@@ -14,6 +14,7 @@
   import CarteAlbum from '../composants/CarteAlbum.svelte';
   import EtatVide from '../composants/EtatVide.svelte';
   import Bouton from '../composants/Bouton.svelte';
+  import BlocErreur from '../composants/BlocErreur.svelte';
   import { bibliotheque, estChargee } from '../../library/etat';
   import { grouperEnAlbums } from '../../library/groupement';
   import { albumsRecents } from '../ecoutes.svelte';
@@ -25,10 +26,12 @@
   interface Props {
     etat: EtatLecture;
     piste: Track | null;
+    /** Ce qui a empêché la bibliothèque de se charger, s'il y a eu quelque chose. */
+    erreur?: string | null;
     onjouerPause: () => void;
   }
 
-  let { etat, piste, onjouerPause }: Props = $props();
+  let { etat, piste, erreur = null, onjouerPause }: Props = $props();
 
   const albums = $derived(grouperEnAlbums(bibliotheque.pistes));
   const parCle = $derived(new Map(albums.map((a) => [a.cle, a])));
@@ -64,7 +67,22 @@
   />
 {/if}
 
-{#if estChargee() && albums.length === 0}
+{#if !estChargee() && erreur !== null}
+  <!-- **Aucun état sans sortie.** Sans ce bloc, une bibliothèque qui ne se charge pas laisse
+       un écran NOIR et muet : ni titre, ni cause, ni bouton. C'est le cul-de-sac que V1 avait
+       au premier lancement, et je l'avais reproduit — vu à l'écran, pas en lisant le code. -->
+  <div class="panne">
+    <BlocErreur
+      cause="Hean could not read its library."
+      geste="The database lives in Application Support. If this keeps happening, quitting and reopening Hean rebuilds the connection."
+      brut={erreur}
+    >
+      {#snippet issue()}
+        <Bouton variante="primaire" onclick={() => ouvrirLePanneau('reglages')}>Open settings</Bouton>
+      {/snippet}
+    </BlocErreur>
+  </div>
+{:else if estChargee() && albums.length === 0}
   <EtatVide
     titre="Your library is empty"
     cause="Hean plays the files you already own. Point it at a folder on this Mac or at a share on your NAS, and it will index what's there."
@@ -101,6 +119,11 @@
 {/if}
 
 <style>
+  .panne {
+    padding: var(--sp-xl);
+    max-width: 640px;
+  }
+
   section {
     padding-bottom: var(--sp-lg);
   }

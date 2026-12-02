@@ -111,9 +111,13 @@
     gap: var(--sp-sm);
   }
 
-  /* Le curseur est vertical : c'est un égaliseur, pas une liste de réglages. */
+  /* Le curseur est vertical : c'est un égaliseur, pas une liste de réglages.
+     `writing-mode` et non `appearance: slider-vertical` : la WebView avertit que ce mot-clé
+     n'est pas standard et sera retiré. Relevé à la première ouverture du panneau dans la
+     console — exactement le genre de chose qu'un rendu réel dit et qu'aucun test ne dira. */
   input[type='range'] {
-    appearance: slider-vertical;
+    writing-mode: vertical-lr;
+    direction: rtl;
     width: 6px;
     height: 120px;
     margin: 0;

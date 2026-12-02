@@ -15,6 +15,7 @@
   // pose aucun problème — ce qui est exactement ce qui rend le défaut si long à retrouver.
   import Pochette from './Pochette.svelte';
   import { bibliotheque } from '../../library/etat';
+  import { albumsDeLaMosaique, casesDeLaMosaique } from '../mosaique';
 
   interface Props {
     chemins: readonly string[];
@@ -23,24 +24,8 @@
 
   let { chemins, taille = 28 }: Props = $props();
 
-  /** Jusqu'à quatre albums distincts de la playlist, un par nom d'album. */
-  const albums = $derived.by(() => {
-    const vus = new Set<string>();
-    const out: { cle: string; nom: string; chemins: string[] }[] = [];
-    for (const chemin of chemins) {
-      const piste = bibliotheque.parChemin.get(chemin);
-      if (!piste) continue;
-      if (vus.has(piste.cle_album)) continue;
-      vus.add(piste.cle_album);
-      out.push({ cle: piste.cle_album, nom: piste.album, chemins: [chemin] });
-      if (out.length === 4) break;
-    }
-    return out;
-  });
-
-  /** Avec trois pochettes, la quatrième case répète la première — une case vide dans un
-   *  carré de 28 px se lit comme un défaut d'affichage (W002). */
-  const cases = $derived(albums.length === 3 ? [...albums, albums[0]!] : albums);
+  const albums = $derived(albumsDeLaMosaique(chemins, bibliotheque.parChemin));
+  const cases = $derived(casesDeLaMosaique(albums));
   const moitie = $derived(`calc(50% - 0.5px)`);
 </script>
 
