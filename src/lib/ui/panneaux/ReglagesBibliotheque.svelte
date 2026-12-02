@@ -45,9 +45,11 @@
   {/if}
 
   <div class="ajout">
+    <!-- `~/Music` et non un chemin complet : un chemin de machine ne se résout que chez une
+         personne, et un test d'architecture le refuse — à raison, puisque le dépôt est public. -->
     <input
       type="text"
-      placeholder="/Users/you/Music"
+      placeholder="~/Music"
       aria-label="Folder path"
       bind:value={saisie}
       onkeydown={(e) => {

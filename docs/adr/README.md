@@ -52,11 +52,13 @@ décisions sous le même numéro ont coûté une heure et huit renvois à corrig
 | [0021](0021-un-depot-neuf-a-un-seul-commit.md) | Le dépôt public est un dépôt **neuf à un seul commit** ; l'actuel reste privé. Réécrire l'historique ne nettoierait rien : 25 des 26 `refs/pull/*` de GitHub ne sont pas supprimables | Acceptée |
 | [0022](0022-la-lecture-nas-se-fait-en-direct.md) | Une piste du NAS se lit **en direct**, par lectures à une position donnée, **sans fichier temporaire** : le ménage de `smb_buffer` ne nettoyait pas en V1, et la lecture directe supprime la classe de défaut plutôt que son instance. La longueur est demandée au partage à l'ouverture et non reprise de la bibliothèque, qui peut être périmée (§4 de 0016) : le déplacement est donc juste par construction | Acceptée |
 
+| [0023](0023-la-cible-de-parite-visuelle-est-le-canevas.md) | La cible de parité **visuelle** est le canevas de design : les 23 écarts décidés sont intégrés, 15 tokens s'ajoutent pour **nommer** ce que V1 écrivait en dur, et les métaux sont portés sans être tranchés. Remplace [0004](0004-cible-de-parite.md) sur le visuel seulement | Acceptée |
+
 **Décisions encore ouvertes**, à transformer en ADR dès qu'elles sont prises :
 
 | Sujet | Bloque | Où c'est documenté |
 |---|---|---|
-| **Nouvelle cible de parité** après la passe « davantage de DM Sans » que Thomas fait côté design | phase 4 | Remplacera [`0004`](0004-cible-de-parite.md). Vérifié le 2026-11-21 : DM Sans **se charge** et le redesign v3 l'applique déjà aux grands titres ; la direction est d'élargir sa part. Méthode de réextraction : [`../../bootstrap/02-design/ECARTS-DESIGN.md`](../../bootstrap/02-design/ECARTS-DESIGN.md) §2. |
+| ~~**Nouvelle cible de parité**~~ — **tranchée le 2026-12-02**, voir [`0023`](0023-la-cible-de-parite-visuelle-est-le-canevas.md) | — | — |
 | Identité d'une piste : par chemin de fichier, ou morceau logique avec N fichiers ? | phase 3 | 21 % de la bibliothèque est en double — [`../MESURES-V1.md`](../MESURES-V1.md) §10 |
 | **Cible de parité : les 124 features, ou une cible réduite à ~85-90 ?** Critère proposé par l'audit : « un utilisateur passe à V2 sans perdre ce qu'il utilise ». Deezer est dedans et WiFi Sync dehors, le reste attend | rien : **Thomas a explicitement reporté la question jusqu'à ce que le son sorte des enceintes** | [`0017`](0017-ce-que-thomas-a-tranche-le-25-novembre.md) §2 |
 | **Une seule liste des zones Rust vivantes, au lieu de cinq ?** Chaque garde-fou porte la sienne, un dossier qui naît entre dans trois listes sur cinq, et l'oubli est invisible. Vu trois fois. Gravité suggérée 🟡 : le dommage est indirect — un détecteur aveugle — mais il désarme des règles 🔴 | rien ; gelé jusqu'au jalon son ([`0017`](0017-ce-que-thomas-a-tranche-le-25-novembre.md) §5) | mémoire de l'agent de relecture, `les-listes-de-zones-du-harnais` |
