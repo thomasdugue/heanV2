@@ -54,3 +54,14 @@
      horizontale est cachée, parce qu'elle coupe la rangée suivante. */
   --ruban-carrousel: rgba(255, 255, 255, 0.28);
 }
+
+/* --- Le champ de particules du plein écran (planche `Plein`) -----------------------------
+ * Les deux lignes qui convergent, le courant qui en repart, et la lueur au point de
+ * convergence. Les trois valeurs sont relevées sur la planche ; elles viennent de V1, dont
+ * `fullscreen-player.js` dessinait le même champ dans un canvas.
+ */
+:root {
+  --trait-convergence: rgba(198, 219, 235, 0.05);
+  --trait-courant: rgba(120, 170, 210, 0.1);
+  --lueur-convergence: radial-gradient(circle, rgba(198, 219, 235, 0.07) 0%, rgba(198, 219, 235, 0) 70%);
+}

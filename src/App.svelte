@@ -275,6 +275,8 @@
       onaleatoire={() => lecture.basculerAleatoire()}
       onrepetition={() => lecture.cyclerRepetition()}
       onpleinEcran={() => (pleinEcran = true)}
+      onperipherique={(id) => void lecture.choisirLaSortie(id)}
+      onexclusif={(actif) => void lecture.reglerLExclusif(actif)}
     />
   {/if}
 </div>
@@ -354,6 +356,8 @@
     onaleatoire={() => lecture.basculerAleatoire()}
     onrepetition={() => lecture.cyclerRepetition()}
     onquitter={() => (pleinEcran = false)}
+    {paroles}
+    suivante={bibliotheque.parChemin.get(file()[etat.index + 1] ?? '') ?? null}
   />
 {/if}
 

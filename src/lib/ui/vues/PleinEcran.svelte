@@ -17,7 +17,9 @@
   // ⚠️ Ce qui se centre est le bloc ENTIER, pochette comprise : la ligne du titre reste alors
   // 66 px sous le milieu. Centrer la ligne du titre ferait monter la pochette très haut.
   // C'est une question ouverte pour Thomas.
+  import ChampParticules from '../composants/ChampParticules.svelte';
   import Pochette from '../composants/Pochette.svelte';
+  import VoileParoles from '../composants/VoileParoles.svelte';
   import PlaqueBitPerfect from '../composants/PlaqueBitPerfect.svelte';
   import ControlesTransport from '../coquille/ControlesTransport.svelte';
   import { ambianceDe, variablesDAmbiance, SANS_POCHETTE, type Ambiance } from '../couleur';
@@ -36,6 +38,10 @@
     onaleatoire: () => void;
     onrepetition: () => void;
     onquitter: () => void;
+    /** Les paroles de la piste, quand le panneau les a lues. `undefined` = pas encore. */
+    paroles?: string | null | undefined;
+    /** Ce qui suit dans la file. La planche l'annonce en bas : « Next — … ». */
+    suivante?: Track | null;
   }
 
   let {
@@ -50,12 +56,16 @@
     onaleatoire,
     onrepetition,
     onquitter,
+    paroles = undefined,
+    suivante = null,
   }: Props = $props();
 
   /** Le délai d'inactivité avant que les commandes s'effacent. */
   const INACTIVITE_MS = 3000; // mesuré dans `fullscreen-player.js` de V1
 
   let repos = $state(false);
+  let parolesOuvertes = $state(false);
+  const joue = $derived(etat.en_lecture && !etat.en_pause);
   let ambiance = $state<Ambiance>(SANS_POCHETTE);
 
   $effect(() => {
@@ -99,6 +109,7 @@
   style={Object.entries(variablesDAmbiance(ambiance)).map(([k, v]) => `${k}:${v}`).join(';')}
 >
   <div class="fond" aria-hidden="true"></div>
+  <ChampParticules {joue} />
 
   <button type="button" class="quitter" aria-label="Exit full screen" onclick={onquitter}>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -107,13 +118,33 @@
   </button>
 
   <div class="bloc">
-    <Pochette cle={piste.path} genre="piste" taille={180} nom={piste.album} />
+    <span class="pochette">
+      <Pochette cle={piste.path} genre="piste" taille={180} nom={piste.album} rayon="var(--radius-md)" />
+    </span>
     <div class="textes">
-      <h1>{piste.titre}</h1>
-      <p>{piste.album_artiste?.trim() || piste.artiste} — {piste.album}</p>
+      <div class="ligne-titre">
+        <h1>{piste.titre}</h1>
+        <!-- Le bouton de paroles est COLLÉ au titre, pas rangé avec les commandes : il ne
+             disparaît donc pas au repos, et on peut les ouvrir sans réveiller la barre. -->
+        <button
+          type="button"
+          class="paroles"
+          class:on={parolesOuvertes}
+          title="Lyrics"
+          aria-label="Lyrics"
+          aria-pressed={parolesOuvertes}
+          onclick={() => (parolesOuvertes = !parolesOuvertes)}
+        >
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M21 2H9v13.56A3.96 3.96 0 0 0 7 15c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V6h8v7.56A3.96 3.96 0 0 0 17 13c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V2z" />
+          </svg>
+        </button>
+      </div>
+      <p>{piste.album_artiste?.trim() || piste.artiste}</p>
     </div>
-    {#if etat.en_lecture}
+    {#if etat.en_lecture && etat.source_hz > 0}
       <PlaqueBitPerfect
+        variante="barre"
         sourceHz={etat.source_hz}
         sourceBits={etat.source_bits}
         sortieHz={etat.sortie_hz}
@@ -137,7 +168,21 @@
       {onaleatoire}
       {onrepetition}
     />
+
+    {#if suivante}
+      <!-- « Next » : ce qui suit dans la file. Sans cette ligne, le plein écran est le seul
+           endroit de l'application où l'on ne sait pas ce qui vient — et c'est justement
+           celui où l'on ne regarde plus rien d'autre. -->
+      <div class="suite">
+        <span class="etiquette">Next</span>
+        <span class="quoi">{suivante.titre} — {suivante.album_artiste?.trim() || suivante.artiste}</span>
+      </div>
+    {/if}
   </div>
+
+  {#if parolesOuvertes}
+    <VoileParoles {paroles} />
+  {/if}
 </div>
 
 <style>
@@ -186,24 +231,113 @@
     transform: translateY(-50%);
   }
 
+  /* La pochette flotte : 4 px de va-et-vient sur 6 s, la mesure de la planche. C'est le seul
+     mouvement de l'écran en dehors des particules, et il suffit à dire que rien n'est figé. */
+  .pochette {
+    display: block;
+    width: 180px;
+    height: 180px;
+    flex-shrink: 0;
+    border-radius: var(--radius-md);
+    box-shadow: 0 8px 40px var(--voile-modale);
+    animation: flotter 6s var(--ease-smooth) infinite;
+  }
+
+  @keyframes flotter {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+  }
+
   .textes {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--sp-xs);
     text-align: center;
+  }
+
+  .ligne-titre {
+    display: flex;
+    align-items: center;
+    gap: 10px;
   }
 
   h1 {
     margin: 0;
+    font-family: var(--font-sans);
     font-size: var(--fs-section-title);
-    font-weight: 600;
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
   }
 
   .textes p {
-    margin: var(--sp-xs) 0 0;
-    font-size: var(--fs-subheading);
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: 16px;
     color: var(--color-text-muted);
+    letter-spacing: 0.01em;
   }
+
+  .paroles {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    color: var(--color-text-faint);
+    transition:
+      color var(--transition-normal),
+      background-color var(--transition-normal);
+  }
+
+  .paroles svg { width: 18px; height: 18px; }
+
+  .paroles:hover {
+    color: var(--color-text);
+    background: var(--glass-md);
+  }
+
+  .paroles.on {
+    color: var(--color-text);
+    background: var(--glass-hi);
+  }
+
+  .suite {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: min(600px, 80%);
+    margin: var(--sp-md) auto 0;
+    padding: 10px 0;
+    border-top: 1px solid var(--glass-border);
+  }
+
+  .etiquette {
+    flex: 0 0 auto;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-text-faint);
+  }
+
+  .quoi {
+    font-size: var(--fs-body);
+    color: var(--color-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
 
   .commandes {
     position: absolute;
+    z-index: 2;
     bottom: 40px;
     left: 0;
     right: 0;
@@ -216,10 +350,11 @@
   .quitter {
     position: absolute;
     top: var(--l-titre);
-    right: var(--sp-lg);
-    z-index: 2;
-    width: 32px;
-    height: 32px;
+    right: var(--sp-xl);
+    z-index: 4;
+    width: 40px;
+    height: 40px;
+    background: var(--glass-md);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -230,7 +365,7 @@
     transition: opacity 0.6s var(--ease-out-expo);
   }
 
-  .quitter svg { width: 16px; height: 16px; }
+  .quitter svg { width: 20px; height: 20px; }
 
   .quitter:hover {
     background: var(--glass-md);
@@ -243,11 +378,19 @@
     pointer-events: none;
   }
 
+  .bloc {
+    z-index: 2;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .bloc,
     .commandes,
     .quitter {
       transition: none;
+    }
+
+    .pochette {
+      animation: none;
     }
   }
 </style>

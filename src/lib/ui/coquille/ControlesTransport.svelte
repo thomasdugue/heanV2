@@ -12,6 +12,15 @@
   //
   // La barre de position porte le seul relief physique de l'interface : un enfoncement très
   // faible. C'est le seul endroit où Hean imite une matière.
+  //
+  // **Les tailles viennent de la planche `Main`** (relevées le 2026-12-02) : bascules de 26,
+  // cercles de 28, disque de 34, écart de 12. La version d'avant avait 28/32/40 — assez pour
+  // que la rangée ne tienne plus dans la colonne centrale de la planche.
+  //
+  // `avant` est la paire de boutons que la planche pose À GAUCHE du temps écoulé : paroles et
+  // file. Elle arrive en extrait plutôt qu'en propriétés, parce que ce sont des boutons de
+  // PANNEAU — ce composant-ci ne connaît pas les panneaux, et ne doit pas commencer.
+  import type { Snippet } from 'svelte';
   import { duree } from '../affichage';
 
   interface Props {
@@ -27,6 +36,8 @@
     onviser: (ms: number) => void;
     onaleatoire: () => void;
     onrepetition: () => void;
+    /** Les boutons posés à gauche du temps écoulé. */
+    avant?: Snippet;
   }
 
   let {
@@ -42,6 +53,7 @@
     onviser,
     onaleatoire,
     onrepetition,
+    avant,
   }: Props = $props();
 
   /** La position pendant qu'on tire le curseur : l'affichage suit la main, pas le moteur,
@@ -113,9 +125,13 @@
   </div>
 
   <div class="position">
+    {#if avant}{@render avant()}{/if}
     <span class="t">{duree(position)}</span>
     <span class="piste-barre">
       <span class="remplie" style:width="{fraction * 100}%"></span>
+      <!-- La poignée de 10 px de la planche. Elle est décorative : c'est l'`<input>`
+           transparent au-dessus qui porte le geste, le clavier et le lecteur d'écran. -->
+      <span class="poignee" aria-hidden="true" style:left="{fraction * 100}%"></span>
       <input
         type="range"
         min="0"
@@ -138,22 +154,25 @@
   .bloc {
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: stretch;
+    justify-content: flex-end;
     gap: var(--sp-sm);
     min-width: 0;
+    height: 72px;
   }
 
   .rangee {
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: var(--sp-md);
   }
 
   /* Une bascule n'a pas de cercle : ce n'est pas une commande. */
   .bascule {
     position: relative;
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -162,7 +181,7 @@
     transition: color var(--transition-fast);
   }
 
-  .bascule svg { width: 16px; height: 16px; }
+  .bascule svg { width: 17px; height: 17px; }
 
   .bascule:hover { color: var(--color-text); }
   .bascule.actif { color: var(--color-accent); }
@@ -181,8 +200,8 @@
   }
 
   .cercle {
-    width: 32px;
-    height: 32px;
+    width: 28px;
+    height: 28px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -195,7 +214,7 @@
       transform 0.1s var(--ease-smooth);
   }
 
-  .cercle svg { width: 15px; height: 15px; }
+  .cercle svg { width: 14px; height: 14px; }
 
   .cercle:hover {
     background: var(--glass-md);
@@ -203,8 +222,8 @@
   }
 
   .disque {
-    width: 40px;
-    height: 40px;
+    width: 34px;
+    height: 34px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -216,7 +235,11 @@
       transform 0.15s var(--ease-spring);
   }
 
-  .disque svg { width: 18px; height: 18px; }
+  .disque svg { width: 15px; height: 15px; }
+
+  .disque {
+    box-shadow: 0 2px 10px var(--fond-plaque);
+  }
 
   .disque:hover { background: var(--color-accent-hover); }
 
@@ -225,11 +248,15 @@
     transform: scale(0.92);
   }
 
+  /* La rangée prend TOUTE la colonne centrale, au lieu d'une largeur fixe : la planche lui
+     donne `1fr`, donc elle s'étire avec la fenêtre. Une largeur en `vw` ignorait la barre
+     latérale et les panneaux, qui mangent la même place. */
   .position {
     display: flex;
     align-items: center;
-    gap: var(--sp-md);
-    width: min(520px, 46vw);
+    gap: 10px;
+    width: 100%;
+    height: 26px;
   }
 
   .t {
@@ -237,16 +264,14 @@
     font-size: var(--fs-caption);
     font-variant-numeric: tabular-nums;
     color: var(--color-text-muted);
-    width: 40px;
     flex: 0 0 auto;
   }
-
-  .t:last-child { text-align: right; }
 
   .piste-barre {
     position: relative;
     flex: 1 1 auto;
-    height: 4px;
+    min-width: 0;
+    height: 3px;
     border-radius: 2px;
     background: var(--glass-md);
     /* Le seul relief physique de l'interface. */
@@ -257,6 +282,17 @@
     position: absolute;
     inset: 0 auto 0 0;
     border-radius: 2px;
+    background: var(--color-accent);
+    pointer-events: none;
+  }
+
+  .poignee {
+    position: absolute;
+    top: 50%;
+    width: 10px;
+    height: 10px;
+    margin: -5px 0 0 -5px;
+    border-radius: 50%;
     background: var(--color-accent);
     pointer-events: none;
   }
