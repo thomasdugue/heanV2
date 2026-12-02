@@ -93,6 +93,61 @@ export const commands = {
 	refreshAudioDevices: (options?: InvokeOptions) => __TAURI_INVOKE<null>("refresh_audio_devices", undefined, options),
 	/**  L'état de la lecture, interrogé par la fenêtre toutes les 100 ms. */
 	playbackState: (options?: InvokeOptions) => __TAURI_INVOKE<EtatLecture>("playback_state", undefined, options),
+	/**
+	 *  Toutes les playlists, avec leurs chemins dans l'ordre. C'est ce que la barre latérale
+	 *  affiche, mosaïque de pochettes comprise.
+	 */
+	playlists: (options?: InvokeOptions) => __TAURI_INVOKE<Playlist[]>("playlists", undefined, options),
+	createPlaylist: (nom: string, options?: InvokeOptions) => __TAURI_INVOKE<Playlist>("create_playlist", { nom }, options),
+	/**
+	 *  Renomme une playlist. `None` quand elle n'existe plus — deux fenêtres, ou un écran resté
+	 *  ouvert sur une playlist supprimée ailleurs.
+	 */
+	renamePlaylist: (id: number, nom: string, options?: InvokeOptions) => __TAURI_INVOKE<Playlist | null>("rename_playlist", { id, nom }, options),
+	deletePlaylist: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_playlist", { id }, options),
+	/**
+	 *  Ajoute des chemins à la fin d'une playlist. C'est ce que fait le glisser-déposer (V005)
+	 *  et l'entrée « Add to playlist » du menu contextuel.
+	 */
+	addToPlaylist: (id: number, chemins: string[], options?: InvokeOptions) => __TAURI_INVOKE<Playlist | null>("add_to_playlist", { id, chemins }, options),
+	removeFromPlaylist: (id: number, chemins: string[], options?: InvokeOptions) => __TAURI_INVOKE<Playlist | null>("remove_from_playlist", { id, chemins }, options),
+	/**
+	 *  Réécrit l'ordre d'une playlist. L'interface envoie la liste telle qu'elle doit être
+	 *  **après** le glissement, et non le déplacement lui-même : une liste complète ne peut pas
+	 *  être interprétée de deux façons, un « déplace l'index 3 en 7 » si.
+	 */
+	reorderPlaylist: (id: number, chemins: string[], options?: InvokeOptions) => __TAURI_INVOKE<Playlist | null>("reorder_playlist", { id, chemins }, options),
+	/**  Les chemins marqués comme favoris. */
+	favorites: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("favorites", undefined, options),
+	/**  Pose ou retire le favori d'une piste. Idempotent dans les deux sens. */
+	setFavorite: (path: string, favori: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_favorite", { path, favori }, options),
+	/**
+	 *  La pochette d'un album, extraite d'une de ses pistes.
+	 * 
+	 *  L'interface envoie la clé d'album — celle que le dépôt lui a donnée, jamais recalculée
+	 *  (INV-01) — et les chemins de ses pistes, qu'elle a déjà en mémoire. Le cache est indexé
+	 *  **par clé d'album** : un album de douze pistes ne coûte qu'une extraction, et c'est ce
+	 *  qui rend la grille des albums tenable sur un NAS.
+	 * 
+	 *  Rend `None` quand aucune piste de l'album ne porte d'image. Ce n'est pas une erreur :
+	 *  une partie de la bibliothèque de Thomas n'a pas de pochette intégrée, et l'interface
+	 *  affiche alors sa case vide, qui est la vérité.
+	 */
+	coverForAlbum: (cleAlbum: string, chemins: string[], options?: InvokeOptions) => __TAURI_INVOKE<string | null>("cover_for_album", { cleAlbum, chemins }, options),
+	/**
+	 *  La pochette d'une piste précise — ce que le lecteur et le plein écran affichent.
+	 * 
+	 *  Indexée par chemin et non par album : deux pistes d'une compilation peuvent porter deux
+	 *  images différentes, et c'est celle du morceau qui joue qui doit être montrée.
+	 */
+	coverForTrack: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("cover_for_track", { path }, options),
+	/**
+	 *  Oublie ce qu'on sait de cette clé — l'image rangée **et** le marqueur « rien trouvé ».
+	 * 
+	 *  Sans cette porte, le marqueur négatif serait définitif : un album dont l'utilisateur
+	 *  vient d'écrire la pochette dans ses fichiers resterait vide jusqu'à la fin des temps.
+	 */
+	forgetCover: (cle: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("forget_cover", { cle }, options),
 };
 
 /* Types */
@@ -194,6 +249,24 @@ export type PeripheriqueAudio = {
 	canaux_max: number,
 	airplay: boolean,
 	bluetooth: boolean,
+};
+
+/**
+ *  Une playlist telle que l'interface la voit : son nom, et ses chemins **dans l'ordre**.
+ * 
+ *  `i32` et non `i64` : specta refuse d'exporter un entier 64 bits, parce qu'un nombre
+ *  JavaScript perdrait de la précision au-delà de 2^53. Le rowid de SQLite est un `i64`, mais
+ *  deux milliards de playlists n'est pas un cas.
+ * 
+ *  **Pas de date de création sur le fil.** Elle existe en base — c'est elle qui donne l'ordre
+ *  de la barre latérale — mais aucun écran ne l'affiche. Ce que l'IPC ne transporte pas ne
+ *  peut pas être affiché par erreur dans un format faux.
+ */
+export type Playlist = {
+	id: number,
+	nom: string,
+	/**  Les chemins, dans l'ordre choisi par l'utilisateur. Vide pour une playlist neuve. */
+	pistes: string[],
 };
 
 /**

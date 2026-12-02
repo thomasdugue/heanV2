@@ -26,10 +26,13 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self' data: blob: hean: https://tauri.localhost; script-src 'self' hean: https://tauri.localhost; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: hean: https://tauri.localhost https://*.deezer.com https://*.scdn.co https://*.wikimedia.org; connect-src 'self' ipc: http://ipc.localhost https://api.deezer.com https://musicbrainz.org https://coverartarchive.org https://commons.wikimedia.org https://github.com https://lrclib.net https://api.lyrics.ovh",
-      "devCsp": "default-src 'self' data: blob: hean: https://tauri.localhost; script-src 'self' 'unsafe-inline' hean: https://tauri.localhost; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: hean: https://tauri.localhost https://*.deezer.com https://*.scdn.co https://*.wikimedia.org; connect-src 'self' ipc: http://ipc.localhost ws://localhost:1420 https://api.deezer.com https://musicbrainz.org https://coverartarchive.org https://commons.wikimedia.org https://github.com https://lrclib.net https://api.lyrics.ovh",
+      "csp": "default-src 'self' data: blob: hean: https://tauri.localhost; script-src 'self' hean: https://tauri.localhost; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: asset: http://asset.localhost hean: https://tauri.localhost https://*.deezer.com https://*.scdn.co https://*.wikimedia.org; connect-src 'self' ipc: http://ipc.localhost https://api.deezer.com https://musicbrainz.org https://coverartarchive.org https://commons.wikimedia.org https://github.com https://lrclib.net https://api.lyrics.ovh",
+      "devCsp": "default-src 'self' data: blob: hean: https://tauri.localhost; script-src 'self' 'unsafe-inline' hean: https://tauri.localhost; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: asset: http://asset.localhost hean: https://tauri.localhost https://*.deezer.com https://*.scdn.co https://*.wikimedia.org; connect-src 'self' ipc: http://ipc.localhost ws://localhost:1420 https://api.deezer.com https://musicbrainz.org https://coverartarchive.org https://commons.wikimedia.org https://github.com https://lrclib.net https://api.lyrics.ovh",
       "assetProtocol": {
-        "enable": false
+        "enable": true,
+        "scope": [
+          "$HOME/Library/Application Support/hean/pochettes/**"
+        ]
       }
     }
   },

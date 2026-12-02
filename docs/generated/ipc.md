@@ -5,7 +5,7 @@
 V1 appelait ses 86 commandes et ses 17 events par des chaînes de caractères, vérifiées nulle part.
 Ici, renommer une commande côté Rust casse la compilation du frontend.
 
-## Commandes (22)
+## Commandes (34)
 
 | TypeScript | Rust | Retour |
 |---|---|---|
@@ -31,6 +31,18 @@ Ici, renommer une commande côté Rust casse la compilation du frontend.
 | `setExclusiveMode` | `set_exclusive_mode` | `null` |
 | `refreshAudioDevices` | `refresh_audio_devices` | `null` |
 | `playbackState` | `playback_state` | `EtatLecture` |
+| `playlists` | `playlists` | `Playlist[]` |
+| `createPlaylist` | `create_playlist` | `Playlist` |
+| `renamePlaylist` | `rename_playlist` | `Playlist | null` |
+| `deletePlaylist` | `delete_playlist` | `null` |
+| `addToPlaylist` | `add_to_playlist` | `Playlist | null` |
+| `removeFromPlaylist` | `remove_from_playlist` | `Playlist | null` |
+| `reorderPlaylist` | `reorder_playlist` | `Playlist | null` |
+| `favorites` | `favorites` | `string[]` |
+| `setFavorite` | `set_favorite` | `null` |
+| `coverForAlbum` | `cover_for_album` | `string | null` |
+| `coverForTrack` | `cover_for_track` | `string | null` |
+| `forgetCover` | `forget_cover` | `void` |
 
 ## Events (0)
 

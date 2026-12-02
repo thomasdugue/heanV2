@@ -17,9 +17,12 @@
 
 pub mod cle;
 pub mod dossier;
+pub mod favoris;
 pub mod lignes;
 pub mod metadonnees;
 pub mod migrations;
+pub mod pochettes;
+pub mod playlists;
 pub mod reglages;
 pub mod repository;
 pub mod reprise_v1;
@@ -29,4 +32,5 @@ pub mod types;
 pub use cle::AlbumKey;
 pub use repository::Depot;
 pub use reprise_v1::Reprise;
+pub use playlists::Playlist;
 pub use types::{Edition, RapportDeScan, SourceReseau, Track};

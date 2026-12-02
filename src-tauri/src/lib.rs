@@ -42,6 +42,18 @@ pub fn ipc_builder() -> Builder<tauri::Wry> {
         commands::lecture::set_exclusive_mode,
         commands::lecture::refresh_audio_devices,
         commands::lecture::playback_state,
+        commands::playlists::playlists,
+        commands::playlists::create_playlist,
+        commands::playlists::rename_playlist,
+        commands::playlists::delete_playlist,
+        commands::playlists::add_to_playlist,
+        commands::playlists::remove_from_playlist,
+        commands::playlists::reorder_playlist,
+        commands::playlists::favorites,
+        commands::playlists::set_favorite,
+        commands::pochettes::cover_for_album,
+        commands::pochettes::cover_for_track,
+        commands::pochettes::forget_cover,
     ])
 }
 

@@ -14,7 +14,12 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2.7", features = [] }
 
 [dependencies]
-tauri = { version = "2.12", features = [] }
+# `protocol-asset` sert les pochettes extraites à la WebView depuis le dossier de données.
+# La portée est déclarée dans `tauri.conf.json` et limitée au seul sous-dossier `pochettes/` :
+# sans elle, cette feature ouvrirait la lecture de n'importe quel fichier du disque.
+# L'alternative — rendre les images en base64 dans les réponses IPC — coûtait un tiers de
+# plus par image et interdisait le chargement à la demande (voir `library/pochettes.rs`).
+tauri = { version = "2.12", features = ["protocol-asset"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"

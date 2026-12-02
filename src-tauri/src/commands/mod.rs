@@ -7,6 +7,8 @@
 
 pub mod bibliotheque;
 pub mod lecture;
+pub mod playlists;
+pub mod pochettes;
 pub mod reseau;
 
 /// Version de l'application, telle que déclarée dans `Cargo.toml`.

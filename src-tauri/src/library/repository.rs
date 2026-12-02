@@ -110,6 +110,33 @@ pub const MIGRATIONS: &[Migration] = &[Migration {
           ajoutee_le     INTEGER NOT NULL
         ) STRICT;
     ",
+
+}, Migration {
+    version: 4,
+    nom: "playlists et favoris (phase 3)",
+    sql: "
+        -- Les trois choix de ce schéma — id attribué par SQLite, aucune clé étrangère vers
+        -- les pistes, aucun doublon dans une playlist — sont argumentés dans `playlists.rs`.
+        CREATE TABLE playlists (
+          id       INTEGER PRIMARY KEY,
+          nom      TEXT    NOT NULL,
+          creee_le INTEGER NOT NULL
+        ) STRICT;
+
+        CREATE TABLE playlist_pistes (
+          playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+          path        TEXT    NOT NULL,
+          rang        INTEGER NOT NULL,
+          ajoutee_le  INTEGER NOT NULL,
+          PRIMARY KEY (playlist_id, path)
+        ) STRICT;
+        CREATE INDEX playlist_pistes_par_rang ON playlist_pistes (playlist_id, rang);
+
+        CREATE TABLE favoris (
+          path      TEXT    PRIMARY KEY NOT NULL,
+          ajoute_le INTEGER NOT NULL
+        ) STRICT;
+    ",
 }];
 
 /// La clé de la liste d'exclusion dans le `config.json` de V1.
