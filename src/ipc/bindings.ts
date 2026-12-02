@@ -38,6 +38,13 @@ export const commands = {
 	/**
 	 *  Cherche les machines qui offrent un partage SMB sur le réseau local.
 	 * 
+	 *  **`async`, et c'est délibéré.** Le macro de Tauri range une commande non-`async` en
+	 *  `ExecutionContext::Blocking` — « sync » — et une commande sync n'a aucune garantie de
+	 *  quitter le fil qui porte l'interface. Les trois commandes d'exploration attendent le
+	 *  réseau : cinq secondes d'écoute mDNS ici, un aller-retour SMB pour les deux autres. Une
+	 *  seule d'entre elles posée sur le fil de la fenêtre, et la fenêtre ne répond plus pendant
+	 *  ce temps — c'est W005 repris par l'autre bout.
+	 * 
 	 *  Elle **dure cinq secondes** par construction : c'est une écoute, pas une question. Une
 	 *  liste vide n'est pas une erreur — c'est « No device answered », et la modale propose de
 	 *  recommencer ou de taper une adresse.
