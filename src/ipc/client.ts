@@ -22,6 +22,9 @@ export type { Track_Serialize as Track, Edition_Deserialize as Edition } from '.
 // aussi, mais jamais telle quelle — `addNetworkSource` prend ses champs un par un, ce qui
 // fait que l'interface ne peut pas fabriquer une source avec un identifiant de son choix.
 export type { SourceReseau_Serialize as SourceReseau } from './bindings';
+// Les deux types de l'exploration : une machine vue sur le réseau, une entrée d'un dossier
+// distant. Ni l'un ni l'autre ne porte de mot de passe, et ce n'est pas un oubli (ADR 0015).
+export type { Appareil, EntreeDistante } from './bindings';
 // L'état de la lecture remonte du Rust, et il porte la liste des sorties avec lui — un seul
 // aller-retour pour un sondage qui tourne dix fois par seconde. Il ne descend jamais :
 // l'interface n'envoie que des ordres (jouer, se déplacer, régler), donc elle ne peut pas
@@ -43,7 +46,14 @@ export const { listTracks, scanLibrary, writeMetadata, bulkEdit, excludeTrack, a
 
 // Les commandes réseau (ADR 0016). Aucune ne rend de piste : un scan rend un rapport, et
 // c'est le dépôt qui recharge la liste si ce rapport dit que quelque chose a bougé (V004).
-export const { networkSources, addNetworkSource, saveNetworkPassword, scanNetworkSource } = commands;
+export const { networkSources, confirmNetworkSource, saveNetworkPassword, scanNetworkSource } = commands;
+
+// L'ajout d'une source, étape par étape : chercher les machines, se connecter à l'une d'elles,
+// descendre dans son arborescence, puis refermer. Elles ne rendent **aucune piste** et ne
+// touchent pas la bibliothèque : ce sont des opérations d'écran, qui vivent le temps d'une
+// modale. C'est pourquoi elles n'ont pas à passer par le dépôt — seule la confirmation, qui
+// change la liste des sources, y passe.
+export const { discoverNasDevices, connectToHost, listRemoteFolder, closeNetworkBrowser } = commands;
 
 // Les commandes de la lecture. Aucune
 // n'attend que le son sorte : elles postent un ordre au fil de lecture et rendent la main.

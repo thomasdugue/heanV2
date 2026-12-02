@@ -63,6 +63,12 @@ lofty = "0.22"
 # ⚠️ `libsmbclient` est un SINGLETON de process (PLAT-2, 🔴) : tout passe par un mutex unique.
 pavao = "0.2"
 
+# Découverte des NAS sur le réseau local, en mDNS/Bonjour (service `_smb._tcp`). C'est la
+# première étape de l'ajout d'une source : taper une adresse IP de tête est le geste que le
+# canevas range en second, derrière « Discover ». Même crate et même version qu'en V1, où
+# elle a trouvé le NAS de Thomas.
+mdns-sd = "0.11"
+
 # Keychain macOS pour les mots de passe SMB (ADR 0015). Le mot de passe ne touche jamais le
 # disque de l'app : ni dans la base, ni dans un JSON.
 security-framework = "3"

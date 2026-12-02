@@ -21,7 +21,7 @@
     erreur: string | null;
     onajouterDossier: (chemin: string) => void;
     onscanner: () => void;
-    onajouterSource: (nom: string, hote: string, partage: string, chemin: string, utilisateur: string) => void;
+    onajouterSource: () => void;
     onmotDePasse: (sourceId: string, motDePasse: string) => void;
     onscannerSource: (sourceId: string) => void;
     onperipherique: (id: number) => void;

@@ -10,9 +10,18 @@
   // Le mot de passe DESCEND et ne remonte jamais : il va au trousseau macOS, et aucune
   // colonne de la base ne peut l'accueillir.
   //
-  // ⚠️ Le parcours de V1 a cinq étapes dont une navigation dans l'arborescence du partage.
-  // Elle demande une commande qui liste un dossier distant, et il n'y en a pas : le chemin se
-  // saisit donc. C'est une pièce manquante nommée, pas un oubli.
+  // Le parcours en cinq étapes vit dans `ModaleSourceReseau` depuis le 2026-12-02. Jusque-là
+  // ce panneau portait un formulaire de cinq champs, et son commentaire disait pourquoi :
+  // « elle demande une commande qui liste un dossier distant, et il n'y en a pas ». La
+  // commande existe maintenant (`list_remote_folder`), donc le chemin se parcourt au lieu de
+  // se saisir — et le partage ne peut plus être déclaré sans avoir été ouvert une fois.
+  //
+  // ⚠️ **La modale ne peut PAS vivre ici.** Le panneau porte `backdrop-filter`, et une surface
+  // filtrée devient le bloc conteneur de ses descendants en `position: fixed` : la modale se
+  // retrouvait centrée dans les 360 px du panneau au lieu de la fenêtre, voile compris —
+  // mesuré à l'écran, 359 × 800 à x = 921. C'est la mécanique même du système de design (le
+  // verre) qui l'impose, donc elle vaut pour toute modale ouverte depuis une surface en
+  // verre. Cet écran se contente donc de la demander ; `App.svelte` la pose.
   import Bouton from '../composants/Bouton.svelte';
   import type { RapportDeScan, SourceReseau } from '../../../ipc/client';
 
@@ -21,36 +30,17 @@
     rapport: RapportDeScan | null;
     occupe: boolean;
     enCours: string | null;
-    onajouter: (nom: string, hote: string, partage: string, chemin: string, utilisateur: string) => void;
+    onajouter: () => void;
     onmotDePasse: (sourceId: string, motDePasse: string) => void;
     onscanner: (sourceId: string) => void;
   }
 
   let { sources, rapport, occupe, enCours, onajouter, onmotDePasse, onscanner }: Props = $props();
 
-  let ouvert = $state(false);
-  let nom = $state('');
-  let hote = $state('');
-  let partage = $state('');
-  let chemin = $state('');
-  let utilisateur = $state('');
   let motsDePasse = $state<Record<string, string>>({});
-
-  const pret = $derived(hote.trim() !== '' && partage.trim() !== '');
 
   /** Le chiffre annoncé et son origine sur la même ligne, comme INV-28 l'exige. */
   const ATTENTE = 'Reading tags over SMB takes a while — about 40 minutes for 3 000 tracks. You can keep using Hean while it runs.'; // 36 min mesurées le 2026-11-25 sur 3 116 pistes (ADR 0016 §3)
-
-  function ajouter(): void {
-    if (!pret) return;
-    onajouter(nom.trim(), hote.trim(), partage.trim(), chemin.trim() || '/', utilisateur.trim());
-    nom = '';
-    hote = '';
-    partage = '';
-    chemin = '';
-    utilisateur = '';
-    ouvert = false;
-  }
 
   function envoyer(id: string): void {
     const mdp = motsDePasse[id] ?? '';
@@ -96,21 +86,7 @@
     </div>
   {/each}
 
-  {#if !ouvert}
-    <Bouton onclick={() => (ouvert = true)}>Add a share</Bouton>
-  {:else}
-    <div class="formulaire">
-      <input type="text" placeholder="Name (optional)" aria-label="Name" bind:value={nom} />
-      <input type="text" placeholder="Host — 192.168.1.42" aria-label="Host" bind:value={hote} />
-      <input type="text" placeholder="Share — music" aria-label="Share" bind:value={partage} />
-      <input type="text" placeholder="Path inside the share — /" aria-label="Path" bind:value={chemin} />
-      <input type="text" placeholder="User (empty for guest)" aria-label="User" bind:value={utilisateur} />
-      <div class="actions">
-        <Bouton variante="primaire" onclick={ajouter} desactive={!pret}>Add</Bouton>
-        <Bouton onclick={() => (ouvert = false)}>Cancel</Bouton>
-      </div>
-    </div>
-  {/if}
+  <Bouton onclick={onajouter}>Add a share</Bouton>
 
   {#if rapport}
     <p class="rapport">
@@ -119,6 +95,7 @@
     </p>
   {/if}
 </section>
+
 
 <style>
   section {
@@ -159,12 +136,6 @@
     font-size: var(--fs-small);
     color: var(--color-text-muted);
     overflow-wrap: anywhere;
-  }
-
-  .formulaire {
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-sm);
   }
 
   .mdp,

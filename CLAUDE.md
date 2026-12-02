@@ -120,8 +120,8 @@ toute donnée affichée, et les trois règles de performance — sont dans le sk
 Source de vérité : [`.claude/skills/hean-invariants/SKILL.md`](.claude/skills/hean-invariants/SKILL.md).
 Tableau à jour, **généré** : [`docs/generated/invariants.md`](docs/generated/invariants.md).
 
-**29 règles**, les 20 de V1 plus neuf nées depuis : 1. **Rayées (6)** — inexprimables par
-construction. 2. **Devenues des tests (21)**, dont **12 déjà actives** et **9 « planifiées »**,
+**30 règles**, les 20 de V1 plus dix nées depuis : 1. **Rayées (6)** — inexprimables par
+construction. 2. **Devenues des tests (22)**, dont **12 déjà actives** et **10 « planifiées »**,
 dette visible que `./check` recompte. 3. **Irréductibles (2 + 7 pièges de plateforme)** —
 CoreAudio, WebKit, dyld, Gatekeeper : aucun test ne les prouvera jamais, et ce sont les seules
 que le skill te fait encore lire.

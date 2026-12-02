@@ -27,7 +27,12 @@
 //! démontrable par rien (ADR 0016, hors périmètre).
 
 pub mod client;
+// Trouver une machine, puis regarder ce qu'elle contient : les deux moitiés de l'ajout d'une
+// source, qui n'existaient ni l'une ni l'autre avant le 2026-12-02 — d'où un chemin de
+// partage qu'il fallait savoir par cœur et taper à la main.
+pub mod decouverte;
 pub mod entete;
+pub mod exploration;
 pub mod erreur;
 pub mod flux;
 pub mod identifiants;

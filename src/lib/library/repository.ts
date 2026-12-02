@@ -14,7 +14,7 @@
 
 import {
   addLibraryRoot,
-  addNetworkSource,
+  confirmNetworkSource,
   bulkEdit,
   excludeTrack,
   libraryRoots,
@@ -49,12 +49,13 @@ export interface Backend {
   // liste de pistes qu'un scan de disque, et c'est le même rechargement conditionnel qui
   // doit s'appliquer (V004).
   networkSources: () => Promise<SourceReseau[]>;
-  addNetworkSource: (
+  /** L'utilisateur et le mot de passe ne sont PAS ici : ils viennent de la session
+   *  d'exploration ouverte côté backend, qui est la seule à les avoir vus (ADR 0015). */
+  confirmNetworkSource: (
     nom: string,
     hote: string,
     partage: string,
     cheminDistant: string,
-    utilisateur: string,
   ) => Promise<SourceReseau[]>;
   saveNetworkPassword: (sourceId: string, motDePasse: string) => Promise<null>;
   scanNetworkSource: (sourceId: string) => Promise<RapportDeScan>;
@@ -70,8 +71,8 @@ export const IPC_REELLE: Backend = {
   addLibraryRoot: (path) => addLibraryRoot(path),
   libraryRoots: () => libraryRoots(),
   networkSources: () => networkSources(),
-  addNetworkSource: (nom, hote, partage, cheminDistant, utilisateur) =>
-    addNetworkSource(nom, hote, partage, cheminDistant, utilisateur),
+  confirmNetworkSource: (nom, hote, partage, cheminDistant) =>
+    confirmNetworkSource(nom, hote, partage, cheminDistant),
   saveNetworkPassword: (sourceId, motDePasse) => saveNetworkPassword(sourceId, motDePasse),
   scanNetworkSource: (sourceId) => scanNetworkSource(sourceId),
 };
@@ -97,12 +98,13 @@ export interface Depot {
   dossiers: () => Promise<string[]>;
   /** Les sources réseau enregistrées (ADR 0016). */
   sourcesReseau: () => Promise<SourceReseau[]>;
-  ajouterUneSourceReseau: (
+  /** Confirme la source que la modale vient d'explorer. L'utilisateur et le mot de passe
+   *  viennent de la session ouverte côté backend : ils ne repassent pas par l'interface. */
+  confirmerUneSourceReseau: (
     nom: string,
     hote: string,
     partage: string,
     cheminDistant: string,
-    utilisateur: string,
   ) => Promise<SourceReseau[]>;
   /** Enregistre un mot de passe dans le trousseau macOS. Il descend et ne remonte jamais. */
   enregistrerLeMotDePasse: (sourceId: string, motDePasse: string) => Promise<void>;
@@ -184,8 +186,8 @@ export function creerDepot(backend: Backend = IPC_REELLE): Depot {
     dossiers: () => backend.libraryRoots(),
 
     sourcesReseau: () => backend.networkSources(),
-    ajouterUneSourceReseau: (nom, hote, partage, cheminDistant, utilisateur) =>
-      backend.addNetworkSource(nom, hote, partage, cheminDistant, utilisateur),
+    confirmerUneSourceReseau: (nom, hote, partage, cheminDistant) =>
+      backend.confirmNetworkSource(nom, hote, partage, cheminDistant),
 
     enregistrerLeMotDePasse: async (sourceId, motDePasse) => {
       await backend.saveNetworkPassword(sourceId, motDePasse);

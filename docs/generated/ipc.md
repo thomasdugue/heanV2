@@ -5,7 +5,7 @@
 V1 appelait ses 86 commandes et ses 17 events par des chaînes de caractères, vérifiées nulle part.
 Ici, renommer une commande côté Rust casse la compilation du frontend.
 
-## Commandes (35)
+## Commandes (39)
 
 | TypeScript | Rust | Retour |
 |---|---|---|
@@ -18,7 +18,11 @@ Ici, renommer une commande côté Rust casse la compilation du frontend.
 | `bulkEdit` | `bulk_edit` | `Track_Serialize[]` |
 | `excludeTrack` | `exclude_track` | `null` |
 | `networkSources` | `network_sources` | `SourceReseau_Serialize[]` |
-| `addNetworkSource` | `add_network_source` | `SourceReseau_Serialize[]` |
+| `discoverNasDevices` | `discover_nas_devices` | `Appareil[]` |
+| `connectToHost` | `connect_to_host` | `string[]` |
+| `listRemoteFolder` | `list_remote_folder` | `EntreeDistante[]` |
+| `closeNetworkBrowser` | `close_network_browser` | `void` |
+| `confirmNetworkSource` | `confirm_network_source` | `SourceReseau_Serialize[]` |
 | `saveNetworkPassword` | `save_network_password` | `null` |
 | `scanNetworkSource` | `scan_network_source` | `RapportDeScan` |
 | `playTracks` | `play_tracks` | `null` |

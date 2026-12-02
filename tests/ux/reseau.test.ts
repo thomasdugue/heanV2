@@ -80,7 +80,7 @@ describe('réseau', () => {
     const backend = creerFauxBackend(UNIQUEMENT_NAS);
     const depot = creerDepot(backend);
     await depot.charger();
-    await depot.ajouterUneSourceReseau('nas', 'nas.local', 'music', '/LOSSLESS/complete', 'admin');
+    await depot.confirmerUneSourceReseau('nas', 'nas.local', 'music', '/LOSSLESS/complete');
     const [source] = await depot.sourcesReseau();
     expect(source).toBeDefined();
     expect(backend.appels['listTracks']).toBe(1);
@@ -104,8 +104,8 @@ describe('réseau', () => {
     // L'identifiant est dérivé de l'hôte, du partage et du chemin (ADR 0016) : un UUID
     // donnerait deux sources pour les mêmes fichiers, donc une bibliothèque en double.
     const depot = creerDepot(creerFauxBackend());
-    await depot.ajouterUneSourceReseau('n', 'nas.local', 'music', '/Albums', 'moi');
-    const deux = await depot.ajouterUneSourceReseau('n', 'nas.local', 'music', '/Albums', 'moi');
+    await depot.confirmerUneSourceReseau('n', 'nas.local', 'music', '/Albums');
+    const deux = await depot.confirmerUneSourceReseau('n', 'nas.local', 'music', '/Albums');
     expect(deux).toHaveLength(1);
   });
 
@@ -114,7 +114,7 @@ describe('réseau', () => {
     // remontait, il apparaîtrait dans les outils de développement de la WebView (ADR 0015).
     const backend = creerFauxBackend();
     const depot = creerDepot(backend);
-    await depot.ajouterUneSourceReseau('n', 'nas.local', 'music', '/Albums', 'moi');
+    await depot.confirmerUneSourceReseau('n', 'nas.local', 'music', '/Albums');
     const [source] = await depot.sourcesReseau();
 
     await depot.enregistrerLeMotDePasse(source!.id, 'ceci-est-un-secret');

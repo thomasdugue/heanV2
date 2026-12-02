@@ -38,7 +38,62 @@ pub fn network_sources(etat: State<'_, Bibliotheque>) -> Result<Vec<SourceReseau
         .map_err(|e| echec("lecture des sources réseau", e))
 }
 
-/// Ajoute une source réseau, ou met à jour celle qui porte déjà le même identifiant.
+/// Cherche les machines qui offrent un partage SMB sur le réseau local.
+///
+/// Elle **dure cinq secondes** par construction : c'est une écoute, pas une question. Une
+/// liste vide n'est pas une erreur — c'est « No device answered », et la modale propose de
+/// recommencer ou de taper une adresse.
+#[tauri::command]
+#[specta::specta]
+pub fn discover_nas_devices() -> Result<Vec<network::decouverte::Appareil>, String> {
+    network::decouverte::chercher().map_err(|e| echec("recherche des NAS du réseau local", e))
+}
+
+/// Se connecte à une machine et rend ses partages. L'étape « Sign in » du canevas.
+///
+/// **Le mot de passe descend ici et nulle part ailleurs.** Il reste dans `network::exploration`
+/// le temps de la navigation, ne remonte jamais, et n'est écrit dans le trousseau qu'au moment
+/// où la source est confirmée — pas avant, sinon chaque essai annulé y laisserait une entrée.
+#[tauri::command]
+#[specta::specta]
+pub fn connect_to_host(
+    hote: String,
+    utilisateur: String,
+    mot_de_passe: String,
+    invite: bool,
+) -> Result<Vec<String>, String> {
+    network::exploration::ouvrir(hote, utilisateur, mot_de_passe, invite)
+        .map_err(|e| echec("connexion à la machine", e))
+}
+
+/// Le contenu d'un dossier du partage, pour la session ouverte par `connect_to_host`.
+///
+/// C'est la commande que `ReglagesReseau` déclarait manquante, et son absence est ce qui
+/// obligeait à saisir `/LOSSLESS/complete` de mémoire.
+#[tauri::command]
+#[specta::specta]
+pub fn list_remote_folder(
+    partage: String,
+    chemin: String,
+) -> Result<Vec<network::exploration::EntreeDistante>, String> {
+    network::exploration::lister(&partage, &chemin)
+        .map_err(|e| echec("lecture d'un dossier distant", e))
+}
+
+/// Ferme la session d'exploration. Appelée à la fermeture de la modale, quelle qu'en soit
+/// l'issue : le mot de passe ne survit pas à l'écran qui l'a demandé.
+#[tauri::command]
+#[specta::specta]
+pub fn close_network_browser() {
+    network::exploration::fermer();
+}
+
+/// Enregistre la source explorée, et **seulement maintenant** son mot de passe.
+///
+/// Elle remplace l'ancien `add_network_source`, et la différence est de fond : on ne peut
+/// plus déclarer un partage sans s'y être connecté. V1 le permettait, et le résultat était
+/// une source qui échouait au premier scan sans qu'on sache si la faute était à l'adresse,
+/// au partage, au chemin ou au mot de passe.
 ///
 /// **L'identifiant est dérivé de l'hôte, du partage et du chemin** — il n'est pas tiré au
 /// hasard. Conséquence voulue : ajouter deux fois le même partage rend la **même** source,
@@ -46,14 +101,15 @@ pub fn network_sources(etat: State<'_, Bibliotheque>) -> Result<Vec<SourceReseau
 /// inverse, et c'est un geste qu'on fait par erreur plus souvent qu'à son tour.
 #[tauri::command]
 #[specta::specta]
-pub fn add_network_source(
+pub fn confirm_network_source(
     etat: State<'_, Bibliotheque>,
     nom: String,
     hote: String,
     partage: String,
     chemin_distant: String,
-    utilisateur: String,
 ) -> Result<Vec<SourceReseau>, String> {
+    let (utilisateur, invite) = network::exploration::utilisateur_de_session()
+        .ok_or_else(|| "aucune session ouverte : il faut d'abord se connecter à la machine".to_string())?;
     let source = SourceReseau {
         id: network::uri::identifiant_derive(&hote, &partage, &chemin_distant),
         nom: if nom.trim().is_empty() { hote.clone() } else { nom },
@@ -62,14 +118,26 @@ pub fn add_network_source(
         chemin_distant,
         utilisateur,
         domaine: None,
-        invite: false,
+        invite,
         active: true,
     };
+
+    // Le mot de passe AVANT l'enregistrement : une source écrite sans son mot de passe
+    // serait une source qui ne scanne pas, et l'écran ne le dirait qu'au scan suivant.
+    if let Some(mot_de_passe) = network::exploration::mot_de_passe_de_session() {
+        network::identifiants::enregistrer(&source.id, &mot_de_passe)
+            .map_err(|e| echec("enregistrement du mot de passe de la source réseau", e))?;
+    }
+
     let mut d = depot(&etat);
     d.enregistrer_source_reseau(&source)
         .map_err(|e| echec("ajout d'une source réseau", e))?;
-    d.sources_reseau()
-        .map_err(|e| echec("lecture des sources réseau", e))
+    let sources = d
+        .sources_reseau()
+        .map_err(|e| echec("lecture des sources réseau", e))?;
+    drop(d);
+    network::exploration::fermer();
+    Ok(sources)
 }
 
 /// Enregistre le mot de passe d'une source dans le trousseau macOS.

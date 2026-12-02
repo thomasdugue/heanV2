@@ -35,11 +35,13 @@
     depot: Depot;
     piste: Track | null;
     ondossiers: (liste: readonly string[]) => void;
-    onsources: (liste: readonly SourceReseau[]) => void;
     onrapport: (r: RapportDeScan) => void;
     onrapportReseau: (r: RapportDeScan) => void;
     onscanEnCours: (id: string | null) => void;
     onerreur: (message: string | null) => void;
+    /** « Add a share » : la modale est posée par `App.svelte`, pas ici — le panneau porte
+     *  `backdrop-filter`, qui emprisonnerait une `position: fixed` dans ses 360 px. */
+    onajouterSource: () => void;
     onoccupe: (occupe: boolean) => void;
   }
 
@@ -58,11 +60,11 @@
     depot,
     piste,
     ondossiers,
-    onsources,
     onrapport,
     onrapportReseau,
     onscanEnCours,
     onerreur,
+    onajouterSource,
     onoccupe,
   }: Props = $props();
 
@@ -132,10 +134,7 @@
           const r = await avec(() => depot.scanner());
           if (r) onrapport(r);
         }}
-        onajouterSource={async (nom, hote, partage, chemin, utilisateur) => {
-          const liste = await avec(() => depot.ajouterUneSourceReseau(nom, hote, partage, chemin, utilisateur));
-          if (liste) onsources(liste);
-        }}
+        onajouterSource={onajouterSource}
         onmotDePasse={(id, mdp) => void avec(() => depot.enregistrerLeMotDePasse(id, mdp))}
         onscannerSource={async (id) => {
           onscanEnCours(id);

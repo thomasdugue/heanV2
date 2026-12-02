@@ -10,7 +10,7 @@
   // d'indexation posé en bas avec `margin-top: auto`, sans rien au-dessus pour absorber la
   // place, se faisait tronquer — défaut mesuré en revue.
   import MosaiquePochettes from '../composants/MosaiquePochettes.svelte';
-  import { playlists } from '../../library/collections.svelte';
+  import { favorisChemins, playlists } from '../../library/collections.svelte';
   import { aller, vue } from '../../etat/vue.svelte';
   import { compte } from '../affichage';
 
@@ -25,6 +25,7 @@
 
   const courante = $derived(vue());
   const lesPlaylists = $derived(playlists());
+  const nombreDeFavoris = $derived(favorisChemins().size);
 </script>
 
 <div class="section">
@@ -39,6 +40,30 @@
 </div>
 
 <ul class="playlists">
+  <!-- Les favoris sont la PREMIÈRE ligne de la liste, pas une cinquième entrée de navigation :
+       c'est la place que leur donne le canevas, et elle dit la bonne chose — une collection
+       que l'on remplit soi-même, comme les playlists, et non une vue de la bibliothèque.
+       La vue existait déjà et n'était atteignable par aucun clic. -->
+  <li>
+    <button
+      type="button"
+      class="entree"
+      class:active={courante.nom === 'favoris'}
+      title={repliee ? 'Favorites' : undefined}
+      onclick={() => aller({ nom: 'favoris' })}
+    >
+      <span class="coeur" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z" />
+        </svg>
+      </span>
+      <span class="libelle deux">
+        <span class="nom">Favorites</span>
+        <span class="compte">{compte(nombreDeFavoris, 'track')}</span>
+      </span>
+    </button>
+  </li>
+
   {#each lesPlaylists as p (p.id)}
     <li>
       <button
@@ -148,6 +173,22 @@
     font-family: var(--font-mono);
     font-size: var(--fs-caption);
     color: var(--color-text-muted);
+  }
+
+  /* Le cœur occupe la MÊME case de 28 px que la mosaïque d'une playlist : deux largeurs
+     d'icône dans une liste décalent tous les libellés d'une ligne à l'autre. */
+  .coeur {
+    width: 28px;
+    height: 28px;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .coeur svg {
+    width: 15px;
+    height: 15px;
   }
 
   .section {

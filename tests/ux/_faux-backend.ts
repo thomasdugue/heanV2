@@ -128,8 +128,12 @@ export function creerFauxBackend(initiales: readonly Track[] = []): FauxBackend 
       compter('networkSources');
       return Promise.resolve([...faux.sources]);
     },
-    addNetworkSource: (nom, hote, partage, cheminDistant, utilisateur) => {
-      compter('addNetworkSource');
+    confirmNetworkSource: (nom, hote, partage, cheminDistant) => {
+      compter('confirmNetworkSource');
+      // Le faux joue le rôle de la session d'exploration : l'utilisateur vient d'elle côté
+      // Rust, donc il n'est pas un paramètre. Ici il est fixé, parce que ce que les tests
+      // vérifient est la dérivation de l'identifiant, jamais ce nom-là.
+      const utilisateur = 'admin';
       // L'identifiant est DÉRIVÉ côté Rust, pas tiré au hasard : ajouter deux fois le même
       // partage rend la même source (ADR 0016). Le faux reproduit la propriété — la même
       // entrée, pas une deuxième — sans recopier la fonction de dérivation, qui n'a qu'une

@@ -36,14 +36,47 @@ export const commands = {
 	 */
 	networkSources: (options?: InvokeOptions) => __TAURI_INVOKE<SourceReseau_Serialize[]>("network_sources", undefined, options),
 	/**
-	 *  Ajoute une source réseau, ou met à jour celle qui porte déjà le même identifiant.
+	 *  Cherche les machines qui offrent un partage SMB sur le réseau local.
+	 * 
+	 *  Elle **dure cinq secondes** par construction : c'est une écoute, pas une question. Une
+	 *  liste vide n'est pas une erreur — c'est « No device answered », et la modale propose de
+	 *  recommencer ou de taper une adresse.
+	 */
+	discoverNasDevices: (options?: InvokeOptions) => __TAURI_INVOKE<Appareil[]>("discover_nas_devices", undefined, options),
+	/**
+	 *  Se connecte à une machine et rend ses partages. L'étape « Sign in » du canevas.
+	 * 
+	 *  **Le mot de passe descend ici et nulle part ailleurs.** Il reste dans `network::exploration`
+	 *  le temps de la navigation, ne remonte jamais, et n'est écrit dans le trousseau qu'au moment
+	 *  où la source est confirmée — pas avant, sinon chaque essai annulé y laisserait une entrée.
+	 */
+	connectToHost: (hote: string, utilisateur: string, motDePasse: string, invite: boolean, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("connect_to_host", { hote, utilisateur, motDePasse, invite }, options),
+	/**
+	 *  Le contenu d'un dossier du partage, pour la session ouverte par `connect_to_host`.
+	 * 
+	 *  C'est la commande que `ReglagesReseau` déclarait manquante, et son absence est ce qui
+	 *  obligeait à saisir `/LOSSLESS/complete` de mémoire.
+	 */
+	listRemoteFolder: (partage: string, chemin: string, options?: InvokeOptions) => __TAURI_INVOKE<EntreeDistante[]>("list_remote_folder", { partage, chemin }, options),
+	/**
+	 *  Ferme la session d'exploration. Appelée à la fermeture de la modale, quelle qu'en soit
+	 *  l'issue : le mot de passe ne survit pas à l'écran qui l'a demandé.
+	 */
+	closeNetworkBrowser: (options?: InvokeOptions) => __TAURI_INVOKE<void>("close_network_browser", undefined, options),
+	/**
+	 *  Enregistre la source explorée, et **seulement maintenant** son mot de passe.
+	 * 
+	 *  Elle remplace l'ancien `add_network_source`, et la différence est de fond : on ne peut
+	 *  plus déclarer un partage sans s'y être connecté. V1 le permettait, et le résultat était
+	 *  une source qui échouait au premier scan sans qu'on sache si la faute était à l'adresse,
+	 *  au partage, au chemin ou au mot de passe.
 	 * 
 	 *  **L'identifiant est dérivé de l'hôte, du partage et du chemin** — il n'est pas tiré au
 	 *  hasard. Conséquence voulue : ajouter deux fois le même partage rend la **même** source,
 	 *  donc les pistes déjà scannées ne deviennent pas orphelines. Un UUID aurait l'effet
 	 *  inverse, et c'est un geste qu'on fait par erreur plus souvent qu'à son tour.
 	 */
-	addNetworkSource: (nom: string, hote: string, partage: string, cheminDistant: string, utilisateur: string, options?: InvokeOptions) => __TAURI_INVOKE<SourceReseau_Serialize[]>("add_network_source", { nom, hote, partage, cheminDistant, utilisateur }, options),
+	confirmNetworkSource: (nom: string, hote: string, partage: string, cheminDistant: string, options?: InvokeOptions) => __TAURI_INVOKE<SourceReseau_Serialize[]>("confirm_network_source", { nom, hote, partage, cheminDistant }, options),
 	/**
 	 *  Enregistre le mot de passe d'une source dans le trousseau macOS.
 	 * 
@@ -160,6 +193,19 @@ export const commands = {
 };
 
 /* Types */
+/**  Une machine vue sur le réseau. */
+export type Appareil = {
+	/**  Le nom d'hôte annoncé, sans le point final de la notation mDNS. */
+	hote: string,
+	/**
+	 *  L'adresse à employer pour se connecter. **IPv4 de préférence** : `libsmbclient` la
+	 *  gère mieux, et c'est une leçon de V1, pas une préférence de style.
+	 */
+	adresse: string,
+	/**  Le nom lisible, celui que le serveur se donne. */
+	nom: string,
+};
+
 /**
  *  Une édition de métadonnées. `None` = **ne pas toucher à ce champ**, ce qui est ce dont
  *  le bulk edit a besoin : la modale de V1 affichait « mixed values » pour les champs qui
@@ -196,6 +242,18 @@ export type Edition_Serialize = {
 	annee: number | null,
 	piste: number | null,
 	genre: string | null,
+};
+
+/**
+ *  Une entrée d'un dossier distant, telle que la modale l'affiche.
+ * 
+ *  Ni taille ni date : on choisit un dossier de musique, et une taille ne sert pas à ça.
+ *  C'est aussi ce qui garde ce type hors de la contrainte de `specta`, qui refuse les
+ *  entiers 64 bits sur le fil.
+ */
+export type EntreeDistante = {
+	nom: string,
+	dossier: boolean,
 };
 
 /**

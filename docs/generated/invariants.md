@@ -2,7 +2,7 @@
 
 <!-- FICHIER GÉNÉRÉ — NE PAS ÉDITER. Source : .claude/skills/hean-invariants/SKILL.md + CATALOGUE.md. Régénérer : npm run gen -->
 
-29 règles : 6 rayées par construction, 21 devenues des tests, 2 irréductibles.
+30 règles : 6 rayées par construction, 22 devenues des tests, 2 irréductibles.
 En V1, **3 sur 20** étaient couvertes par un test.
 
 | # | Règle | Pile | Gravité | Ce qui la protège |
@@ -36,3 +36,4 @@ En V1, **3 sur 20** étaient couvertes par un test.
 | INV-27 | Un scan ne conclut la disparition d'une piste que dans son périmètre | 🧪 test | 🔴 BLOQUANT | test perimetre.rs |
 | INV-28 | Un chiffre montré à l'utilisateur dit sur place s'il est mesuré ou estimé | 🧪 test | 🟡 AVERTISSEMENT | architecture `chiffres-annonces.test.ts` |
 | INV-30 | Un contrôle dont la valeur est sondée ne se relit pas pendant qu'on le manipule | 🧪 test | 🟡 AVERTISSEMENT | planifiée (phase 4) — **et la matière existe déjà**, les deux curseurs de |
+| INV-31 | Une modale ne vit jamais à l'intérieur d'une surface en verre | 🧪 test | 🟡 AVERTISSEMENT | planifiée (phase 4) — le détecteur doit remonter le graphe des composants |

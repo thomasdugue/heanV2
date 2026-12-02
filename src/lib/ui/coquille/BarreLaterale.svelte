@@ -13,7 +13,9 @@
   // **Le repli efface la largeur posée en ligne.** V1 ne repliait que sous 900 px, et sa
   // largeur en ligne survivait au repli : la sidebar restait bloquée à sa taille d'avant.
   // Ici la largeur n'est appliquée que lorsqu'elle est dépliée.
+  import Marque from '../composants/Marque.svelte';
   import PlaylistsLaterales from './PlaylistsLaterales.svelte';
+  import ResumeBibliotheque from './ResumeBibliotheque.svelte';
   import { NAVIGATION } from '../icones';
   import { PRINCIPALES, aller, vue, type Vue } from '../../etat/vue.svelte';
 
@@ -22,9 +24,16 @@
     scanEnCours?: string | null;
     onnouvellePlaylist: () => void;
     onmenuPlaylist: (id: number, e: MouseEvent) => void;
+    /** « Add content » : la seule porte vers les réglages qui ne dépende pas de la lecture. */
+    onajouterDuContenu: () => void;
   }
 
-  let { scanEnCours = null, onnouvellePlaylist, onmenuPlaylist }: Props = $props();
+  let {
+    scanEnCours = null,
+    onnouvellePlaylist,
+    onmenuPlaylist,
+    onajouterDuContenu,
+  }: Props = $props();
 
   const CLE_LARGEUR = 'hean.sidebar.largeur';
   const MIN = 180;
@@ -96,6 +105,11 @@
   aria-label="Library navigation"
 >
   <div class="haut">
+    <!-- La marque, puis le repli. Dans cet ordre : le logotype est la première chose que le
+         canevas pose, et son absence était la première chose vue à l'écran. -->
+    <span class="marque" aria-hidden={repliee}>
+      <Marque largeur={152} />
+    </span>
     <button
       type="button"
       class="plier"
@@ -130,6 +144,8 @@
   </ul>
 
   <PlaylistsLaterales {repliee} {scanEnCours} {onnouvellePlaylist} {onmenuPlaylist} />
+
+  <ResumeBibliotheque onajouter={onajouterDuContenu} />
 
   {#if !repliee}
     <!-- La poignée de 8 px, et les flèches au clavier : un redimensionnement qui n'existe
@@ -175,8 +191,25 @@
 
   .haut {
     display: flex;
-    justify-content: flex-end;
-    padding: var(--sp-sm) var(--sp-sm) 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-sm);
+    padding: var(--sp-sm) var(--sp-md) var(--sp-lg);
+  }
+
+  /* La marque disparaît au repli par la MÊME mécanique que les libellés — une largeur qui va
+     à zéro, pas un `display: none` qui ne s'anime pas. Sans elle, le repli sauterait. */
+  .marque {
+    display: flex;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--color-text);
+    transition: max-width var(--transition-slow) var(--ease-smooth);
+    max-width: 152px;
+  }
+
+  .repliee .marque {
+    max-width: 0;
   }
 
   .plier {
@@ -303,7 +336,8 @@
 
   @media (prefers-reduced-motion: reduce) {
     .barre,
-    .libelle {
+    .libelle,
+    .marque {
       transition: none;
     }
 

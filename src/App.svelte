@@ -21,6 +21,7 @@
   import ModalesPlaylist from './lib/ui/coquille/ModalesPlaylist.svelte';
   import PanneauCourant from './lib/ui/coquille/PanneauCourant.svelte';
   import MenuContextuel from './lib/ui/composants/MenuContextuel.svelte';
+  import ModaleSourceReseau from './lib/ui/coquille/ModaleSourceReseau.svelte';
   import Accueil from './lib/ui/vues/Accueil.svelte';
   import Album from './lib/ui/vues/Album.svelte';
   import Albums from './lib/ui/vues/Albums.svelte';
@@ -55,6 +56,10 @@
   let version = $state<string | null>(null);
 
   let pleinEcran = $state(false);
+  // La modale d'ajout de source vit ICI et non dans le panneau des réglages : une surface en
+  // verre (`backdrop-filter`) devient le bloc conteneur de ses descendants en
+  // `position: fixed`, donc la modale s'y retrouvait centrée dans 360 px — vu à l'écran.
+  let ajoutDeSource = $state(false);
   let menu = $state<{ x: number; y: number; entrees: EntreeDeMenu[]; cible: CibleDeMenu | null; playlist?: number } | null>(null);
   let demande = $state<Demande | null>(null);
   let aAjouter = $state.raw<readonly Track[]>([]);
@@ -207,6 +212,7 @@
     onmenuPlaylist={(id, e) => {
       menu = { x: e.clientX, y: e.clientY, entrees: entreesDePlaylist(), cible: null, playlist: id };
     }}
+    onajouterDuContenu={() => ouvrirLePanneau('reglages')}
   />
 
   <main class="contenu" class:avecBarre>
@@ -256,12 +262,12 @@
     {depot}
     piste={pisteInfos ?? pisteCourante}
     ondossiers={(l) => (dossiers = l)}
-    onsources={(l) => (sources = l)}
     onrapport={(r) => (rapport = r)}
     onrapportReseau={(r) => (rapportReseau = r)}
     onscanEnCours={(id) => (scanEnCours = id)}
     onerreur={(m) => (erreur = m)}
     onoccupe={(o) => (occupe = o)}
+    onajouterSource={() => (ajoutDeSource = true)}
   />
 
   {#if avecBarre}
@@ -316,6 +322,16 @@
       await avec(() => col.ajouterAUnePlaylist(id, aAjouter.map((p) => p.path)));
       demande = null;
       aAjouter = [];
+    }}
+  />
+{/if}
+
+{#if ajoutDeSource}
+  <ModaleSourceReseau
+    onfermer={() => (ajoutDeSource = false)}
+    onconfirmer={async (nom, hote, partage, chemin) => {
+      const liste = await avec(() => depot.confirmerUneSourceReseau(nom, hote, partage, chemin));
+      if (liste) sources = liste;
     }}
   />
 {/if}

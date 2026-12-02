@@ -1851,18 +1851,34 @@ cd $HOME/Documents/Thomas/heanV2 && npm run tauri dev
   `package-lock.json` était désynchronisé de `package.json` ; le `npm ci || npm install` de
   `./check` masque cette dérive. **Reste en phase 6** : tarball updater, `latest.json`, endpoint.
 
-- **2026-12-02** (phase 4 — l'interface entière) : la coquille laide est remplacée par les
-  **16 écrans** du canevas, cible de parité visuelle depuis l'[ADR 0023](adr/0023-la-cible-de-parite-visuelle-est-le-canevas.md).
+- **2026-12-02** (phase 4 — l'interface entière) : la coquille laide est remplacée par une
+  interface complète — ~~les **16 écrans** du canevas~~, **phrase fausse, voir l'entrée
+  suivante** : le canevas est la cible ([ADR 0023](adr/0023-la-cible-de-parite-visuelle-est-le-canevas.md)), ses planches n'ont pas été lues.
   Trois manques bloquaient : **pochettes, playlists, favoris**, plus les paroles des tags. Les
   pochettes marchent **sur le NAS**, en lisant le même mégaoctet d'en-tête que le scan — V1
   n'en avait aucune pour 91 % de la bibliothèque — servies par `asset:`, indexées par clé
-  d'album, avec un **marqueur négatif** sans lequel chaque lancement rouvrirait trois cents
-  fichiers distants pour rien.
+  d'album, avec un **marqueur négatif** sans lequel chaque lancement rouvrirait 300 fichiers.
   **Le harnais m'a arrêté trois fois et il avait raison** : un `#1a1a1a` en commentaire, un
-  `.normalize('NFC')` côté frontend (INV-01), un chemin de machine en placeholder. Deux
-  corrections en retour, mesurées : INV-28 lisait `16h` dans un tracé SVG (**5 faux positifs
-  sur 14**), et deux assertions pointaient un fichier qui venait de disparaître.
+  `.normalize('NFC')` frontend (INV-01), un chemin de machine en placeholder. Deux corrections
+  en retour : INV-28 lisait `16h` dans un tracé SVG (**5 faux positifs sur 14**), et deux
+  assertions pointaient un fichier disparu.
   ⚠️ **Ce que seul l'écran a dit** : bibliothèque illisible = accueil **noir et muet**, le
   cul-de-sac que le design system interdit, reproduit sans le voir en relisant mon code.
   **16 comportements portés sur 24** (contre 6). `bindings.ts` a franchi 400 lignes au
-  déclencheur chiffré que l'index annonçait : exception **nommée**, comme les locks.
+  déclencheur annoncé : exception **nommée**, comme les locks.
+
+- **2026-12-02** (soir — l'écart avec le canevas, mesuré ; et le NAS) : Thomas lance l'app : elle
+  « ne ressemble pas du tout » au canevas. **Il a raison. Le système de design a été intégré, les
+  seize planches n'ont jamais été ouvertes** — zéro référence dans `src/`, dont les commentaires
+  citent V1, les ADR et les tokens, jamais une planche. L'entrée précédente est **barrée**.
+  Manques sur la seule planche d'accueil : logotype, recherche, cinq compteurs, « Add content »,
+  Favorites, **cinq carrousels contre deux**. ⚠️ Et un cul-de-sac : les cinq panneaux n'ont de
+  bouton que dans la barre de lecture, **qui n'existe que si un morceau joue** — donc aucun chemin
+  vers les réglages au lancement, donc aucun moyen d'ajouter un NAS. Trouvé en comptant les appels
+  à `ouvrirLePanneau` : deux, tous deux dans des branches d'erreur.
+  Portés : le pied de barre latérale (compteurs + « Add content »), le logotype, Favorites — dont
+  la vue existait sans aucun clic pour y mener — et **la modale NAS en cinq étapes** (`SourceNAS`).
+  `list_remote_folder` manquait, mais `Smb::lister` existait : **ce n'était pas une capacité, une
+  porte**. `add_network_source` cède à `confirm_network_source` — un partage ne se déclare plus
+  sans s'y être connecté. Vérifié contre **le vrai NAS** (`tests/partages_reels.rs`), seule épreuve
+  de la connexion au niveau serveur. **Non porté** : recherche, carrousels, « Now Playing », `Onboard`, égaliseur.
