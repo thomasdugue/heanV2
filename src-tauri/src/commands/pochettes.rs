@@ -17,7 +17,7 @@ use std::path::PathBuf;
 use tauri::State;
 
 use super::bibliotheque::Bibliotheque;
-use crate::library::{dossier, pochettes, scan};
+use crate::library::{dossier, paroles, pochettes, scan};
 
 /// La pochette d'un album, extraite d'une de ses pistes.
 ///
@@ -117,4 +117,33 @@ fn depuis_le_reseau(etat: &State<'_, Bibliotheque>, uri: &str) -> Option<pochett
         .inspect_err(|e| tracing::debug!(uri, erreur = %e, "pochette distante : lecture courte"))
         .ok()?;
     pochettes::depuis_les_octets(&octets)
+}
+
+/// Les paroles embarquées dans les tags d'une piste, ou `None`.
+///
+/// Même discipline de verrou que les pochettes : la piste est validée sous un verrou court,
+/// qui est relâché avant la lecture. Et même raison de n'essayer que le fichier — aucun
+/// service en ligne n'est appelé, c'est une décision de produit écrite dans
+/// `library::paroles`.
+#[tauri::command]
+#[specta::specta]
+pub fn lyrics_for_track(etat: State<'_, Bibliotheque>, path: String) -> Option<String> {
+    let connue = {
+        let depot = etat.inner().lock().unwrap_or_else(|e| e.into_inner());
+        depot.piste(&path).ok().flatten().is_some()
+    };
+    if !connue {
+        return None;
+    }
+    if !scan::est_distant(&path) {
+        return paroles::depuis_le_fichier(&PathBuf::from(&path));
+    }
+    use std::io::Read;
+    let distant = crate::network::ouvrir_pour_lecture(etat.inner(), &path).ok()?;
+    let mut octets = Vec::new();
+    distant
+        .take(crate::network::entete::TAILLE_ENTETE as u64)
+        .read_to_end(&mut octets)
+        .ok()?;
+    paroles::depuis_les_octets(&octets)
 }

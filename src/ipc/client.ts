@@ -8,6 +8,7 @@
 //      renommer une commande côté Rust casse la compilation du front.
 //
 // Vérifié par tests/architecture/ipc.test.ts.
+import { convertFileSrc } from '@tauri-apps/api/core';
 import { commands } from './bindings';
 
 // Les types voyagent dans UN sens, et les noms le disent. `Track_Serialize` est la forme
@@ -62,3 +63,41 @@ export const {
   refreshAudioDevices,
   playbackState,
 } = commands;
+
+// Les playlists et les favoris. Aucune ne rend de piste — elles rendent des CHEMINS, que le
+// dépôt résout avec la liste qu'il a déjà. C'est ce qui garde INV-06 vrai sans effort : une
+// piste exclue quitte les playlists parce qu'elle a quitté la liste, pas parce qu'un code
+// s'en est occupé.
+export type { Playlist } from './bindings';
+export const {
+  playlists,
+  createPlaylist,
+  renamePlaylist,
+  deletePlaylist,
+  addToPlaylist,
+  removeFromPlaylist,
+  reorderPlaylist,
+  favorites,
+  setFavorite,
+} = commands;
+
+// Les pochettes. Elles rendent un CHEMIN DE FICHIER, celui de l'image extraite dans le
+// dossier de données — pas des octets. Voir `src-tauri/src/library/pochettes.rs` pour le
+// pourquoi.
+export const { coverForAlbum, coverForTrack, forgetCover } = commands;
+
+// Les paroles, lues dans les tags du fichier et nulle part ailleurs.
+export const { lyricsForTrack } = commands;
+
+/**
+ * Traduit un chemin de fichier en URL que la WebView sait charger (`asset://`).
+ *
+ * C'est le SEUL endroit du frontend qui a le droit d'appeler `convertFileSrc`, pour la même
+ * raison que tout le reste de ce fichier : une fonction de Tauri appelée depuis une vue
+ * rendrait cette vue intestable, et c'est ce qui a coûté à V1 trois suites de tests
+ * désactivées. La portée est déclarée dans `tauri.conf.json` et limitée au sous-dossier des
+ * pochettes : hors de lui, l'URL rendue ne charge rien.
+ */
+export function urlDeFichier(chemin: string): string {
+  return convertFileSrc(chemin);
+}

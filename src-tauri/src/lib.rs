@@ -54,6 +54,7 @@ pub fn ipc_builder() -> Builder<tauri::Wry> {
         commands::pochettes::cover_for_album,
         commands::pochettes::cover_for_track,
         commands::pochettes::forget_cover,
+        commands::pochettes::lyrics_for_track,
     ])
 }
 

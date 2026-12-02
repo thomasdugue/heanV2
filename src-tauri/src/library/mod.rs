@@ -21,6 +21,7 @@ pub mod favoris;
 pub mod lignes;
 pub mod metadonnees;
 pub mod migrations;
+pub mod paroles;
 pub mod pochettes;
 pub mod playlists;
 pub mod reglages;

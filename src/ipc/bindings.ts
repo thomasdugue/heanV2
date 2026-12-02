@@ -148,6 +148,15 @@ export const commands = {
 	 *  vient d'écrire la pochette dans ses fichiers resterait vide jusqu'à la fin des temps.
 	 */
 	forgetCover: (cle: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("forget_cover", { cle }, options),
+	/**
+	 *  Les paroles embarquées dans les tags d'une piste, ou `None`.
+	 * 
+	 *  Même discipline de verrou que les pochettes : la piste est validée sous un verrou court,
+	 *  qui est relâché avant la lecture. Et même raison de n'essayer que le fichier — aucun
+	 *  service en ligne n'est appelé, c'est une décision de produit écrite dans
+	 *  `library::paroles`.
+	 */
+	lyricsForTrack: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("lyrics_for_track", { path }, options),
 };
 
 /* Types */

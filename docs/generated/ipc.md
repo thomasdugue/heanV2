@@ -5,7 +5,7 @@
 V1 appelait ses 86 commandes et ses 17 events par des chaînes de caractères, vérifiées nulle part.
 Ici, renommer une commande côté Rust casse la compilation du frontend.
 
-## Commandes (34)
+## Commandes (35)
 
 | TypeScript | Rust | Retour |
 |---|---|---|
@@ -43,6 +43,7 @@ Ici, renommer une commande côté Rust casse la compilation du frontend.
 | `coverForAlbum` | `cover_for_album` | `string | null` |
 | `coverForTrack` | `cover_for_track` | `string | null` |
 | `forgetCover` | `forget_cover` | `void` |
+| `lyricsForTrack` | `lyrics_for_track` | `string | null` |
 
 ## Events (0)
 
