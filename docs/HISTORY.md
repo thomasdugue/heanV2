@@ -1850,3 +1850,19 @@ cd $HOME/Documents/Thomas/heanV2 && npm run tauri dev
   un confort. Le garde-fou `compile_error!()` des secrets a joué au premier essai.
   `package-lock.json` était désynchronisé de `package.json` ; le `npm ci || npm install` de
   `./check` masque cette dérive. **Reste en phase 6** : tarball updater, `latest.json`, endpoint.
+
+- **2026-12-02** (phase 4 — l'interface entière) : la coquille laide est remplacée par les
+  **16 écrans** du canevas, cible de parité visuelle depuis l'[ADR 0023](adr/0023-la-cible-de-parite-visuelle-est-le-canevas.md).
+  Trois manques bloquaient : **pochettes, playlists, favoris**, plus les paroles des tags. Les
+  pochettes marchent **sur le NAS**, en lisant le même mégaoctet d'en-tête que le scan — V1
+  n'en avait aucune pour 91 % de la bibliothèque — servies par `asset:`, indexées par clé
+  d'album, avec un **marqueur négatif** sans lequel chaque lancement rouvrirait trois cents
+  fichiers distants pour rien.
+  **Le harnais m'a arrêté trois fois et il avait raison** : un `#1a1a1a` en commentaire, un
+  `.normalize('NFC')` côté frontend (INV-01), un chemin de machine en placeholder. Deux
+  corrections en retour, mesurées : INV-28 lisait `16h` dans un tracé SVG (**5 faux positifs
+  sur 14**), et deux assertions pointaient un fichier qui venait de disparaître.
+  ⚠️ **Ce que seul l'écran a dit** : bibliothèque illisible = accueil **noir et muet**, le
+  cul-de-sac que le design system interdit, reproduit sans le voir en relisant mon code.
+  **16 comportements portés sur 24** (contre 6). `bindings.ts` a franchi 400 lignes au
+  déclencheur chiffré que l'index annonçait : exception **nommée**, comme les locks.
