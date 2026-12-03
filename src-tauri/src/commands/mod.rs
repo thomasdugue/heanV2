@@ -12,6 +12,31 @@ pub mod pochettes;
 pub mod reseau;
 pub mod retour;
 
+/// Exécute un travail bloquant **hors du fil qui porte la fenêtre**.
+///
+/// Le macro de Tauri développe une commande non-`async` en un appel **direct** : le corps
+/// s'exécute sur le fil qui reçoit le message IPC, sans aucun `spawn` (`tauri-macros`,
+/// `body_blocking` — la branche `async`, elle, passe par `respond_async_serialized`, qui
+/// confie la tâche au runtime). C'est la seule différence qui compte ici : `scan_network_source`
+/// a été mesurée à trente-six minutes, et pendant ce temps le sondage de lecture — toutes les
+/// cent millisecondes — faisait la queue derrière elle.
+///
+/// Rendre la commande `async` suffit à la sortir de ce fil-là. `spawn_blocking` ajoute l'autre
+/// moitié : un travail qui bloque trente-six minutes n'y immobilise pas un ouvrier du runtime
+/// asynchrone, qui n'en compte qu'un par cœur. Les deux vont ensemble, et c'est pour ça que
+/// ce passage n'est pas « une commande à rendre async » mais une fonction partagée.
+pub async fn hors_du_fil<T: Send + 'static>(
+    travail: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    match tauri::async_runtime::spawn_blocking(travail).await {
+        Ok(resultat) => resultat,
+        Err(e) => {
+            tracing::error!(erreur = %e, "tâche bloquante interrompue");
+            Err(format!("tâche interrompue : {e}"))
+        }
+    }
+}
+
 /// Version de l'application, telle que déclarée dans `Cargo.toml`.
 #[tauri::command]
 #[specta::specta]

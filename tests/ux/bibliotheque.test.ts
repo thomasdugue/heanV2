@@ -60,6 +60,29 @@ describe('bibliothèque', () => {
     expect(prevenues).toEqual(['pistes', 'artiste', 'sidebar']);
   });
 
+  it('une édition rouvre la question de la pochette, par clé d’album ET par chemin', async () => {
+    // `forget_cover` existait depuis le début et n'était appelée de nulle part : le cache
+    // des pochettes ne se vidait donc jamais, marqueur « rien trouvé » compris. Une
+    // invalidation n'a aucun effet observable sur les pistes — d'où le faux backend qui
+    // retient ce qu'on lui a demandé d'oublier, seule façon de voir qu'elle a eu lieu.
+    const backend = creerFauxBackend(DEUX);
+    const depot = creerDepot(backend);
+    await depot.charger();
+
+    await depot.editer('/m/a.flac', { album: 'Café Noir (remaster)' });
+    // Les deux clés que le cache connaît : l'album pour la grille, le chemin pour le lecteur.
+    expect(backend.pochettesOubliees).toContain('Café Noir');
+    expect(backend.pochettesOubliees).toContain('/m/a.flac');
+
+    backend.pochettesOubliees.length = 0;
+    await depot.editerEnLot(['/m/a.flac', '/m/b.flac'], { genre: 'Jazz' });
+    expect([...new Set(backend.pochettesOubliees)].sort()).toEqual([
+      '/m/a.flac',
+      '/m/b.flac',
+      'Café Noir',
+    ]);
+  });
+
   it('V013 — les objets d’état partagés ne sont jamais réassignés', async () => {
     const backend = creerFauxBackend(DEUX);
     const depot = creerDepot(backend);

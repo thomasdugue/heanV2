@@ -30,6 +30,9 @@ export const commands = {
 	 *  Le rapport est **ce qui permet à l'interface de ne rien recharger pour rien** (V004) :
 	 *  en V1, `scan_complete` déclenchait un rechargement inconditionnel, qui entrait en course
 	 *  avec le premier rendu de la home.
+	 *  **`async`, et c'est ce qui garde la fenêtre vivante.** Un scan parcourt les dossiers et
+	 *  ouvre chaque fichier pour en lire les tags ; sur le NAS de Thomas ça se compte en minutes.
+	 *  Voir `super::hors_du_fil` pour le mécanisme exact.
 	 */
 	scanLibrary: (options?: InvokeOptions) => __TAURI_INVOKE<RapportDeScan>("scan_library", undefined, options),
 	/**
@@ -62,12 +65,13 @@ export const commands = {
 	/**
 	 *  Cherche les machines qui offrent un partage SMB sur le réseau local.
 	 * 
-	 *  **`async`, et c'est délibéré.** Le macro de Tauri range une commande non-`async` en
-	 *  `ExecutionContext::Blocking` — « sync » — et une commande sync n'a aucune garantie de
-	 *  quitter le fil qui porte l'interface. Les trois commandes d'exploration attendent le
-	 *  réseau : cinq secondes d'écoute mDNS ici, un aller-retour SMB pour les deux autres. Une
-	 *  seule d'entre elles posée sur le fil de la fenêtre, et la fenêtre ne répond plus pendant
-	 *  ce temps — c'est W005 repris par l'autre bout.
+	 *  **`async`, et c'est délibéré** — mais `async` seul ne suffisait pas, et le commentaire qui
+	 *  était ici le disait de travers. Le macro de Tauri n'a pas d'`ExecutionContext::Blocking` :
+	 *  il développe une commande non-`async` en appel direct, sur le fil qui reçoit le message
+	 *  IPC. `async` sortait donc bien ces trois-ci de ce fil-là, mais leur corps bloquant — cinq
+	 *  secondes d'écoute mDNS ici, un aller-retour SMB pour les deux autres — restait posé sur un
+	 *  ouvrier du runtime asynchrone. D'où `hors_du_fil`, qui ferme l'autre moitié. C'est W005
+	 *  repris par l'autre bout.
 	 * 
 	 *  Elle **dure cinq secondes** par construction : c'est une écoute, pas une question. Une
 	 *  liste vide n'est pas une erreur — c'est « No device answered », et la modale propose de
@@ -93,7 +97,7 @@ export const commands = {
 	 *  Ferme la session d'exploration. Appelée à la fermeture de la modale, quelle qu'en soit
 	 *  l'issue : le mot de passe ne survit pas à l'écran qui l'a demandé.
 	 */
-	closeNetworkBrowser: (options?: InvokeOptions) => __TAURI_INVOKE<void>("close_network_browser", undefined, options),
+	closeNetworkBrowser: (options?: InvokeOptions) => __TAURI_INVOKE<null>("close_network_browser", undefined, options),
 	/**
 	 *  Enregistre la source explorée, et **seulement maintenant** son mot de passe.
 	 * 
@@ -121,8 +125,10 @@ export const commands = {
 	 * 
 	 *  ⚠️ **Cette commande dure des minutes** au premier scan d'une grande source : elle lit
 	 *  l'en-tête de chaque fichier sur le NAS (ADR 0016 §3). Elle ne tient pas le verrou de la
-	 *  bibliothèque pendant ce temps — `network::scanner_une_source` le prend deux fois, court
-	 *  — donc l'affichage de la bibliothèque continue de répondre.
+	 *  bibliothèque pendant ce temps — `network::scanner_une_source` le prend deux fois, court —
+	 *  et depuis qu'elle passe par `hors_du_fil` elle ne tient plus non plus le fil qui porte la
+	 *  fenêtre. Les deux étaient nécessaires : le verrou relâché ne servait à rien tant que le
+	 *  fil, lui, restait pris.
 	 */
 	scanNetworkSource: (sourceId: string, options?: InvokeOptions) => __TAURI_INVOKE<RapportDeScan>("scan_network_source", { sourceId }, options),
 	/**  Remplace la file de lecture et démarre à `depart`. */

@@ -39,6 +39,24 @@ pub struct Image {
     pub extension: &'static str,
 }
 
+/// Ce qu'une tentative d'extraction a appris — et la distinction n'est pas cosmétique.
+///
+/// `Option<Image>` confondait deux faits très différents : « j'ai lu ce fichier, il ne porte
+/// pas d'image » et « je n'ai pas pu le lire ». Le premier est durable, et mérite d'être
+/// écrit sur le disque pour ne pas rouvrir le fichier à chaque lancement. Le second ne dit
+/// rien du fichier : il dit que le NAS dormait, ou que le disque externe était débranché.
+///
+/// Les écrire pareil coûtait un album **définitivement** gris. Le marqueur négatif partait
+/// sur le disque, et la seule gomme — `forget_cover` — n'était appelée de nulle part.
+pub enum Trouvaille {
+    /// Le fichier porte cette image.
+    Image(Image),
+    /// Le fichier a été lu, et il n'a pas de pochette. C'est un fait sur le fichier.
+    Aucune,
+    /// Le fichier n'a pas pu être lu. On ne sait rien, et surtout pas qu'il est sans image.
+    Illisible,
+}
+
 /// Un nom de fichier stable pour une clé d'album ou un chemin de piste.
 ///
 /// FNV-1a 64 bits, écrit ici en huit lignes plutôt qu'avec une dépendance : le besoin est un
@@ -56,9 +74,17 @@ pub fn empreinte(cle: &str) -> String {
 }
 
 /// Cherche une pochette dans les tags d'un fichier **local**.
-pub fn depuis_le_fichier(chemin: &Path) -> Option<Image> {
-    let fichier = lofty::read_from_path(chemin).ok()?;
-    premiere_image(&fichier)
+///
+/// Un disque externe débranché rend `Illisible`, pas `Aucune` : c'est le même défaut que sur
+/// le NAS, en plus discret.
+pub fn depuis_le_fichier(chemin: &Path) -> Trouvaille {
+    match lofty::read_from_path(chemin) {
+        Ok(fichier) => selon(premiere_image(&fichier)),
+        Err(e) => {
+            tracing::debug!(chemin = %chemin.display(), erreur = %e, "pochette : fichier illisible");
+            Trouvaille::Illisible
+        }
+    }
 }
 
 /// Cherche une pochette dans des octets déjà en mémoire — l'en-tête d'un fichier distant.
@@ -67,13 +93,21 @@ pub fn depuis_le_fichier(chemin: &Path) -> Option<Image> {
 /// une piste SMB n'a pas de fichier sur ce Mac. V1 n'affichait **aucune pochette** pour les
 /// 91 % de sa bibliothèque qui vivent sur le NAS, précisément parce que son extraction
 /// n'acceptait qu'un chemin local (`docs/MESURES-V1.md` §5).
-pub fn depuis_les_octets(octets: &[u8]) -> Option<Image> {
-    let fichier = lofty::probe::Probe::new(std::io::Cursor::new(octets))
-        .guess_file_type()
-        .ok()?
-        .read()
-        .ok()?;
-    premiere_image(&fichier)
+pub fn depuis_les_octets(octets: &[u8]) -> Trouvaille {
+    // Une sonde qui échoue sur un en-tête tronqué ne dit pas que le morceau est sans image :
+    // elle dit qu'on n'a pas assez lu. D'où `Illisible` et non `Aucune`.
+    let Ok(sonde) = lofty::probe::Probe::new(std::io::Cursor::new(octets)).guess_file_type() else {
+        return Trouvaille::Illisible;
+    };
+    match sonde.read() {
+        Ok(fichier) => selon(premiere_image(&fichier)),
+        Err(_) => Trouvaille::Illisible,
+    }
+}
+
+/// « Lu » plus « avec ou sans image » : les deux seuls verdicts qu'une lecture réussie rend.
+fn selon(image: Option<Image>) -> Trouvaille {
+    image.map_or(Trouvaille::Aucune, Trouvaille::Image)
 }
 
 fn premiere_image(fichier: &lofty::file::TaggedFile) -> Option<Image> {
@@ -228,22 +262,62 @@ mod tests {
         assert!(!d.join(super::DOSSIER).exists(), "rien ne doit avoir été créé");
     }
 
+    fn fixtures() -> std::path::PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("racine du dépôt")
+            .join("fixtures/audio")
+    }
+
+    #[test]
+    fn un_fichier_illisible_ne_dit_pas_que_le_morceau_est_sans_pochette() {
+        // Le défaut, dans sa forme la plus simple. Avant, les deux cas ci-dessous rendaient
+        // `None` tous les deux, et l'appelant écrivait « cet album n'a pas de pochette » sur
+        // le disque dans les deux cas — donc un NAS endormi condamnait l'album.
+        let absent = fixtures().join("il-ny-a-pas-de-fichier-ici.flac");
+        assert!(
+            matches!(super::depuis_le_fichier(&absent), super::Trouvaille::Illisible),
+            "un fichier qu'on ne peut pas ouvrir est Illisible"
+        );
+
+        let sans_image = fixtures().join("no-cover.flac");
+        assert!(sans_image.exists(), "la fixture no-cover.flac a disparu");
+        assert!(
+            matches!(super::depuis_le_fichier(&sans_image), super::Trouvaille::Aucune),
+            "un fichier lu et sans image est Aucune"
+        );
+    }
+
+    #[test]
+    fn un_entete_tronque_est_illisible_et_pas_vide() {
+        // Le cas distant : on ne lit qu'un mégaoctet d'en-tête, et s'il ne suffit pas, la
+        // sonde échoue. Ça ne dit rien du morceau — surtout pas qu'il est sans pochette.
+        assert!(
+            matches!(super::depuis_les_octets(b"pas un fichier audio"), super::Trouvaille::Illisible),
+            "des octets qui ne se sondent pas sont Illisible"
+        );
+        let entier = std::fs::read(fixtures().join("no-cover.flac")).expect("fixture lisible");
+        assert!(
+            matches!(super::depuis_les_octets(&entier), super::Trouvaille::Aucune),
+            "le même fichier lu en entier est Aucune"
+        );
+    }
+
     #[test]
     fn une_pochette_se_lit_dans_une_fixture_du_depot() {
         // La matière réelle, pas seulement l'auto-test : si lofty change d'API ou si la
         // fixture perd son image, ce test le dit. Il se périme de lui-même le jour où la
         // fixture disparaît, ce qui est la propriété voulue (hean-invariants).
-        let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .expect("racine du dépôt")
-            .join("fixtures/audio");
-        let avec_image = std::fs::read_dir(&fixtures)
+        let avec_image = std::fs::read_dir(fixtures())
             .ok()
             .into_iter()
             .flatten()
             .filter_map(|e| e.ok())
             .filter(|e| e.path().extension().is_some_and(|x| x != "md"))
-            .filter_map(|e| super::depuis_le_fichier(&e.path()).map(|i| (e.path(), i)))
+            .filter_map(|e| match super::depuis_le_fichier(&e.path()) {
+                super::Trouvaille::Image(i) => Some((e.path(), i)),
+                _ => None,
+            })
             .next();
         match avec_image {
             Some((chemin, image)) => {

@@ -37,7 +37,13 @@ fn echec(contexte: &str, e: impl std::fmt::Display) -> String {
 /// Verrouille le dépôt. Un verrou empoisonné (un thread a paniqué en le tenant) ne doit pas
 /// faire paniquer l'app à son tour : on reprend la donnée et on continue.
 fn depot<'a>(etat: &'a State<'_, Bibliotheque>) -> std::sync::MutexGuard<'a, Depot> {
-    etat.inner().lock().unwrap_or_else(|e| e.into_inner())
+    verrou(etat.inner())
+}
+
+/// La même chose à partir du `Arc` lui-même — ce qu'une commande `async` peut emporter avec
+/// elle sur un autre fil, là où un `State` ne survit pas à l'appel.
+pub(crate) fn verrou(partage: &Bibliotheque) -> std::sync::MutexGuard<'_, Depot> {
+    partage.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 /// Les chemins en texte : l'IPC ne transporte pas de `PathBuf`, et une conversion faite à
@@ -60,8 +66,15 @@ pub fn list_tracks(etat: State<'_, Bibliotheque>) -> Result<Vec<Track>, String> 
 /// avec le premier rendu de la home.
 #[tauri::command]
 #[specta::specta]
-pub fn scan_library(etat: State<'_, Bibliotheque>) -> Result<RapportDeScan, String> {
-    depot(&etat).scanner().map_err(|e| echec("scan de la bibliothèque", e))
+/// **`async`, et c'est ce qui garde la fenêtre vivante.** Un scan parcourt les dossiers et
+/// ouvre chaque fichier pour en lire les tags ; sur le NAS de Thomas ça se compte en minutes.
+/// Voir `super::hors_du_fil` pour le mécanisme exact.
+pub async fn scan_library(etat: State<'_, Bibliotheque>) -> Result<RapportDeScan, String> {
+    let partage = std::sync::Arc::clone(etat.inner());
+    super::hors_du_fil(move || {
+        verrou(&partage).scanner().map_err(|e| echec("scan de la bibliothèque", e))
+    })
+    .await
 }
 
 /// Les clés d'album les plus récemment entrées dans la bibliothèque.
@@ -103,27 +116,35 @@ pub fn library_roots(etat: State<'_, Bibliotheque>) -> Result<Vec<String>, Strin
 /// (INV-07). Rend la piste telle que la relecture du fichier l'a donnée.
 #[tauri::command]
 #[specta::specta]
-pub fn write_metadata(
+pub async fn write_metadata(
     etat: State<'_, Bibliotheque>,
     path: String,
     edition: Edition,
 ) -> Result<Track, String> {
-    depot(&etat)
-        .editer(&path, &edition)
-        .map_err(|e| echec("écriture des métadonnées", e))
+    let partage = std::sync::Arc::clone(etat.inner());
+    super::hors_du_fil(move || {
+        verrou(&partage)
+            .editer(&path, &edition)
+            .map_err(|e| echec("écriture des métadonnées", e))
+    })
+    .await
 }
 
 /// Le bulk edit (B08) : les champs laissés vides ne sont pas touchés.
 #[tauri::command]
 #[specta::specta]
-pub fn bulk_edit(
+pub async fn bulk_edit(
     etat: State<'_, Bibliotheque>,
     paths: Vec<String>,
     edition: Edition,
 ) -> Result<Vec<Track>, String> {
-    depot(&etat)
-        .editer_en_lot(&paths, &edition)
-        .map_err(|e| echec("édition en lot", e))
+    let partage = std::sync::Arc::clone(etat.inner());
+    super::hors_du_fil(move || {
+        verrou(&partage)
+            .editer_en_lot(&paths, &edition)
+            .map_err(|e| echec("édition en lot", e))
+    })
+    .await
 }
 
 /// Exclut une piste de la bibliothèque, **définitivement** (INV-06, B09).

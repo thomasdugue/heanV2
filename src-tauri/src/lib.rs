@@ -137,6 +137,10 @@ pub fn run() {
     tauri::Builder::default()
         .manage(depot as commands::bibliotheque::Bibliotheque)
         .manage(Mutex::new(lecteur) as commands::lecture::Lecture)
+        // Les clés de pochette qu'on n'a pas pu lire, pour cette session seulement. Vide au
+        // démarrage, et c'est exactement ce qu'on veut : un NAS endormi hier doit être
+        // redemandé aujourd'hui. Voir `commands::pochettes::HorsDePortee`.
+        .manage(commands::pochettes::HorsDePortee::default())
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             builder.mount_events(app);

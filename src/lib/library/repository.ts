@@ -17,6 +17,7 @@ import {
   confirmNetworkSource,
   bulkEdit,
   excludeTrack,
+  forgetCover,
   libraryRoots,
   listTracks,
   recentlyAddedAlbums,
@@ -50,6 +51,10 @@ export interface Backend {
   writeMetadata: (path: string, edition: Edition) => Promise<Track>;
   bulkEdit: (paths: string[], edition: Edition) => Promise<Track[]>;
   excludeTrack: (path: string) => Promise<null>;
+  /** Oublie l'image rangée pour cette clé **et** le marqueur « rien trouvé ». Appelée après
+   *  une édition : renommer un album change sa clé, et la nouvelle peut porter un marqueur
+   *  négatif écrit avant l'édition. */
+  forgetCover: (cle: string) => Promise<void>;
   addLibraryRoot: (path: string) => Promise<string[]>;
   libraryRoots: () => Promise<string[]>;
   /** Les clés d'album les plus récemment entrées en bibliothèque. Des clés, pas des
@@ -79,6 +84,7 @@ export const IPC_REELLE: Backend = {
   writeMetadata: (path, edition) => writeMetadata(path, edition),
   bulkEdit: (paths, edition) => bulkEdit(paths, edition),
   excludeTrack: (path) => excludeTrack(path),
+  forgetCover: (cle) => forgetCover(cle),
   addLibraryRoot: (path) => addLibraryRoot(path),
   libraryRoots: () => libraryRoots(),
   recentlyAddedAlbums: (combien) => recentlyAddedAlbums(combien),
@@ -181,12 +187,18 @@ export function creerDepot(backend: Backend = IPC_REELLE): Depot {
     editer: async (chemin, edition) => {
       // La piste rendue par le backend vient de la RELECTURE du fichier audio (INV-07) :
       // on range donc celle-là, et pas ce qu'on croyait avoir écrit.
-      majDesPistes([await backend.writeMetadata(chemin, edition)]);
+      const avant = indexParChemin().get(chemin);
+      const apres = await backend.writeMetadata(chemin, edition);
+      majDesPistes([apres]);
+      await oublierLesPochettes(backend, avant ? [avant, apres] : [apres]);
       prevenirTousLesAbonnes();
     },
 
     editerEnLot: async (chemins, edition) => {
-      majDesPistes(await backend.bulkEdit([...chemins], edition));
+      const avant = chemins.map((c) => indexParChemin().get(c)).filter((p) => p !== undefined);
+      const apres = await backend.bulkEdit([...chemins], edition);
+      majDesPistes(apres);
+      await oublierLesPochettes(backend, [...avant, ...apres]);
       prevenirTousLesAbonnes();
     },
 
@@ -216,6 +228,25 @@ export function creerDepot(backend: Backend = IPC_REELLE): Depot {
       return () => abonnes.delete(abonne);
     },
   };
+}
+
+/**
+ * Rouvre la question de la pochette pour les clés que cette édition a touchées.
+ *
+ * Deux clés par piste, parce que le cache en connaît deux : la clé d'album pour la grille,
+ * le chemin pour le lecteur. Et les pistes d'AVANT autant que celles d'après — renommer un
+ * album lui donne une nouvelle clé, qui peut très bien porter un marqueur « rien trouvé »
+ * écrit avant l'édition, et un marqueur qui survit à ce qui l'a justifié est exactement le
+ * défaut que `forget_cover` existe pour fermer. La commande existait depuis le début ; elle
+ * n'était appelée de nulle part.
+ */
+async function oublierLesPochettes(backend: Backend, pistes: readonly Track[]): Promise<void> {
+  const cles = new Set<string>();
+  for (const p of pistes) {
+    cles.add(p.cle_album);
+    cles.add(p.path);
+  }
+  await Promise.all([...cles].map((c) => backend.forgetCover(c)));
 }
 
 export { estChargee, indexParChemin, toutesLesPistes };

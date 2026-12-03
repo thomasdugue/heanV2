@@ -24,7 +24,7 @@ Ici, renommer une commande côté Rust casse la compilation du frontend.
 | `discoverNasDevices` | `discover_nas_devices` | `Appareil[]` |
 | `connectToHost` | `connect_to_host` | `string[]` |
 | `listRemoteFolder` | `list_remote_folder` | `EntreeDistante[]` |
-| `closeNetworkBrowser` | `close_network_browser` | `void` |
+| `closeNetworkBrowser` | `close_network_browser` | `null` |
 | `confirmNetworkSource` | `confirm_network_source` | `SourceReseau_Serialize[]` |
 | `saveNetworkPassword` | `save_network_password` | `null` |
 | `scanNetworkSource` | `scan_network_source` | `RapportDeScan` |

@@ -40,12 +40,13 @@ pub fn network_sources(etat: State<'_, Bibliotheque>) -> Result<Vec<SourceReseau
 
 /// Cherche les machines qui offrent un partage SMB sur le réseau local.
 ///
-/// **`async`, et c'est délibéré.** Le macro de Tauri range une commande non-`async` en
-/// `ExecutionContext::Blocking` — « sync » — et une commande sync n'a aucune garantie de
-/// quitter le fil qui porte l'interface. Les trois commandes d'exploration attendent le
-/// réseau : cinq secondes d'écoute mDNS ici, un aller-retour SMB pour les deux autres. Une
-/// seule d'entre elles posée sur le fil de la fenêtre, et la fenêtre ne répond plus pendant
-/// ce temps — c'est W005 repris par l'autre bout.
+/// **`async`, et c'est délibéré** — mais `async` seul ne suffisait pas, et le commentaire qui
+/// était ici le disait de travers. Le macro de Tauri n'a pas d'`ExecutionContext::Blocking` :
+/// il développe une commande non-`async` en appel direct, sur le fil qui reçoit le message
+/// IPC. `async` sortait donc bien ces trois-ci de ce fil-là, mais leur corps bloquant — cinq
+/// secondes d'écoute mDNS ici, un aller-retour SMB pour les deux autres — restait posé sur un
+/// ouvrier du runtime asynchrone. D'où `hors_du_fil`, qui ferme l'autre moitié. C'est W005
+/// repris par l'autre bout.
 ///
 /// Elle **dure cinq secondes** par construction : c'est une écoute, pas une question. Une
 /// liste vide n'est pas une erreur — c'est « No device answered », et la modale propose de
@@ -53,7 +54,10 @@ pub fn network_sources(etat: State<'_, Bibliotheque>) -> Result<Vec<SourceReseau
 #[tauri::command]
 #[specta::specta]
 pub async fn discover_nas_devices() -> Result<Vec<network::decouverte::Appareil>, String> {
-    network::decouverte::chercher().map_err(|e| echec("recherche des NAS du réseau local", e))
+    super::hors_du_fil(|| {
+        network::decouverte::chercher().map_err(|e| echec("recherche des NAS du réseau local", e))
+    })
+    .await
 }
 
 /// Se connecte à une machine et rend ses partages. L'étape « Sign in » du canevas.
@@ -69,8 +73,11 @@ pub async fn connect_to_host(
     mot_de_passe: String,
     invite: bool,
 ) -> Result<Vec<String>, String> {
-    network::exploration::ouvrir(hote, utilisateur, mot_de_passe, invite)
-        .map_err(|e| echec("connexion à la machine", e))
+    super::hors_du_fil(move || {
+        network::exploration::ouvrir(hote, utilisateur, mot_de_passe, invite)
+            .map_err(|e| echec("connexion à la machine", e))
+    })
+    .await
 }
 
 /// Le contenu d'un dossier du partage, pour la session ouverte par `connect_to_host`.
@@ -83,16 +90,23 @@ pub async fn list_remote_folder(
     partage: String,
     chemin: String,
 ) -> Result<Vec<network::exploration::EntreeDistante>, String> {
-    network::exploration::lister(&partage, &chemin)
-        .map_err(|e| echec("lecture d'un dossier distant", e))
+    super::hors_du_fil(move || {
+        network::exploration::lister(&partage, &chemin)
+            .map_err(|e| echec("lecture d'un dossier distant", e))
+    })
+    .await
 }
 
 /// Ferme la session d'exploration. Appelée à la fermeture de la modale, quelle qu'en soit
 /// l'issue : le mot de passe ne survit pas à l'écran qui l'a demandé.
 #[tauri::command]
 #[specta::specta]
-pub fn close_network_browser() {
-    network::exploration::fermer();
+pub async fn close_network_browser() -> Result<(), String> {
+    super::hors_du_fil(|| {
+        network::exploration::fermer();
+        Ok(())
+    })
+    .await
 }
 
 /// Enregistre la source explorée, et **seulement maintenant** son mot de passe.
@@ -108,8 +122,21 @@ pub fn close_network_browser() {
 /// inverse, et c'est un geste qu'on fait par erreur plus souvent qu'à son tour.
 #[tauri::command]
 #[specta::specta]
-pub fn confirm_network_source(
+pub async fn confirm_network_source(
     etat: State<'_, Bibliotheque>,
+    nom: String,
+    hote: String,
+    partage: String,
+    chemin_distant: String,
+) -> Result<Vec<SourceReseau>, String> {
+    let partagee = std::sync::Arc::clone(etat.inner());
+    super::hors_du_fil(move || confirmer(&partagee, nom, hote, partage, chemin_distant)).await
+}
+
+/// Le corps, sorti de la commande pour pouvoir être porté sur un autre fil : le trousseau
+/// macOS et la fermeture de session SMB attendent tous les deux quelque chose.
+fn confirmer(
+    etat: &Bibliotheque,
     nom: String,
     hote: String,
     partage: String,
@@ -136,7 +163,7 @@ pub fn confirm_network_source(
             .map_err(|e| echec("enregistrement du mot de passe de la source réseau", e))?;
     }
 
-    let mut d = depot(&etat);
+    let mut d = super::bibliotheque::verrou(etat);
     d.enregistrer_source_reseau(&source)
         .map_err(|e| echec("ajout d'une source réseau", e))?;
     let sources = d
@@ -154,25 +181,41 @@ pub fn confirm_network_source(
 /// risquerait le verrouillage du compte.
 #[tauri::command]
 #[specta::specta]
-pub fn save_network_password(source_id: String, mot_de_passe: String) -> Result<(), String> {
-    network::identifiants::enregistrer(&source_id, &mot_de_passe)
-        .map_err(|e| echec("enregistrement du mot de passe de la source réseau", e))
+pub async fn save_network_password(source_id: String, mot_de_passe: String) -> Result<(), String> {
+    super::hors_du_fil(move || {
+        network::identifiants::enregistrer(&source_id, &mot_de_passe)
+            .map_err(|e| echec("enregistrement du mot de passe de la source réseau", e))
+    })
+    .await
 }
 
 /// Scanne une source réseau et rend ce qui a changé.
 ///
 /// ⚠️ **Cette commande dure des minutes** au premier scan d'une grande source : elle lit
 /// l'en-tête de chaque fichier sur le NAS (ADR 0016 §3). Elle ne tient pas le verrou de la
-/// bibliothèque pendant ce temps — `network::scanner_une_source` le prend deux fois, court
-/// — donc l'affichage de la bibliothèque continue de répondre.
+/// bibliothèque pendant ce temps — `network::scanner_une_source` le prend deux fois, court —
+/// et depuis qu'elle passe par `hors_du_fil` elle ne tient plus non plus le fil qui porte la
+/// fenêtre. Les deux étaient nécessaires : le verrou relâché ne servait à rien tant que le
+/// fil, lui, restait pris.
 #[tauri::command]
 #[specta::specta]
-pub fn scan_network_source(
+pub async fn scan_network_source(
     etat: State<'_, Bibliotheque>,
+    injoignables: State<'_, super::pochettes::HorsDePortee>,
     source_id: String,
 ) -> Result<RapportDeScan, String> {
-    network::scanner_une_source(etat.inner(), &source_id)
-        .map_err(|e| echec("scan d'une source réseau", e))
+    // Trente-six minutes mesurées sur le NAS de Thomas. C'est LA commande qui justifiait tout
+    // ce passage : tant qu'elle tournait sur le fil de la fenêtre, l'application était figée.
+    let partage = std::sync::Arc::clone(etat.inner());
+    let rapport = super::hors_du_fil(move || {
+        network::scanner_une_source(&partage, &source_id)
+            .map_err(|e| echec("scan d'une source réseau", e))
+    })
+    .await?;
+    // Le NAS vient de répondre : les pochettes qu'on avait renoncé à lire méritent une
+    // deuxième chance, tout de suite et pas au prochain lancement.
+    super::pochettes::rouvrir_les_injoignables(&injoignables);
+    Ok(rapport)
 }
 
 #[cfg(test)]

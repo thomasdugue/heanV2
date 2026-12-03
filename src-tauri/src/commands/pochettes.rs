@@ -12,12 +12,29 @@
 //! aller-retour réseau. Un fichier de 60 Mio sur un NAS muet peut alors prendre dix secondes
 //! sans que la fenêtre s'en aperçoive.
 
+use std::collections::HashSet;
 use std::path::PathBuf;
+use std::sync::Mutex;
 
 use tauri::State;
 
 use super::bibliotheque::Bibliotheque;
 use crate::library::{dossier, paroles, pochettes, scan};
+use pochettes::Trouvaille;
+
+/// Les clés dont la lecture a échoué **dans cette session**, et rien de plus.
+///
+/// Le marqueur « rien trouvé » du cache part sur le disque et survit aux lancements : c'est
+/// voulu pour un album réellement sans pochette, et c'était une faute pour un NAS endormi.
+/// Ce qu'il faut à la place, quand on n'a pas pu lire, c'est un coupe-circuit : ne pas
+/// retenter cent fois dans la même seconde — la grille des albums redemande chaque case —
+/// sans pour autant écrire un verdict qu'on n'a pas. D'où cet ensemble, qui vit en mémoire,
+/// se vide au prochain lancement, et que `forget_cover` comme un scan réseau réussi effacent.
+pub type HorsDePortee = std::sync::Arc<Mutex<HashSet<String>>>;
+
+fn hors_de_portee(partage: &HorsDePortee) -> std::sync::MutexGuard<'_, HashSet<String>> {
+    partage.lock().unwrap_or_else(|e| e.into_inner())
+}
 
 /// La pochette d'un album, extraite d'une de ses pistes.
 ///
@@ -31,12 +48,14 @@ use crate::library::{dossier, paroles, pochettes, scan};
 /// affiche alors sa case vide, qui est la vérité.
 #[tauri::command]
 #[specta::specta]
-pub fn cover_for_album(
+pub async fn cover_for_album(
     etat: State<'_, Bibliotheque>,
+    injoignables: State<'_, HorsDePortee>,
     cle_album: String,
     chemins: Vec<String>,
-) -> Option<String> {
-    resoudre(&etat, &cle_album, &chemins)
+) -> Result<Option<String>, String> {
+    let (depot, absents) = emporter(&etat, &injoignables);
+    super::hors_du_fil(move || Ok(resoudre(&depot, &absents, &cle_album, &chemins))).await
 }
 
 /// La pochette d'une piste précise — ce que le lecteur et le plein écran affichent.
@@ -45,8 +64,29 @@ pub fn cover_for_album(
 /// images différentes, et c'est celle du morceau qui joue qui doit être montrée.
 #[tauri::command]
 #[specta::specta]
-pub fn cover_for_track(etat: State<'_, Bibliotheque>, path: String) -> Option<String> {
-    resoudre(&etat, &path, std::slice::from_ref(&path))
+pub async fn cover_for_track(
+    etat: State<'_, Bibliotheque>,
+    injoignables: State<'_, HorsDePortee>,
+    path: String,
+) -> Result<Option<String>, String> {
+    let (depot, absents) = emporter(&etat, &injoignables);
+    super::hors_du_fil(move || {
+        let chemins = std::slice::from_ref(&path);
+        Ok(resoudre(&depot, &absents, &path, chemins))
+    })
+    .await
+}
+
+/// Les deux états partagés, en version emportable sur un autre fil : un `State` ne survit
+/// pas à l'appel, un `Arc` cloné si.
+fn emporter(
+    etat: &State<'_, Bibliotheque>,
+    injoignables: &State<'_, HorsDePortee>,
+) -> (Bibliotheque, HorsDePortee) {
+    (
+        std::sync::Arc::clone(etat.inner()),
+        std::sync::Arc::clone(injoignables.inner()),
+    )
 }
 
 /// Oublie ce qu'on sait de cette clé — l'image rangée **et** le marqueur « rien trouvé ».
@@ -55,14 +95,28 @@ pub fn cover_for_track(etat: State<'_, Bibliotheque>, path: String) -> Option<St
 /// vient d'écrire la pochette dans ses fichiers resterait vide jusqu'à la fin des temps.
 #[tauri::command]
 #[specta::specta]
-pub fn forget_cover(cle: String) {
+pub fn forget_cover(injoignables: State<'_, HorsDePortee>, cle: String) {
     if let Some(d) = dossier::dossier_de_donnees() {
         pochettes::Cache::dans(&d).oublier(&cle);
     }
+    hors_de_portee(injoignables.inner()).remove(&cle);
+}
+
+/// Rouvre la question pour tout le monde : ce qui était injoignable ne l'est peut-être plus.
+///
+/// Appelée après un scan réseau réussi, c'est-à-dire au moment précis où le NAS vient de
+/// répondre. Sans elle, le coupe-circuit de la session tiendrait jusqu'au prochain lancement.
+pub fn rouvrir_les_injoignables(injoignables: &State<'_, HorsDePortee>) {
+    hors_de_portee(injoignables.inner()).clear();
 }
 
 /// Le cœur, partagé par les deux commandes : cache, puis essais, puis marqueur négatif.
-fn resoudre(etat: &State<'_, Bibliotheque>, cle: &str, chemins: &[String]) -> Option<String> {
+fn resoudre(
+    etat: &Bibliotheque,
+    injoignables: &HorsDePortee,
+    cle: &str,
+    chemins: &[String],
+) -> Option<String> {
     let cache = pochettes::Cache::dans(&dossier::dossier_de_donnees()?);
     if let Some(deja) = cache.deja_rangee(cle) {
         return Some(deja.display().to_string());
@@ -70,12 +124,15 @@ fn resoudre(etat: &State<'_, Bibliotheque>, cle: &str, chemins: &[String]) -> Op
     if cache.cherchee_en_vain(cle) {
         return None;
     }
+    if hors_de_portee(injoignables).contains(cle) {
+        return None;
+    }
 
     // Verrou COURT : on ne garde que ce qui est en bibliothèque, puis on le relâche. Lire un
     // chemin arbitraire venu de l'interface serait lire un fichier que l'utilisateur n'a
     // jamais ajouté ; le filtre d'exclusion s'applique aussi, puisque `piste()` le porte.
     let connus: Vec<String> = {
-        let depot = etat.inner().lock().unwrap_or_else(|e| e.into_inner());
+        let depot = super::bibliotheque::verrou(etat);
         chemins
             .iter()
             .filter(|c| depot.piste(c).ok().flatten().is_some())
@@ -83,18 +140,30 @@ fn resoudre(etat: &State<'_, Bibliotheque>, cle: &str, chemins: &[String]) -> Op
             .collect()
     };
 
+    let mut un_fichier_illisible = false;
     for chemin in &connus {
-        let image = if scan::est_distant(chemin) {
+        match if scan::est_distant(chemin) {
             depuis_le_reseau(etat, chemin)
         } else {
             pochettes::depuis_le_fichier(&PathBuf::from(chemin))
-        };
-        if let Some(image) = image {
-            return cache.ranger(cle, &image).map(|p| p.display().to_string());
+        } {
+            Trouvaille::Image(image) => {
+                return cache.ranger(cle, &image).map(|p| p.display().to_string());
+            }
+            Trouvaille::Aucune => {}
+            Trouvaille::Illisible => un_fichier_illisible = true,
         }
     }
 
-    // Rien trouvé : on l'écrit, pour ne pas rouvrir ces fichiers au prochain lancement.
+    // Un seul fichier illisible suffit à ne rien conclure : la pochette était peut-être dans
+    // celui-là. On note l'échec pour la session — pas sur le disque — et on redemandera.
+    if un_fichier_illisible {
+        hors_de_portee(injoignables).insert(cle.to_owned());
+        return None;
+    }
+
+    // Tous lus, aucun n'a d'image : ça, c'est un fait durable. On l'écrit, pour ne pas
+    // rouvrir ces fichiers au prochain lancement.
     cache.marquer_vide(cle);
     None
 }
@@ -105,17 +174,22 @@ fn resoudre(etat: &State<'_, Bibliotheque>, cle: &str, chemins: &[String]) -> Op
 /// une coïncidence : cette taille a été choisie pour « laisser place à une pochette intégrée
 /// de taille courante » (ADR 0016). Une pochette plus grosse que ça n'est pas cherchée plus
 /// loin — mieux vaut une case vide qu'un album qui télécharge 60 Mio pour s'afficher.
-fn depuis_le_reseau(etat: &State<'_, Bibliotheque>, uri: &str) -> Option<pochettes::Image> {
+fn depuis_le_reseau(etat: &Bibliotheque, uri: &str) -> Trouvaille {
     use std::io::Read;
-    let distant = crate::network::ouvrir_pour_lecture(etat.inner(), uri)
+    let Ok(distant) = crate::network::ouvrir_pour_lecture(etat, uri)
         .inspect_err(|e| tracing::debug!(uri, erreur = %e, "pochette distante : ouverture refusée"))
-        .ok()?;
+    else {
+        return Trouvaille::Illisible;
+    };
     let mut octets = Vec::new();
-    distant
+    if distant
         .take(crate::network::entete::TAILLE_ENTETE as u64)
         .read_to_end(&mut octets)
         .inspect_err(|e| tracing::debug!(uri, erreur = %e, "pochette distante : lecture courte"))
-        .ok()?;
+        .is_err()
+    {
+        return Trouvaille::Illisible;
+    }
     pochettes::depuis_les_octets(&octets)
 }
 
@@ -127,19 +201,24 @@ fn depuis_le_reseau(etat: &State<'_, Bibliotheque>, uri: &str) -> Option<pochett
 /// `library::paroles`.
 #[tauri::command]
 #[specta::specta]
-pub fn lyrics_for_track(etat: State<'_, Bibliotheque>, path: String) -> Option<String> {
-    let connue = {
-        let depot = etat.inner().lock().unwrap_or_else(|e| e.into_inner());
-        depot.piste(&path).ok().flatten().is_some()
-    };
+pub async fn lyrics_for_track(
+    etat: State<'_, Bibliotheque>,
+    path: String,
+) -> Result<Option<String>, String> {
+    let depot = std::sync::Arc::clone(etat.inner());
+    super::hors_du_fil(move || Ok(paroles_de(&depot, &path))).await
+}
+
+fn paroles_de(etat: &Bibliotheque, path: &str) -> Option<String> {
+    let connue = super::bibliotheque::verrou(etat).piste(path).ok().flatten().is_some();
     if !connue {
         return None;
     }
-    if !scan::est_distant(&path) {
-        return paroles::depuis_le_fichier(&PathBuf::from(&path));
+    if !scan::est_distant(path) {
+        return paroles::depuis_le_fichier(&PathBuf::from(path));
     }
     use std::io::Read;
-    let distant = crate::network::ouvrir_pour_lecture(etat.inner(), &path).ok()?;
+    let distant = crate::network::ouvrir_pour_lecture(etat, path).ok()?;
     let mut octets = Vec::new();
     distant
         .take(crate::network::entete::TAILLE_ENTETE as u64)

@@ -51,6 +51,9 @@ export interface FauxBackend extends Backend {
   /** Les mots de passe reçus. Un faux trousseau, qui sert à prouver qu'un mot de passe
    *  DESCEND et ne remonte jamais : aucune méthode de ce faux n'en rend un. */
   readonly motsDePasse: Map<string, string>;
+  /** Les clés dont on a demandé d'oublier la pochette. Une invalidation de cache ne se voit
+   *  pas autrement : elle n'a aucun effet observable sur les pistes. */
+  readonly pochettesOubliees: string[];
 }
 
 const RIEN: RapportDeScan = { ajoutees: 0, modifiees: 0, disparues: 0, illisibles: 0 };
@@ -107,6 +110,11 @@ export function creerFauxBackend(initiales: readonly Track[] = []): FauxBackend 
       compter('bulkEdit');
       return Promise.resolve(paths.map((p) => appliquer(p, edition)));
     },
+    forgetCover: (cle) => {
+      compter('forgetCover');
+      faux.pochettesOubliees.push(cle);
+      return Promise.resolve();
+    },
     excludeTrack: (path) => {
       compter('excludeTrack');
       magasin.delete(path);
@@ -129,6 +137,7 @@ export function creerFauxBackend(initiales: readonly Track[] = []): FauxBackend 
 
     sources: [],
     motsDePasse: new Map<string, string>(),
+    pochettesOubliees: [],
 
     networkSources: () => {
       compter('networkSources');

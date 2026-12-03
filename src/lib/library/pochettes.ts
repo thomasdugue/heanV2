@@ -49,11 +49,18 @@ async function demander(cle: string, appel: () => Promise<string | null>): Promi
     const rendre = await jeton();
     try {
       const chemin = await appel();
-      // Une erreur IPC n'est pas « pas de pochette » : on ne met rien en cache pour que la
-      // prochaine demande réessaie. Un NAS qui revient doit pouvoir rendre ses images.
       const url = chemin === null ? null : urlDeFichier(chemin);
       connues.set(cle, url);
       return url;
+    } catch {
+      // Une erreur IPC n'est pas « pas de pochette » : on ne met rien en cache, pour que la
+      // prochaine demande réessaie. Un NAS qui revient doit pouvoir rendre ses images.
+      //
+      // Ce `catch` manquait, et le commentaire ci-dessus disait pourtant déjà la règle : la
+      // commande ne pouvait alors pas échouer, donc l'oubli ne coûtait rien. Depuis qu'elle
+      // est `async`, elle le peut, et une promesse rejetée sans preneur remonterait jusqu'à
+      // la console — pour une case d'album sans image, ce qui n'est pas un échec d'écran.
+      return null;
     } finally {
       rendre();
       enVol.delete(cle);
