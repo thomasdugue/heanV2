@@ -118,6 +118,19 @@ export const { coverForAlbum, coverForTrack, forgetCover } = commands;
 export const { lyricsForTrack } = commands;
 
 /**
+ * Une URI `smb://` est distante, un chemin ordinaire est local.
+ *
+ * Le marqueur vient du backend — `library::scan::est_distant` emploie exactement le même —
+ * et il vit ici parce que c'est ce fichier qui porte la forme des chemins que l'IPC rend.
+ * Il était recopié dans deux vues et une troisième fois dans la file des pochettes, ce qui
+ * est la forme exacte du défaut que V1 répétait : un marqueur en quatre endroits se décide
+ * un jour à trois.
+ */
+export function estDistant(chemin: string): boolean {
+  return chemin.startsWith('smb://');
+}
+
+/**
  * Traduit un chemin de fichier en URL que la WebView sait charger (`asset://`).
  *
  * C'est le SEUL endroit du frontend qui a le droit d'appeler `convertFileSrc`, pour la même

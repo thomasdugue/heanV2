@@ -27,6 +27,7 @@
   import { styleDAmbiance, suivreLAmbiance } from '../ambiance.svelte';
   import { gestes } from '../gestes';
   import { compte, duree, frequence } from '../affichage';
+  import { estDistant } from '../../../ipc/client';
 
   interface Props {
     cle: string;
@@ -65,7 +66,7 @@
     const formats = [...new Set(pistes.map((t) => t.format.toUpperCase()))].join(', ');
     const debits = pistes.map((t) => t.debit ?? 0).filter((d) => d > 0);
     const moyen = debits.length > 0 ? Math.round(debits.reduce((a, b) => a + b, 0) / debits.length) : 0;
-    const distantes = pistes.filter((t) => t.path.startsWith('smb://')).length;
+    const distantes = pistes.filter((t) => estDistant(t.path)).length;
     return [
       {
         titre: 'Album',

@@ -47,8 +47,13 @@ describe('réseau', () => {
     // 3. Et la file est bornée AVANT l'appel, pas après : un jeton pris après l'aller-retour
     //    ne borne rien, et ouvrir la grille des albums sur un NAS endormi empilerait trois
     //    cents lectures derrière celle qu'on regarde.
+    //
+    //    Que la borne TIENNE, et que la file locale soit indépendante de la distante, est
+    //    éprouvé pour de vrai — en exécution, pas sur la forme — par
+    //    `tests/unit/pochettes-file.test.ts`. Ici on ne garde que l'ordre, parce que c'est
+    //    la seule moitié que W005 a cassée en V1.
     const file = lire('src/lib/library/pochettes.ts');
-    const jeton = file.indexOf('await jeton()');
+    const jeton = file.indexOf('.jeton()');
     const appel = file.indexOf('await appel()');
     expect(jeton, 'un jeton est pris').toBeGreaterThan(-1);
     expect(appel, 'la commande est appelée').toBeGreaterThan(-1);

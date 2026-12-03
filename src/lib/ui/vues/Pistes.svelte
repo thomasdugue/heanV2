@@ -23,6 +23,7 @@
   import { gestes } from '../gestes';
   import { ouvrirLePanneau } from '../../etat/panneau.svelte';
   import { ouvrirLeRetour } from '../../etat/retour.svelte';
+  import { estDistant } from '../../../ipc/client';
 
   interface Props {
     /** Le chemin de la piste en cours, pour l'égaliseur et le liseré. */
@@ -93,10 +94,10 @@
     );
   });
 
-  /** D'où viennent les pistes. Une URI `smb://` est distante : c'est le seul marqueur, et il
-   *  vient du backend (`scan::est_distant` emploie le même). */
+  /** D'où viennent les pistes. Le marqueur du distant vit dans `ipc/client` : il y en avait
+   *  trois copies, dont une dans la file des pochettes. */
   const dOu = $derived.by(() => {
-    const distantes = pistes.filter((p) => p.path.startsWith('smb://')).length;
+    const distantes = pistes.filter((p) => estDistant(p.path)).length;
     const n = (x: number) => x.toLocaleString('en-US');
     const parts = [`${n(pistes.length)} ${pistes.length === 1 ? 'track' : 'tracks'}`];
     if (distantes > 0) parts.push(`${n(distantes)} on the NAS`);
