@@ -21,8 +21,7 @@
   import PlaqueBitPerfect from '../composants/PlaqueBitPerfect.svelte';
   import Pochette from '../composants/Pochette.svelte';
   import type { EtatLecture, Track } from '../../../ipc/client';
-  import { ambianceDe, variablesDAmbiance, SANS_POCHETTE, type Ambiance } from '../couleur';
-  import { pochetteDePiste } from '../../library/pochettes';
+  import { styleDAmbiance, suivreLAmbiance } from '../ambiance.svelte';
   import { aller } from '../../etat/vue.svelte';
 
   interface Props {
@@ -35,20 +34,7 @@
 
   let { piste, etat, entete, onjouerPause }: Props = $props();
 
-  let ambiance = $state<Ambiance>(SANS_POCHETTE);
-
-  $effect(() => {
-    const attendu = piste.path;
-    ambiance = SANS_POCHETTE;
-    void pochetteDePiste(attendu).then((url) => {
-      if (url === null || attendu !== piste.path) return;
-      const image = new Image();
-      image.onload = () => {
-        if (attendu === piste.path) ambiance = ambianceDe(image);
-      };
-      image.src = url;
-    });
-  });
+  const ambiance = suivreLAmbiance(() => ({ cle: piste.path, genre: 'piste' as const }));
 
   const joue = $derived(etat.en_lecture && !etat.en_pause);
   const artiste = $derived(piste.album_artiste?.trim() || piste.artiste);
@@ -62,7 +48,7 @@
 <section
   class="bande"
   aria-label="Now playing"
-  style={Object.entries(variablesDAmbiance(ambiance)).map(([k, v]) => `${k}:${v}`).join(';')}
+  style={styleDAmbiance(ambiance())}
 >
   <div class="fond" aria-hidden="true"></div>
   <div class="halo" aria-hidden="true"></div>

@@ -21,7 +21,7 @@
   import { ouvrirLePanneau } from '../../etat/panneau.svelte';
   import { ouvrirLeRetour } from '../../etat/retour.svelte';
   import { compte } from '../affichage';
-  import { initiale, initiales } from '../tri';
+  import { cleDeTri, initiale, initiales } from '../tri';
 
   interface Props {
     /** Les clés d'album les plus récemment entrées en bibliothèque, venues de la base. */
@@ -35,7 +35,7 @@
     { id: 'artiste-desc', libelle: 'Artist Z → A' },
     { id: 'album', libelle: 'Album A → Z' },
     { id: 'album-desc', libelle: 'Album Z → A' },
-    { id: 'recents', libelle: 'Recently added' },
+    { id: 'recents', libelle: 'Recently added', court: 'date added' },
   ] as const;
 
   let tri = $state<string>('artiste');
@@ -60,12 +60,18 @@
       );
     }
     const sens = tri.endsWith('-desc') ? -1 : 1;
+    // `cleDeTri` partout : le rail retire l'article initial, la liste doit le retirer aussi.
     if (tri.startsWith('artiste')) {
       return filtres.sort(
-        (a, b) => sens * (nomArtiste(a).localeCompare(nomArtiste(b)) || a.nom.localeCompare(b.nom)),
+        (a, b) =>
+          sens *
+          (cleDeTri(nomArtiste(a)).localeCompare(cleDeTri(nomArtiste(b))) ||
+            cleDeTri(a.nom).localeCompare(cleDeTri(b.nom))),
       );
     }
-    return filtres.sort((a, b) => sens * (a.nom.localeCompare(b.nom) || a.cle.localeCompare(b.cle)));
+    return filtres.sort(
+      (a, b) => sens * (cleDeTri(a.nom).localeCompare(cleDeTri(b.nom)) || a.cle.localeCompare(b.cle)),
+    );
   });
 
   /** Ce qui porte l'initiale du rail : l'artiste quand c'est lui qui trie, l'album sinon. */

@@ -1,4 +1,5 @@
-// Ce qui a été écouté récemment, pour la section « Jump back in » de l'accueil.
+// Ce qui a été écouté récemment : la section « Recently Played » de l'accueil, et le mélange
+// « Discover », qui s'en sert à l'envers (ce qui n'y est PAS).
 //
 // **Pourquoi en local et pas en base.** V1 affichait un « Recently played » tiré de son
 // historique de lecture, et le backend de V2 n'en a pas : rien ne mémorise ce qui a été joué.
@@ -6,8 +7,11 @@
 // seconde a été retenue pour cette passe, parce que c'est une préférence d'affichage propre à
 // la machine, pas une donnée de bibliothèque : la perdre ne perd rien.
 //
-// Conséquence à dire franchement : **l'accueil est vide au premier lancement**, et il se
-// remplit à l'usage. C'est aussi ce que fait V1 sur une bibliothèque neuve.
+// Conséquence à dire franchement : **cette section-là est vide au premier lancement**, et
+// elle se remplit à l'usage. « Recently Added », elle, vient de la base dès le premier scan.
+//
+// ⚠️ Le plafond de douze n'est pas qu'une borne de mémoire : il définit ce que « Discover »
+// peut promettre. Voir `library/melanges.ts`.
 
 const CLE = 'hean.ecoutes';
 const COMBIEN = 12;

@@ -4,8 +4,10 @@
 // implémentations finiraient par diverger sur le cas qui compte — « Édith Piaf » et « The
 // Beatles » — et le rail cesserait d'amener là où il dit.
 
-/** Les articles qu'on saute, parce qu'une bibliothèque rangée aux T n'est pas rangée. */
-const ARTICLES = /^(the|a|an|le|la|les|l')\s+/i;
+/** Les articles qu'on saute, parce qu'une bibliothèque rangée aux T n'est pas rangée.
+ *  ⚠️ L'espace est OPTIONNEL après l'apostrophe : exigé, il rendait `l'` inatteignable et
+ *  « L'Impératrice » restait sous L au lieu de I. Mesuré en relecture. */
+const ARTICLES = /^(the|a|an|le|la|les|l')(?:\s+|(?<=')\s*)/i;
 
 /**
  * Les lettres accentuées, rangées sous leur lettre de base.
@@ -27,13 +29,29 @@ const CASIERS: Record<string, string> = {
 };
 
 /**
+ * Le nom tel qu'il se RANGE : sans son article initial.
+ *
+ * ⚠️ Le casier du rail et l'ordre de la liste qu'il parcourt doivent venir d'ici tous les
+ * deux. Tant que les vues triaient sur le nom brut pendant que le rail retirait l'article,
+ * le rail sortait désordonné sans que rien ne rougisse — mesuré : « Air, Édith Piaf,
+ * L'Impératrice, Nirvana, Queen, Radiohead, The Beatles, Zazie » donnait le rail
+ * « A E L N Q R B Z », le B après le R.
+ */
+export function cleDeTri(nom: string): string {
+  return nom.trim().replace(ARTICLES, '');
+}
+
+/**
  * L'initiale d'un nom : majuscule, accent ramené à sa lettre de base, article initial ignoré.
  * Tout ce qui ne commence pas par une lettre va sous `#` — un album nommé « 1999 » existe.
  */
 export function initiale(nom: string): string {
-  const c = nom.trim().replace(ARTICLES, '').charAt(0).toUpperCase();
+  const c = cleDeTri(nom).charAt(0).toUpperCase();
   const base = CASIERS[c] ?? c;
-  return /[A-Z]/.test(base) ? base : '#';
+  // ⚠️ L'ancre compte. `'ß'.toUpperCase()` rend DEUX caractères — `'SS'` — et `'ﬁ'` rend
+  // `'FI'` : un test non ancré les acceptait, et le rail fabriquait un casier « SS » où
+  // aucun autre nom ne tombe, qu'aucun clic n'atteignait. Relevé en relecture, en exécutant.
+  return /^[A-Z]$/.test(base) ? base : '#';
 }
 
 /** Les initiales présentes, dans l'ordre de la liste, sans doublon. */

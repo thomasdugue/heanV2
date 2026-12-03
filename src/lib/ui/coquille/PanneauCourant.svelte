@@ -102,6 +102,11 @@
         joue={etat.en_lecture && !etat.en_pause}
         onjouer={(i) => void lecture.lancer(file(), i, 'Queue')}
         onretirer={retirerLaFile}
+        onviderLaSuite={(f) => {
+          // Même règle que le retrait : on ne renvoie au moteur que si rien ne joue, sinon
+          // `play_tracks` ferait redémarrer le morceau en cours.
+          if (!etat.en_lecture && f.length > 0) void lecture.lancer(f, 0, 'Queue');
+        }}
         onfavori={(c) => void basculerLeFavori(c)}
       />
     {:else if ouvert === 'infos'}

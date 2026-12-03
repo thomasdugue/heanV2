@@ -53,12 +53,17 @@
     opacite: number;
   }
 
-  /** Les quatre teintes de la planche : blanc, et trois bleus de plus en plus profonds. */
+  /** Les quatre teintes de la planche : blanc, et trois bleus de plus en plus profonds.
+   *
+   *  ⚠️ Des `var()` et pas des valeurs : une couleur écrite ici serait **invisible** au
+   *  détecteur de couleurs en dur, qui ne lit que les `.css` et les blocs `<style>`. Et les
+   *  mêmes triplets servent trois lignes plus bas pour les traits — écrits deux fois, une
+   *  retouche du canevas en changerait un et pas l'autre. */
   const TEINTES = [
-    'rgba(255, 255, 255, 0.9)',
-    'rgba(198, 219, 235, 0.9)',
-    'rgba(120, 170, 210, 0.9)',
-    'rgba(86, 134, 176, 0.9)',
+    'var(--particule-blanc)',
+    'var(--particule-clair)',
+    'var(--particule-moyen)',
+    'var(--particule-sombre)',
   ];
 
   const poussieres = ((): Poussiere[] => {

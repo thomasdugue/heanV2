@@ -110,8 +110,18 @@ pub async fn send_feedback(retour: Retour) -> Result<(), String> {
     let adresse = format!("{}/feedback", url.trim_end_matches('/'));
 
     tauri::async_runtime::spawn_blocking(move || {
+        // ⚠️ `max_redirects(0)` et `https_only(true)` ne sont PAS des précautions de style.
+        // Par défaut `ureq` suit jusqu'à dix redirections, et `ureq-proto` ne retire que
+        // `Authorization`, `Cookie` et `Content-Length` en chemin : un en-tête maison comme
+        // `X-Noir-Secret` SURVIT. Un worker qui répondrait un 302 enverrait donc le secret
+        // partagé chez l'hôte du `Location`, en clair si ce `Location` est en `http://`.
+        // Une redirection n'est jamais une réponse légitime pour un POST vers un endpoint
+        // nommé ; et `https_only` transforme un `NOIR_WORKER_URL` mal réglé en erreur plutôt
+        // qu'en envoi en clair.
         let agent = ureq::Agent::config_builder()
             .timeout_global(Some(DELAI))
+            .max_redirects(0)
+            .https_only(true)
             .build()
             .new_agent();
         match agent

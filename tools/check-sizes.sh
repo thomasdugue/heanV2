@@ -50,7 +50,17 @@ limit=400
 #      il n'en reste plus. Le prochain ajout ici DOIT sortir quelque chose du fichier ; la
 #      frontière la plus nette est l'inventaire des étapes (`copier`, `inventorier`, `descendre`),
 #      qui ne décide rien et pourrait vivre à côté de `inventaire.rs`.
-#   1. `src-tauri/src/library/repository.rs` — **398 lignes, 2 de marge.** C'est LUI le
+#   1. `src/App.svelte` — **399 lignes, 1 de marge**, et trois autres fichiers du frontend
+#      juste derrière, mesurés le 2026-12-03 : `vues/PleinEcran.svelte` 396,
+#      `coquille/ModaleRetour.svelte` 394, `coquille/BarreLaterale.svelte` 390. Ce bloc ne
+#      listait que du Rust, et l'intégration des planches a rempli le haut du classement avec
+#      du Svelte. Pour `App.svelte` les deux coupes sont déjà nommées dans le fichier : l'objet
+#      `capacites` et `choisirDansLeMenu` d'un côté, le bloc des superpositions de l'autre.
+#      ⚠️ Le prix de la marge se paie en RAISONS : la passe du 2026-12-03 a fait entrer
+#      `albums_recents` dans `repository.rs` en supprimant du « pourquoi » dans huit
+#      doc-comments. Quand ce bloc dit « découper avant d'écrire », c'est précisément ça qu'il
+#      veut empêcher.
+#   2. `src-tauri/src/library/repository.rs` — **399 lignes, 1 de marge.** C'est LUI le
 #      prochain, et il n'a rien à voir avec l'élargissement ci-dessus : il est dans
 #      `src-tauri/src`, donc couvert depuis toujours. Deux raisons de le savoir avant d'ouvrir le
 #      fichier. D'abord la phase 3 y touchera forcément — playlists, favoris et historique

@@ -24,8 +24,7 @@
   import { allerALArtiste, peutRevenir, revenir } from '../../etat/vue.svelte';
   import { ouvrirLePanneau } from '../../etat/panneau.svelte';
   import { ouvrirLeRetour } from '../../etat/retour.svelte';
-  import { ambianceDe, variablesDAmbiance, SANS_POCHETTE, type Ambiance } from '../couleur';
-  import { pochetteDAlbum } from '../../library/pochettes';
+  import { styleDAmbiance, suivreLAmbiance } from '../ambiance.svelte';
   import { gestes } from '../gestes';
   import { compte, duree, frequence } from '../affichage';
 
@@ -94,24 +93,11 @@
     ];
   });
 
-  let ambiance = $state<Ambiance>(SANS_POCHETTE);
-
-  $effect(() => {
-    // La couleur est extraite de la pochette QUAND elle arrive, et l'ambiance repart du gris
-    // à chaque changement d'album : sans ça, la page d'un disque garderait la couleur du
-    // précédent le temps d'un aller-retour.
-    const attendu = cle;
-    ambiance = SANS_POCHETTE;
-    const chemins = pistes.map((p) => p.path);
-    void pochetteDAlbum(attendu, chemins).then((url) => {
-      if (url === null || attendu !== cle) return;
-      const image = new Image();
-      image.onload = () => {
-        if (attendu === cle) ambiance = ambianceDe(image);
-      };
-      image.src = url;
-    });
-  });
+  const ambiance = suivreLAmbiance(() => ({
+    cle,
+    genre: 'album' as const,
+    chemins: pistes.map((p) => p.path),
+  }));
 
   function auGeste(e: MouseEvent): void {
     const cible = e.target as HTMLElement | null;
@@ -132,7 +118,7 @@
 {#if !album}
   <EtatVide titre="This album is gone" cause="It may have been removed from the library by a scan." />
 {:else}
-  <div class="page" style={Object.entries(variablesDAmbiance(ambiance)).map(([k, v]) => `${k}:${v}`).join(';')}>
+  <div class="page" style={styleDAmbiance(ambiance())}>
     <div class="bandeau" aria-hidden="true"></div>
     <span class="filigrane" aria-hidden="true">{album.nom}</span>
 

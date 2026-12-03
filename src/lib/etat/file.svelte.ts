@@ -75,8 +75,17 @@ export function deplacerDansLaFile(de: number, vers: number): readonly string[] 
   return chemins;
 }
 
-export function viderLaFile(): void {
-  chemins = [];
-  depart = 0;
-  origine = '';
+/**
+ * Vide ce qui RESTE À VENIR, et garde ce qui joue.
+ *
+ * ⚠️ Vider la liste entière serait un écran qui ment : rien ici n'atteint le moteur — ses
+ * voisines le disent (« rend la nouvelle liste, à renvoyer au moteur par l'appelant ») — donc
+ * le son continuerait sur une file que l'écran affiche vide, et le bloc « Now playing » du
+ * panneau disparaîtrait au milieu d'un morceau. Relevé en relecture.
+ *
+ * `index` est la position courante telle que le MOTEUR la rend. Rend la nouvelle liste.
+ */
+export function viderLaSuite(index: number): readonly string[] {
+  chemins = chemins.slice(0, Math.max(0, index + 1));
+  return chemins;
 }

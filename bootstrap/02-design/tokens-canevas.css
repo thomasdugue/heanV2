@@ -61,6 +61,14 @@
  * `fullscreen-player.js` dessinait le même champ dans un canvas.
  */
 :root {
+  /* Les quatre teintes de la poussière. Elles portent les MÊMES triplets que les deux traits
+     ci-dessous à une autre alpha : écrites en double, une retouche du canevas en changerait
+     une et pas l'autre — c'est le défaut de V1 que le détecteur de couleurs existe pour
+     fermer, et il ne voit pas un bloc `<script>`. */
+  --particule-blanc: rgba(255, 255, 255, 0.9);
+  --particule-clair: rgba(198, 219, 235, 0.9);
+  --particule-moyen: rgba(120, 170, 210, 0.9);
+  --particule-sombre: rgba(86, 134, 176, 0.9);
   --trait-convergence: rgba(198, 219, 235, 0.05);
   --trait-courant: rgba(120, 170, 210, 0.1);
   --lueur-convergence: radial-gradient(circle, rgba(198, 219, 235, 0.07) 0%, rgba(198, 219, 235, 0) 70%);

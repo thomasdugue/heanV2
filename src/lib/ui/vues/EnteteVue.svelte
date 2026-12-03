@@ -10,8 +10,6 @@
   // **L'interface est en anglais.** Le menu de tri des Albums et des Artistes était en
   // français en V1 — « Artiste A → Z », « Derniers Ajouts » — au milieu d'une application
   // anglaise. Ce n'est pas un écart assumé, c'est une incohérence de V1 qu'on corrige.
-  import type { Snippet } from 'svelte';
-
   interface Props {
     titre: string;
     compte: string;
@@ -19,10 +17,9 @@
     tris?: readonly { id: string; libelle: string; court?: string }[];
     triActif?: string;
     ontrier?: (id: string) => void;
-    actions?: Snippet;
   }
 
-  let { titre, compte, tris = [], triActif, ontrier, actions }: Props = $props();
+  let { titre, compte, tris = [], triActif, ontrier }: Props = $props();
 
   let ouvert = $state(false);
   const actif = $derived(tris.find((t) => t.id === triActif));
@@ -38,8 +35,6 @@
   </div>
 
   <div class="droite">
-    {#if actions}{@render actions()}{/if}
-
     {#if tris.length > 0}
       <div class="tri">
         <button type="button" class="declencheur" title="Sort" aria-expanded={ouvert} onclick={() => (ouvert = !ouvert)}>

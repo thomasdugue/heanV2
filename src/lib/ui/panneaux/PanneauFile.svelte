@@ -20,7 +20,7 @@
   import EtatVide from '../composants/EtatVide.svelte';
   import { bibliotheque } from '../../library/etat';
   import { estFavorite } from '../../library/collections.svelte';
-  import { file, origineDeLaFile, viderLaFile } from '../../etat/file.svelte';
+  import { file, origineDeLaFile, viderLaSuite } from '../../etat/file.svelte';
 
   interface Props {
     /** L'index courant, tel que le MOTEUR le rend. Aucune copie locale à garder en phase. */
@@ -29,10 +29,12 @@
     joue?: boolean;
     onjouer: (index: number) => void;
     onretirer: (index: number) => void;
+    /** La file après avoir retiré ce qui suit : l'appelant la renvoie au moteur. */
+    onviderLaSuite: (file: readonly string[]) => void;
     onfavori: (chemin: string) => void;
   }
 
-  let { index, joue = false, onjouer, onretirer, onfavori }: Props = $props();
+  let { index, joue = false, onjouer, onretirer, onviderLaSuite, onfavori }: Props = $props();
 
   const chemins = $derived(file());
   const pistes = $derived(
@@ -78,7 +80,14 @@
 
   <div class="tete-suite">
     <span class="origine">{origineDeLaFile()}</span>
-    <button type="button" class="vider" title="Clear queue" aria-label="Clear queue" onclick={viderLaFile}>
+    <button
+      type="button"
+      class="vider"
+      title="Clear what's next"
+      aria-label="Clear what's next"
+      disabled={index >= pistes.length - 1}
+      onclick={() => onviderLaSuite(viderLaSuite(index))}
+    >
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="m19 6-1 14H6L5 6" />
       </svg>
@@ -206,9 +215,14 @@
 
   .vider svg { width: 14px; height: 14px; }
 
-  .vider:hover {
+  .vider:hover:not(:disabled) {
     color: var(--color-error-muted);
     background: var(--glass-md);
+  }
+
+  .vider:disabled {
+    opacity: 0.3;
+    cursor: default;
   }
 
   .liste {

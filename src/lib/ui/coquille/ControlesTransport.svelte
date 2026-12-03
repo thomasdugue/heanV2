@@ -230,16 +230,13 @@
     border-radius: 50%;
     background: var(--color-accent);
     color: var(--color-bg);
+    box-shadow: 0 2px 10px var(--fond-plaque);
     transition:
       background-color var(--transition-fast),
       transform 0.15s var(--ease-spring);
   }
 
   .disque svg { width: 15px; height: 15px; }
-
-  .disque {
-    box-shadow: 0 2px 10px var(--fond-plaque);
-  }
 
   .disque:hover { background: var(--color-accent-hover); }
 

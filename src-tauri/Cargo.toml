@@ -62,8 +62,13 @@ lofty = "0.22"
 # `ureq` et non `reqwest` : reqwest tire `tokio`, soit un exécuteur asynchrone complet pour un
 # seul POST par retour de bêta. `ureq` est bloquant et synchrone, ce qui convient exactement —
 # la commande qui l'appelle est `async` et l'envoie sur le pool de Tauri, donc le fil de la
-# fenêtre ne le voit pas. `rustls` plutôt que `native-tls` : pas de lien vers Security.framework,
-# donc une dépendance système de moins dans un binaire qui en porte déjà 92 (Samba).
+# fenêtre ne le voit pas.
+#
+# ⚠️ `rustls` + `platform-verifier` ne retire PAS Security.framework du binaire : c'est au
+# contraire par le magasin de confiance de macOS que ce verificateur passe, et
+# `security-framework` est de toute façon déjà dans `Cargo.lock` (le trousseau l'emploie). Ce
+# qu'on y gagne est la pile TLS elle-même en Rust, auditable et sans OpenSSL — pas une
+# dépendance système de moins. La version précédente de ce commentaire disait le contraire.
 #
 # ⚠️ C'est une dépendance NOUVELLE, ajoutée le 2026-12-02 pour que le bouton des planches ne
 # soit pas un bouton mort. Si Thomas préfère `tauri-plugin-http`, le changement tient dans

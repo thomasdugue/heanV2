@@ -12,9 +12,11 @@
 //   Long Albums   — les albums de 50 minutes et plus, pistes dans l'ordre du disque.
 //                   50 min : au-delà de ce qu'un vinyle tient, donc le disque a été pensé
 //                   pour être écouté d'un bout à l'autre sans retourner la galette.
-//   Discover      — les albums qu'on n'a jamais lancés depuis cette machine. La liste des
-//                   écoutes est locale (`ui/ecoutes.svelte.ts`) : « jamais joué ICI » est donc
-//                   tout ce que l'application sait, et c'est ce que le libellé doit dire.
+//   Discover      — les albums absents des DOUZE derniers écoutés. Pas « jamais joué » :
+//                   le relevé d'écoutes est local ET plafonné (`ecoutes.svelte.ts`, COMBIEN
+//                   = 12), donc le treizième album jamais rejoué y réapparaît. Le libellé de
+//                   la carte le dit, parce qu'une carte qui promet « jamais écouté » sur une
+//                   bibliothèque de 336 albums promet « tout sauf douze ».
 //
 // **Un mélange vide n'est pas montré.** Une bibliothèque sans 24 bits n'a pas de mélange
 // Audiophile, et une carte qui ouvrirait le vide est pire qu'une carte absente.
@@ -36,12 +38,14 @@ export interface Melange {
   chemin: string;
 }
 
-/** La haute résolution : au-delà du CD. Voir l'en-tête pour le seuil. */
-export function estHauteResolution(p: Track): boolean {
+/** La haute résolution : au-delà du CD. Voir l'en-tête pour le seuil. Non exporté — un seul
+ *  lecteur, et `BadgeQualite` a sa propre échelle de paliers, qui est une autre question. */
+function estHauteResolution(p: Track): boolean {
   return (p.bits ?? 0) >= 24 || (p.echantillonnage ?? 0) >= 88_200;
 }
 
-/** 50 minutes, en millisecondes. */
+/** 50 minutes en millisecondes — un seuil choisi, pas mesuré : c'est au-delà de ce qu'un
+ *  vinyle tient, donc le disque a été pensé pour s'écouter d'un bout à l'autre. */
 const LONG_MS = 50 * 60 * 1000;
 
 function dureeDe(album: Album): number {
@@ -65,8 +69,8 @@ function unite(n: number, mot: string): string {
 /**
  * Les trois mélanges, ceux qui ont de la matière.
  *
- * `dejaEcoutes` est l'ensemble des clés d'album déjà lancées sur cette machine. Il arrive en
- * paramètre et n'est pas lu ici : ce module ne connaît pas `localStorage`, donc il se teste
+ * `dejaEcoutes` est l'ensemble des clés d'album du relevé d'écoutes local, plafonné à douze
+ * par celui-ci. Il arrive en paramètre et n'est pas lu ici : ce module ne connaît pas `localStorage`, donc il se teste
  * sans navigateur.
  */
 export function melangesDe(
@@ -109,7 +113,7 @@ export function melangesDe(
       id: 'decouvrir',
       genre: 'Mix',
       nom: 'Discover',
-      combien: unite(jamais.length, 'album'),
+      combien: `${unite(jamais.length, 'album')} · outside your last 12`,
       pistes: jamais.flatMap((a) => dansLOrdre(a)),
       chemin: jamais[0]?.pistes[0]?.path ?? '',
     });

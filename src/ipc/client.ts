@@ -19,8 +19,10 @@ import { commands } from './bindings';
 export type { RapportDeScan } from './bindings';
 export type { Track_Serialize as Track, Edition_Deserialize as Edition } from './bindings';
 // Une source réseau remonte du Rust : c'est la forme `_Serialize` qu'on lit. Elle descend
-// aussi, mais jamais telle quelle — `addNetworkSource` prend ses champs un par un, ce qui
-// fait que l'interface ne peut pas fabriquer une source avec un identifiant de son choix.
+// aussi, mais jamais telle quelle — `confirmNetworkSource` prend ses champs un par un, et ne
+// prend NI utilisateur NI mot de passe : ils viennent de la session d'exploration ouverte côté
+// backend (ADR 0015). L'interface ne peut donc fabriquer ni un identifiant de son choix, ni
+// une source dont elle n'aurait pas vérifié qu'on peut s'y connecter.
 export type { SourceReseau_Serialize as SourceReseau } from './bindings';
 // Les deux types de l'exploration : une machine vue sur le réseau, une entrée d'un dossier
 // distant. Ni l'un ni l'autre ne porte de mot de passe, et ce n'est pas un oubli (ADR 0015).

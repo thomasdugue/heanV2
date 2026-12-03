@@ -20,10 +20,10 @@
   import ChampParticules from '../composants/ChampParticules.svelte';
   import Pochette from '../composants/Pochette.svelte';
   import VoileParoles from '../composants/VoileParoles.svelte';
+  import { demanderLesParoles } from '../paroles.svelte';
   import PlaqueBitPerfect from '../composants/PlaqueBitPerfect.svelte';
   import ControlesTransport from '../coquille/ControlesTransport.svelte';
-  import { ambianceDe, variablesDAmbiance, SANS_POCHETTE, type Ambiance } from '../couleur';
-  import { pochetteDePiste } from '../../library/pochettes';
+  import { styleDAmbiance, suivreLAmbiance } from '../ambiance.svelte';
   import type { EtatLecture, Track } from '../../../ipc/client';
 
   interface Props {
@@ -65,21 +65,16 @@
 
   let repos = $state(false);
   let parolesOuvertes = $state(false);
-  const joue = $derived(etat.en_lecture && !etat.en_pause);
-  let ambiance = $state<Ambiance>(SANS_POCHETTE);
 
+  // ⚠️ Les paroles ne se demandent pas toutes seules : la coquille ne les lit que pour le
+  // PANNEAU latéral. Sans cet effet, ouvrir les paroles en plein écran affichait « Looking
+  // for lyrics… » indéfiniment, parce que personne n'avait rien demandé. Deux surfaces, un
+  // seul fait — c'est ici qu'on le dit.
   $effect(() => {
-    const attendu = piste.path;
-    ambiance = SANS_POCHETTE;
-    void pochetteDePiste(attendu).then((url) => {
-      if (url === null || attendu !== piste.path) return;
-      const image = new Image();
-      image.onload = () => {
-        if (attendu === piste.path) ambiance = ambianceDe(image);
-      };
-      image.src = url;
-    });
+    if (parolesOuvertes) demanderLesParoles(piste.path);
   });
+  const joue = $derived(etat.en_lecture && !etat.en_pause);
+  const ambiance = suivreLAmbiance(() => ({ cle: piste.path, genre: 'piste' as const }));
 
   $effect(() => {
     let minuteur = 0;
@@ -106,7 +101,7 @@
 <div
   class="plein"
   class:repos
-  style={Object.entries(variablesDAmbiance(ambiance)).map(([k, v]) => `${k}:${v}`).join(';')}
+  style={styleDAmbiance(ambiance())}
 >
   <div class="fond" aria-hidden="true"></div>
   <ChampParticules {joue} />

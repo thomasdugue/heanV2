@@ -21,13 +21,13 @@
   import { ouvrirLePanneau } from '../../etat/panneau.svelte';
   import { ouvrirLeRetour } from '../../etat/retour.svelte';
   import { compte } from '../affichage';
-  import { initiale, initiales } from '../tri';
+  import { cleDeTri, initiale, initiales } from '../tri';
 
   const TRIS = [
     { id: 'nom', libelle: 'Name A → Z' },
     { id: 'nom-desc', libelle: 'Name Z → A' },
-    { id: 'albums', libelle: 'Most albums' },
-    { id: 'pistes', libelle: 'Most tracks' },
+    { id: 'albums', libelle: 'Most albums', court: 'album count' },
+    { id: 'pistes', libelle: 'Most tracks', court: 'track count' },
   ] as const;
 
   let tri = $state<string>('nom');
@@ -43,8 +43,10 @@
       : tous.filter((a) => a.nom.toLowerCase().includes(quoi));
     if (tri === 'albums') return copie.sort((a, b) => b.albums.length - a.albums.length || a.nom.localeCompare(b.nom));
     if (tri === 'pistes') return copie.sort((a, b) => b.pistes.length - a.pistes.length || a.nom.localeCompare(b.nom));
+    // `cleDeTri` et non `a.nom` : le rail range « The Beatles » sous B, la liste doit faire
+    // pareil, sinon le rail n'amène pas là où il dit.
     const sens = tri === 'nom-desc' ? -1 : 1;
-    return copie.sort((a, b) => sens * a.nom.localeCompare(b.nom));
+    return copie.sort((a, b) => sens * cleDeTri(a.nom).localeCompare(cleDeTri(b.nom)));
   });
 
   const lettres = $derived(tri.startsWith('nom') ? initiales(artistes.map((a) => a.nom)) : []);

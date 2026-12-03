@@ -24,7 +24,7 @@ const REF = 'bootstrap/02-design/tokens.css';
 // fichier-là pour le raisonnement complet.
 const REF_CANEVAS = 'bootstrap/02-design/tokens-canevas.css';
 
-// Les 10 variables posées par JS à l'exécution (relevé fait dans la référence elle-même).
+// Les 9 variables posées par JS à l'exécution (relevé fait dans la référence elle-même).
 // Elles DOIVENT avoir une valeur par défaut dans :root — sans quoi toute déclaration qui les
 // lit est invalidée en silence avant le premier setProperty(). C'est la mécanique exacte de
 // l'invariant INV-20 (--glass-* utilisées 45 fois sans définition).

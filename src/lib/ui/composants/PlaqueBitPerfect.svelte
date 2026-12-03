@@ -82,7 +82,7 @@
   <PlaqueMetal specs={specsMetal} mot={variante === 'hero' ? 'BIT PERFECT' : 'Bit perfect'} dit={ditMetal} {variante} />
 {:else}
 
-<div class="plaque" class:cliquable={traitement} data-etat={metal ? 'metal' : rouge ? 'rouge' : gris ? 'gris' : 'neutre'}>
+<div class="plaque">
   <div class="chaine">
     <span class="lab">SRC</span>
     <span class="val">{src}</span>

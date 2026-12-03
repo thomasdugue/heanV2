@@ -31,7 +31,9 @@ export interface Rapport {
 /** Le nom de playlist que porte un fichier : son nom sans l'extension. */
 export function nomDepuisLeFichier(nomDeFichier: string): string {
   const sansChemin = nomDeFichier.split(/[\\/]/).pop() ?? nomDeFichier;
-  const sansExtension = sansChemin.replace(/\.(m3u8?|M3U8?)$/, '');
+  // Insensible à la casse : macOS ne distingue pas `Road Trip.m3u` de `Road Trip.M3u`, et
+  // la seconde forme gardait son extension dans le nom de la playlist.
+  const sansExtension = sansChemin.replace(/\.m3u8?$/i, '');
   return sansExtension.trim() === '' ? 'Imported playlist' : sansExtension.trim();
 }
 
@@ -41,6 +43,16 @@ export function entreesDuM3U(texte: string): readonly string[] {
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => l !== '' && !l.startsWith('#'));
+}
+
+/** Le chemin que porte une entrée. Une URL `file://` mal échappée reste telle quelle. */
+function cheminDeLEntree(entree: string): string {
+  if (!entree.startsWith('file://')) return entree;
+  try {
+    return decodeURIComponent(entree.slice(7));
+  } catch {
+    return entree.slice(7);
+  }
 }
 
 function nomDeFichier(chemin: string): string {
@@ -71,7 +83,11 @@ export function rapprocher(texte: string, chemins: readonly string[]): Rapport {
 
   for (const entree of entrees) {
     // Une entrée peut être une URL `file://` : on la ramène à un chemin avant de chercher.
-    const brut = entree.startsWith('file://') ? decodeURIComponent(entree.slice(7)) : entree;
+    // ⚠️ `decodeURIComponent` LÈVE sur un échappement invalide (`%zz`). Non protégé, une
+    // seule ligne douteuse dans un M3U de quarante titres abandonnait l'import entier sur un
+    // « URI malformed » — alors que la raison d'être de ce module est l'import partiel
+    // honnête. Une entrée illisible est une entrée manquante, pas un import perdu.
+    const brut = cheminDeLEntree(entree);
     const exact = parChemin.has(brut) ? brut : parNom.get(nomDeFichier(brut));
     if (exact === undefined) {
       manquantes.push(entree);

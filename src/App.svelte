@@ -36,7 +36,7 @@
   import { aller, oublierLaPlaylist } from './lib/etat/vue.svelte';
   import { ajouterALaFile, file, retirerDeLaFile } from './lib/etat/file.svelte';
   import { brancherLesGestes, type CibleDeMenu } from './lib/ui/gestes';
-  import * as actions from './lib/ui/actions-de-menu';
+  import { creerLesCapacites, executerLeMenu } from './lib/ui/coquille/capacites';
   import { avisCourant, effacerLAvis, poserUnAvis } from './lib/ui/avis.svelte';
   import { importerUnM3U } from './lib/ui/import-m3u';
   import { demanderLesParoles, parolesCourantes } from './lib/ui/paroles.svelte';
@@ -83,7 +83,11 @@
     // « Recently Added » vient de la BASE et pas des pistes : elle se redemande chaque fois
     // que la bibliothèque change, d'où qu'elle vienne. C'est le dépôt qui prévient, et lui
     // seul sait si le scan a trouvé quelque chose (V004).
-    const oublier = depot.surChangement(() => void depot.albumsRecemmentAjoutes(12).then((l) => (recemment = l)));
+    // 500 et non 12 : l'accueil n'en montre que douze (il tranche lui-même), mais la vue
+    // Albums trie TOUTE sa grille là-dessus — avec douze clés, elle en ordonnait douze et
+    // laissait les 272 autres en ordre alphabétique sous un sous-titre qui annonçait
+    // « sorted by date added ». La requête est indexée et rend des chaînes.
+    const oublier = depot.surChangement(() => void depot.albumsRecemmentAjoutes(500).then((l) => (recemment = l)));
     void demarrer();
     return () => {
       arreterLeSondage();
@@ -96,10 +100,15 @@
       version = await appVersion();
       // Le volume de départ, appliqué avant que quoi que ce soit joue.
       void lecture.reglerLeVolume(preferences().volumeDeDepart);
-      await depot.charger();
-      await chargerLesCollections();
+      // ⚠️ Les SOURCES d'abord, la bibliothèque ensuite. `charger()` rend `estChargee()`
+      // vraie ; si les sources n'étaient pas encore lues, la condition « chargée, zéro
+      // piste, zéro source » devenait vraie une fraction de seconde chez quelqu'un dont le
+      // NAS est éteint, et l'écran de bienvenue clignotait — pire, un clic sur « I'll do
+      // this later » pendant ce flash l'écartait pour de bon. C'est la famille de V001.
       dossiers = await depot.dossiers();
       sources = await depot.sourcesReseau();
+      await depot.charger();
+      await chargerLesCollections();
     } catch (e) {
       erreur = String(e);
     }
@@ -160,12 +169,10 @@
     if (!etat.en_lecture && nouvelle.length > 0) void lecture.lancer(nouvelle, 0, 'Queue');
   }
 
-  /** Les capacités que `actions-de-menu` reçoit. Écrites une fois, pour les deux menus. */
-  const capacites: actions.Capacites = {
-    jouer: (chemins, index, origine) => void lecture.lancer(chemins, index, origine),
-    ajouterALaFile: (pistes) => ajouterALaFile(pistes),
-    allerALAlbum: (cle) => aller({ nom: 'album', cle }),
-    allerALArtiste: (artiste) => aller({ nom: 'artiste', artiste }),
+  /** Les capacités que `actions-de-menu` reçoit, assemblées à côté (`coquille/capacites`). */
+  const capacites = creerLesCapacites({
+    depot,
+    avec,
     ouvrirSurLaPiste: (piste, lequel) => {
       pisteInfos = piste;
       ouvrirLePanneau(lequel);
@@ -177,24 +184,12 @@
       demande = { genre: 'choisir', combien: pistes.length };
     },
     retirerDeLaFile: retirerLaFile,
-    retirerDUnePlaylist: async (c, chemin) => void (await avec(() => col.retirerDUnePlaylist(c, [chemin]))),
-    exclure: async (chemin) => void (await avec(() => depot.exclure(chemin))),
-  };
+  });
 
   async function choisirDansLeMenu(id: string): Promise<void> {
     const ouvertSur = menu;
     menu = null;
-    if (!ouvertSur) return;
-
-    if (ouvertSur.playlist !== undefined) {
-      const p = col.playlistParId(ouvertSur.playlist);
-      if (!p) return;
-      const pistes = p.pistes.map((c) => bibliotheque.parChemin.get(c)).filter((x) => x !== undefined);
-      actions.surUnePlaylist(id, { id: p.id, nom: p.nom, chemins: p.pistes, pistes }, capacites);
-      return;
-    }
-
-    if (ouvertSur.cible) await actions.surDesPistes(id, ouvertSur.cible, capacites);
+    if (ouvertSur) await executerLeMenu(id, ouvertSur, capacites);
   }
 
 </script>
