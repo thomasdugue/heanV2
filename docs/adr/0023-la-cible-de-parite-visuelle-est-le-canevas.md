@@ -2,6 +2,7 @@
 
 - **Date** : 2026-12-02
 - **État** : Acceptée
+- **Amendée** : 2026-12-03 — le §1 couvre les 23 tokens relevés sur les planches.
 - **Remplace** : [0004](0004-cible-de-parite.md) **sur le visuel seulement**. Le reste de 0004
   — la liste des features, le code de référence, le commit `e12a200` comme source des
   *valeurs* — reste en vigueur.
@@ -40,6 +41,27 @@ changer demande cet ADR. Quinze variables s'ajoutent aux 64 de V1, et **aucune n
 Le critère est écrit pour la prochaine fois : **un token nouveau nomme une valeur existante,
 ou il demande un autre ADR.** Sans lui, « on peut ajouter des tokens » devient « on peut
 choisir des couleurs », ce que la première règle du système interdit.
+
+**Amendement du 2026-12-03 — vingt-trois tokens de plus, dans un second fichier.** L'intégration
+du canevas a ajouté [`tokens-canevas.css`](../../bootstrap/02-design/tokens-canevas.css), que
+`tools/gen/tokens.mjs` attribue à cet ADR alors que cet ADR n'en parlait pas : la ligne « 23
+relevées sur les planches (ADR 0023) » de [`../generated/tokens.md`](../generated/tokens.md)
+renvoyait à un texte qui en nommait quinze **autres**. Cet amendement la rend vraie. Et un second
+fichier parce que `tokens.css` est le relevé des deux blocs `:root` du commit `e12a200` : c'est lui
+qui prouve que V2 ne dérive pas de V1, donc y écrire des valeurs que V1 n'a jamais eues le ferait
+mentir sur ce qu'il est.
+
+| Ajout | Ce que c'est sur la planche |
+|---|---|
+| 10 × `--plaque-*` | la plaque de métal brossé : trois arrêts de dégradé, trois balayages de lumière, deux reliefs, un bord, une encre et sa lumière (`Main`, `Plein`) |
+| 4 × `--particule-*` | les quatre teintes de la poussière du plein écran, que `fullscreen-player.js` dessinait déjà en V1 dans un `<canvas>` |
+| `--trait-convergence`, `--trait-courant`, `--lueur-convergence` | les deux lignes qui convergent, le courant qui en repart, la lueur au point de rencontre |
+| `--pochette-relief`, `--ombre-bouton-rond`, `--voile-carte`, `--ruban-carrousel` | ce qui détache une pochette sombre d'un fond sombre, l'ombre d'un bouton rond, le voile dégradé des cartes, le ruban de défilement |
+| `--arete-boite`, `--voile-bienvenue` | l'arête haute des boîtes du premier lancement, et son voile à 80 % de noir |
+
+Le critère ci-dessus tient : chaque valeur est relevée sur une planche, aucune n'est choisie ici.
+Ce qui manquait n'était pas l'autorisation, c'était sa trace — cet ADR a été écrit la veille de
+l'intégration, donc avant que ces vingt-trois lignes existent.
 
 **2. Les quatre métaux sont portés sans être tranchés.** L'échelle argent / bronze / platine /
 or contredit la règle « aucune couleur d'accent statique hors erreur et statut ». Le système

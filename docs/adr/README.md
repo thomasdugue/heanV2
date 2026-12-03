@@ -52,7 +52,7 @@ décisions sous le même numéro ont coûté une heure et huit renvois à corrig
 | [0021](0021-un-depot-neuf-a-un-seul-commit.md) | Le dépôt public est un dépôt **neuf à un seul commit** ; l'actuel reste privé. Réécrire l'historique ne nettoierait rien : 25 des 26 `refs/pull/*` de GitHub ne sont pas supprimables | Acceptée |
 | [0022](0022-la-lecture-nas-se-fait-en-direct.md) | Une piste du NAS se lit **en direct**, par lectures à une position donnée, **sans fichier temporaire** : le ménage de `smb_buffer` ne nettoyait pas en V1, et la lecture directe supprime la classe de défaut plutôt que son instance. La longueur est demandée au partage à l'ouverture et non reprise de la bibliothèque, qui peut être périmée (§4 de 0016) : le déplacement est donc juste par construction | Acceptée |
 
-| [0023](0023-la-cible-de-parite-visuelle-est-le-canevas.md) | La cible de parité **visuelle** est le canevas de design : les 23 écarts décidés sont intégrés, 15 tokens s'ajoutent pour **nommer** ce que V1 écrivait en dur, et les métaux sont portés sans être tranchés. Remplace [0004](0004-cible-de-parite.md) sur le visuel seulement | Acceptée |
+| [0023](0023-la-cible-de-parite-visuelle-est-le-canevas.md) | La cible de parité **visuelle** est le canevas de design : les 23 écarts décidés sont intégrés, 15 tokens s'ajoutent pour **nommer** ce que V1 écrivait en dur, plus 23 relevés sur les planches (amendement du 2026-12-03), et les métaux sont portés sans être tranchés. Remplace [0004](0004-cible-de-parite.md) sur le visuel seulement | Acceptée |
 
 **Décisions encore ouvertes**, à transformer en ADR dès qu'elles sont prises :
 
