@@ -5,7 +5,7 @@
   import ListeVirtuelle from '../composants/ListeVirtuelle.svelte';
   import EnteteVue from './EnteteVue.svelte';
   import EtatVide from '../composants/EtatVide.svelte';
-  import { bibliotheque } from '../../library/etat';
+  import { toutesLesPistes } from '../../library/etat.svelte';
   import { favorisChemins } from '../../library/collections.svelte';
   import { gestes } from '../gestes';
   import { compte } from '../affichage';
@@ -16,7 +16,7 @@
 
   let { enLecture }: Props = $props();
 
-  const pistes = $derived(bibliotheque.pistes.filter((p) => favorisChemins().has(p.path)));
+  const pistes = $derived(toutesLesPistes().filter((p) => favorisChemins().has(p.path)));
 
   function auGeste(action: string, index: number, e: MouseEvent): void {
     const piste = pistes[index];

@@ -6,7 +6,7 @@
 // ne pourrait décider, puisque toutes les capacités arrivent en paramètres.
 
 import type { Track } from '../../../ipc/client';
-import { bibliotheque } from '../../library/etat';
+import { indexParChemin } from '../../library/etat.svelte';
 import type { CibleDeMenu } from '../gestes';
 import type { Depot } from '../../library/repository';
 import * as actions from '../actions-de-menu';
@@ -68,7 +68,7 @@ export async function executerLeMenu(
   if (ouvert.playlist !== undefined) {
     const p = col.playlistParId(ouvert.playlist);
     if (!p) return;
-    const pistes = p.pistes.map((c) => bibliotheque.parChemin.get(c)).filter((x) => x !== undefined);
+    const pistes = p.pistes.map((c) => indexParChemin().get(c)).filter((x) => x !== undefined);
     actions.surUnePlaylist(id, { id: p.id, nom: p.nom, chemins: p.pistes, pistes }, capacites);
     return;
   }

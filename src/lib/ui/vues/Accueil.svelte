@@ -26,7 +26,7 @@
   import EnteteAccueil from '../coquille/EnteteAccueil.svelte';
   import EtatVide from '../composants/EtatVide.svelte';
   import Pochette from '../composants/Pochette.svelte';
-  import { bibliotheque, estChargee } from '../../library/etat';
+  import { toutesLesPistes, estChargee } from '../../library/etat.svelte';
   import { grouperEnAlbums, grouperParArtiste } from '../../library/groupement';
   import { melangesDe } from '../../library/melanges';
   import { albumsRecents } from '../ecoutes.svelte';
@@ -48,7 +48,7 @@
 
   let { etat, piste, erreur = null, recemment = [], onjouerPause }: Props = $props();
 
-  const albums = $derived(grouperEnAlbums(bibliotheque.pistes));
+  const albums = $derived(grouperEnAlbums(toutesLesPistes()));
   const parCle = $derived(new Map(albums.map((a) => [a.cle, a])));
 
   /** Ce que le dernier scan a trouvé. L'ordre vient de la base (`ajoutee_le DESC`) : le
@@ -66,12 +66,12 @@
   /** Les artistes qui occupent le plus de place, mesurée en albums puis en pistes. Dix : de
    *  quoi remplir la rangée sans qu'elle devienne la vue « Artistes ». */
   const tetes = $derived(
-    [...grouperParArtiste(bibliotheque.pistes)]
+    [...grouperParArtiste(toutesLesPistes())]
       .sort((a, b) => b.albums.length - a.albums.length || b.pistes.length - a.pistes.length)
       .slice(0, 10),
   );
 
-  const melanges = $derived(melangesDe(albums, bibliotheque.pistes, new Set(albumsRecents())));
+  const melanges = $derived(melangesDe(albums, toutesLesPistes(), new Set(albumsRecents())));
 
   function auClic(liste: readonly { cle: string }[], e: MouseEvent): void {
     const carte = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');

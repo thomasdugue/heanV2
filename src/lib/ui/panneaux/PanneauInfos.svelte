@@ -14,7 +14,7 @@
   // le bandeau ne propose rien — il signale.
   import Pochette from '../composants/Pochette.svelte';
   import Bouton from '../composants/Bouton.svelte';
-  import { bibliotheque } from '../../library/etat';
+  import { toutesLesPistes } from '../../library/etat.svelte';
   import { aller } from '../../etat/vue.svelte';
   import { fermerLePanneau } from '../../etat/panneau.svelte';
   import type { Track } from '../../../ipc/client';
@@ -51,7 +51,7 @@
     const titre = piste.titre.trim().toLowerCase();
     const qui = piste.artiste.trim().toLowerCase();
     if (titre === '') return 0;
-    return bibliotheque.pistes.filter(
+    return toutesLesPistes().filter(
       (p) => p.path !== piste.path && p.titre.trim().toLowerCase() === titre && p.artiste.trim().toLowerCase() === qui,
     ).length;
   });

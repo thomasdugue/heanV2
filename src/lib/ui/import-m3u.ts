@@ -8,7 +8,7 @@
 // les 400 lignes que `./check` refuse.
 
 import { ajouterAUnePlaylist, creerUnePlaylist } from '../library/collections.svelte';
-import { bibliotheque } from '../library/etat';
+import { toutesLesPistes } from '../library/etat.svelte';
 import { nomDepuisLeFichier, rapprocher } from '../library/m3u';
 import { aller } from '../etat/vue.svelte';
 import { poserUnAvis } from './avis.svelte';
@@ -23,7 +23,7 @@ import { poserUnAvis } from './avis.svelte';
 export async function importerUnM3U(fichier: File): Promise<void> {
   try {
     const texte = await fichier.text();
-    const rapport = rapprocher(texte, bibliotheque.pistes.map((p) => p.path));
+    const rapport = rapprocher(texte, toutesLesPistes().map((p) => p.path));
     if (rapport.entrees === 0) {
       poserUnAvis(`${fichier.name} holds no playlist entries.`, 'erreur');
       return;

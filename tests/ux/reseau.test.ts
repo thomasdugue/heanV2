@@ -22,7 +22,7 @@
 // condition de rechargement au lieu de la recopier.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { creerDepot } from '../../src/lib/library/repository';
-import { bibliotheque, reinitialiserPourTest } from '../../src/lib/library/etat';
+import { toutesLesPistes, indexParChemin, reinitialiserPourTest } from '../../src/lib/library/etat.svelte';
 import { grouperEnAlbums, grouperParArtiste } from '../../src/lib/library/groupement';
 import { creerFauxBackend, piste } from './_faux-backend';
 
@@ -58,16 +58,16 @@ describe('réseau', () => {
     // La substance de W007 : rien dans cette couche ne suppose un chemin local. En V1, la
     // home « supposait au moins une source locale » — et 91 % de la bibliothèque de Thomas
     // est distante, donc cette supposition était fausse pour l'essentiel de sa musique.
-    expect(bibliotheque.pistes).toHaveLength(2);
-    expect(bibliotheque.pistes.every((p) => p.path.startsWith('smb://'))).toBe(true);
+    expect(toutesLesPistes()).toHaveLength(2);
+    expect(toutesLesPistes().every((p) => p.path.startsWith('smb://'))).toBe(true);
     // Le lookup par chemin (B13) marche avec une URI comme avec un chemin de fichier :
     // l'identité d'une piste est son chemin, quel qu'il soit.
-    expect(bibliotheque.parChemin.get(UNIQUEMENT_NAS[0]!.path)?.titre).toBe('Mortal Man');
+    expect(indexParChemin().get(UNIQUEMENT_NAS[0]!.path)?.titre).toBe('Mortal Man');
 
-    const albums = grouperEnAlbums(bibliotheque.pistes);
+    const albums = grouperEnAlbums(toutesLesPistes());
     expect(albums).toHaveLength(1);
     expect(albums[0]?.pistes).toHaveLength(2);
-    const artistes = grouperParArtiste(bibliotheque.pistes);
+    const artistes = grouperParArtiste(toutesLesPistes());
     expect(artistes).toHaveLength(1);
     expect(artistes[0]?.albums).toHaveLength(1);
   });

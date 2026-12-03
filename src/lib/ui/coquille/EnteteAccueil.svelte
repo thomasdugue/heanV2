@@ -11,7 +11,7 @@
   import BarreOutils from './BarreOutils.svelte';
   import Pochette from '../composants/Pochette.svelte';
   import { chercher, normaliser, type Trouvaille } from '../../library/recherche';
-  import { bibliotheque } from '../../library/etat';
+  import { toutesLesPistes } from '../../library/etat.svelte';
   import { grouperEnAlbums, grouperParArtiste } from '../../library/groupement';
 
   interface Props {
@@ -27,11 +27,11 @@
 
   // Le regroupement est fait UNE fois par bibliothèque chargée, pas à chaque frappe : deux
   // `Map` sur 3 421 pistes à chaque caractère, c'est le défaut de V1 qui reconstruisait sa vue
-  // d'albums à chaque rendu. `$derived` ne recalcule que si `bibliotheque.pistes` a changé.
-  const albums = $derived(grouperEnAlbums(bibliotheque.pistes));
-  const artistes = $derived(grouperParArtiste(bibliotheque.pistes));
+  // d'albums à chaque rendu. `$derived` ne recalcule que si `toutesLesPistes()` a changé.
+  const albums = $derived(grouperEnAlbums(toutesLesPistes()));
+  const artistes = $derived(grouperParArtiste(toutesLesPistes()));
 
-  const sections = $derived(chercher(saisie, albums, artistes, bibliotheque.pistes));
+  const sections = $derived(chercher(saisie, albums, artistes, toutesLesPistes()));
   const ouvert = $derived(normaliser(saisie) !== '');
   const rien = $derived(ouvert && sections.length === 0);
 

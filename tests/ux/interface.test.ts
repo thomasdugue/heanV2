@@ -90,7 +90,7 @@ describe('interface', () => {
     // bibliothèque soit chargée : les mosaïques n'avaient aucune piste à résoudre et
     // restaient vides jusqu'au prochain rendu.
     //
-    // Ici les vignettes résolvent leurs chemins dans `bibliotheque.parChemin`, donc la
+    // Ici les vignettes résolvent leurs chemins dans `indexParChemin()`, donc la
     // bibliothèque doit être chargée AVANT les playlists.
     const app = lire('src/App.svelte');
     const biblio = app.indexOf('await depot.charger()');

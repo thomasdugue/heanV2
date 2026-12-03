@@ -18,7 +18,7 @@
   import Pochette from '../composants/Pochette.svelte';
   import Bouton from '../composants/Bouton.svelte';
   import EtatVide from '../composants/EtatVide.svelte';
-  import { bibliotheque } from '../../library/etat';
+  import { toutesLesPistes } from '../../library/etat.svelte';
   import { estFavorite } from '../../library/collections.svelte';
   import { grouperEnAlbums } from '../../library/groupement';
   import { allerALArtiste, peutRevenir, revenir } from '../../etat/vue.svelte';
@@ -37,7 +37,7 @@
 
   let saisie = $state('');
 
-  const album = $derived(grouperEnAlbums(bibliotheque.pistes).find((a) => a.cle === cle));
+  const album = $derived(grouperEnAlbums(toutesLesPistes()).find((a) => a.cle === cle));
   const pistes = $derived(album?.pistes ?? []);
   const artiste = $derived(pistes[0]?.album_artiste?.trim() || pistes[0]?.artiste || '');
   const annee = $derived(pistes.find((p) => p.annee !== null)?.annee ?? null);

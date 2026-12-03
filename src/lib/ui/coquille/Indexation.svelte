@@ -12,7 +12,7 @@
   // rien pour le mesurer serait inventer un chiffre — exactement ce qu'INV-28 interdit. Ce qui
   // est montré est donc ce qui est vrai : quelque chose travaille, et sur quoi.
   import ResumeBibliotheque from './ResumeBibliotheque.svelte';
-  import { bibliotheque, estChargee } from '../../library/etat';
+  import { toutesLesPistes, estChargee } from '../../library/etat.svelte';
 
   interface Props {
     /** Le scan en cours, s'il y en a un. */
@@ -29,7 +29,7 @@
   let deplie = $state(true);
 
   const scanne = $derived(scanEnCours !== null);
-  const vide = $derived(estChargee() && bibliotheque.pistes.length === 0);
+  const vide = $derived(estChargee() && toutesLesPistes().length === 0);
 </script>
 
 <div class="bloc">

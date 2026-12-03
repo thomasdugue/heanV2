@@ -24,7 +24,7 @@ import {
   setVolume,
   type EtatLecture,
 } from '../../ipc/client';
-import { bibliotheque } from '../library/etat';
+import { indexParChemin } from '../library/etat.svelte';
 import { noterUneEcoute } from '../ui/ecoutes.svelte';
 import { file, remplacerLaFile } from './file.svelte';
 
@@ -66,7 +66,7 @@ export function etat(): EtatLecture {
 /** La piste en cours, résolue dans la bibliothèque. `null` quand rien ne joue. */
 export function pisteCourante() {
   if (etatCourant.piste === '') return null;
-  return bibliotheque.parChemin.get(etatCourant.piste) ?? null;
+  return indexParChemin().get(etatCourant.piste) ?? null;
 }
 
 export function aleatoire(): boolean {
@@ -101,7 +101,7 @@ export async function lancer(chemins: readonly string[], depart: number, origine
   const index = choisie === undefined ? 0 : liste.indexOf(choisie);
   remplacerLaFile(liste, index, origine);
   await playTracks(liste, index);
-  const piste = choisie === undefined ? undefined : bibliotheque.parChemin.get(choisie);
+  const piste = choisie === undefined ? undefined : indexParChemin().get(choisie);
   if (piste) noterUneEcoute(piste.cle_album);
 }
 
@@ -185,7 +185,7 @@ export function sonder(periodeMs = 100): () => void {
 
       if (lu.piste !== '' && lu.piste !== derniere) {
         derniere = lu.piste;
-        const piste = bibliotheque.parChemin.get(lu.piste);
+        const piste = indexParChemin().get(lu.piste);
         if (piste) noterUneEcoute(piste.cle_album);
       }
 

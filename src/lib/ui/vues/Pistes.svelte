@@ -17,7 +17,7 @@
   import LignePiste from '../composants/LignePiste.svelte';
   import ListeVirtuelle from '../composants/ListeVirtuelle.svelte';
   import EtatVide from '../composants/EtatVide.svelte';
-  import { bibliotheque } from '../../library/etat';
+  import { toutesLesPistes } from '../../library/etat.svelte';
   import { estFavorite } from '../../library/collections.svelte';
   import { cliquer, estSelectionnee, selection } from '../../etat/selection.svelte';
   import { gestes } from '../gestes';
@@ -56,8 +56,8 @@
 
   const filtrees = $derived.by(() => {
     const quoi = saisie.trim().toLowerCase();
-    if (quoi === '') return bibliotheque.pistes;
-    return bibliotheque.pistes.filter((p) =>
+    if (quoi === '') return toutesLesPistes();
+    return toutesLesPistes().filter((p) =>
       `${p.titre} ${p.artiste} ${p.album}`.toLowerCase().includes(quoi),
     );
   });

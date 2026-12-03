@@ -16,7 +16,7 @@
   import EtatVide from '../composants/EtatVide.svelte';
   import RailAlphabet from '../composants/RailAlphabet.svelte';
   import { grouperEnAlbums, type Album } from '../../library/groupement';
-  import { bibliotheque } from '../../library/etat';
+  import { toutesLesPistes } from '../../library/etat.svelte';
   import { allerALAlbum } from '../../etat/vue.svelte';
   import { ouvrirLePanneau } from '../../etat/panneau.svelte';
   import { ouvrirLeRetour } from '../../etat/retour.svelte';
@@ -42,7 +42,7 @@
   let saisie = $state('');
   let grille: HTMLDivElement | undefined = $state();
 
-  const tous = $derived(grouperEnAlbums(bibliotheque.pistes));
+  const tous = $derived(grouperEnAlbums(toutesLesPistes()));
 
   const albums = $derived.by(() => {
     const quoi = saisie.trim().toLowerCase();

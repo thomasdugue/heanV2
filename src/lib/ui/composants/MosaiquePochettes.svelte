@@ -14,7 +14,7 @@
   // WebKit, corrigé quatre fois en V1 avant d'abandonner Grid. La même grille en 96×96 ne
   // pose aucun problème — ce qui est exactement ce qui rend le défaut si long à retrouver.
   import Pochette from './Pochette.svelte';
-  import { bibliotheque } from '../../library/etat';
+  import { indexParChemin } from '../../library/etat.svelte';
   import { albumsDeLaMosaique, casesDeLaMosaique } from '../mosaique';
 
   interface Props {
@@ -24,7 +24,7 @@
 
   let { chemins, taille = 28 }: Props = $props();
 
-  const albums = $derived(albumsDeLaMosaique(chemins, bibliotheque.parChemin));
+  const albums = $derived(albumsDeLaMosaique(chemins, indexParChemin()));
   const cases = $derived(casesDeLaMosaique(albums));
   const moitie = $derived(`calc(50% - 0.5px)`);
 </script>

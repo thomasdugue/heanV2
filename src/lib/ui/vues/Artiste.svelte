@@ -12,7 +12,7 @@
   import LignePiste from '../composants/LignePiste.svelte';
   import Bouton from '../composants/Bouton.svelte';
   import EtatVide from '../composants/EtatVide.svelte';
-  import { bibliotheque } from '../../library/etat';
+  import { toutesLesPistes } from '../../library/etat.svelte';
   import { estFavorite } from '../../library/collections.svelte';
   import { grouperParArtiste } from '../../library/groupement';
   import { allerALAlbum, peutRevenir, revenir } from '../../etat/vue.svelte';
@@ -30,7 +30,7 @@
 
   let saisie = $state('');
 
-  const trouve = $derived(grouperParArtiste(bibliotheque.pistes).find((a) => a.nom === artiste));
+  const trouve = $derived(grouperParArtiste(toutesLesPistes()).find((a) => a.nom === artiste));
   const albums = $derived(trouve?.albums ?? []);
   /** Les pistes dont l'album ne compte qu'un morceau : elles n'ont pas de disque à elles. */
   const isolees = $derived(albums.filter((a) => a.pistes.length === 1).flatMap((a) => a.pistes));

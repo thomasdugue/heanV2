@@ -30,7 +30,14 @@ import {
   type SourceReseau,
   type Track,
 } from '../../ipc/client';
-import { bibliotheque, estChargee, majDesPistes, oublierLaPiste, remplacerLesPistes } from './etat';
+import {
+  estChargee,
+  indexParChemin,
+  majDesPistes,
+  oublierLaPiste,
+  remplacerLesPistes,
+  toutesLesPistes,
+} from './etat.svelte';
 
 /**
  * La surface IPC dont le dépôt a besoin. Le type est **dérivé des signatures générées** :
@@ -211,5 +218,5 @@ export function creerDepot(backend: Backend = IPC_REELLE): Depot {
   };
 }
 
-export { bibliotheque, estChargee };
+export { estChargee, indexParChemin, toutesLesPistes };
 export type { SourceReseau };

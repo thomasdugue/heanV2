@@ -14,7 +14,7 @@
   // d'un coup d'œil ce que le scan a trouvé, et c'est le seul endroit de l'interface où la
   // répartition des formats se lit — la différence entre « 3 400 pistes » et « 3 400 pistes
   // dont 1 119 en 24 bits » est exactement ce qui intéresse quelqu'un qui achète un DAC.
-  import { bibliotheque } from '../../library/etat';
+  import { toutesLesPistes } from '../../library/etat.svelte';
 
   interface Props {
     onajouter: () => void;
@@ -29,7 +29,7 @@
     let mp3 = 0;
     let flac16 = 0;
     let flac24 = 0;
-    for (const p of bibliotheque.pistes) {
+    for (const p of toutesLesPistes()) {
       artistes.add(p.album_artiste?.trim() || p.artiste);
       albums.add(p.cle_album);
       const format = p.format.toLowerCase();

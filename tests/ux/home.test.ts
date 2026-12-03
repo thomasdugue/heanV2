@@ -3,7 +3,7 @@
 // dépôt de bibliothèque et non un fait d'affichage : porté en phase 2.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { creerDepot } from '../../src/lib/library/repository';
-import { bibliotheque, reinitialiserPourTest } from '../../src/lib/library/etat';
+import { toutesLesPistes, reinitialiserPourTest } from '../../src/lib/library/etat.svelte';
 import { creerFauxBackend, piste } from './_faux-backend';
 import { grouperEnAlbums, grouperParArtiste } from '../../src/lib/library/groupement';
 import { aPorter } from './_contrat';
@@ -42,7 +42,7 @@ describe('home', () => {
     backend.prochainRapport = { ajoutees: 1, modifiees: 0, disparues: 0, illisibles: 0 };
     await depot.scanner();
     expect(backend.appels['listTracks']).toBe(2);
-    expect(bibliotheque.pistes).toHaveLength(2);
+    expect(toutesLesPistes()).toHaveLength(2);
   });
   it('V011 — la scrollbar des carousels est invisible au repos, visible au survol', () => {
     // Une règle de CSS : elle ne s'observe qu'à l'écran, donc c'est la FORME qu'on vérifie,
@@ -84,8 +84,8 @@ describe('home', () => {
     const backend = creerFauxBackend(distantes);
     const depot = creerDepot(backend);
     return depot.charger().then(() => {
-      expect(bibliotheque.pistes).toHaveLength(3);
-      expect(grouperEnAlbums(bibliotheque.pistes)).toHaveLength(2);
+      expect(toutesLesPistes()).toHaveLength(3);
+      expect(grouperEnAlbums(toutesLesPistes())).toHaveLength(2);
     });
   });
 });

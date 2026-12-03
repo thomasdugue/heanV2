@@ -14,7 +14,7 @@
   import MosaiquePochettes from '../composants/MosaiquePochettes.svelte';
   import Bouton from '../composants/Bouton.svelte';
   import EtatVide from '../composants/EtatVide.svelte';
-  import { bibliotheque } from '../../library/etat';
+  import { indexParChemin } from '../../library/etat.svelte';
   import { estFavorite, playlistParId } from '../../library/collections.svelte';
   import { gestes } from '../gestes';
   import { ouvrirLePanneau } from '../../etat/panneau.svelte';
@@ -37,7 +37,7 @@
   /** Les pistes que la bibliothèque connaît encore. Une piste absente — NAS muet, disque
    *  débranché — n'est pas montrée, et elle n'est pas perdue : elle revient avec sa source. */
   const toutes = $derived(
-    (playlist?.pistes ?? []).map((c) => bibliotheque.parChemin.get(c)).filter((p) => p !== undefined),
+    (playlist?.pistes ?? []).map((c) => indexParChemin().get(c)).filter((p) => p !== undefined),
   );
   /** Le filtre de la planche : « Search in playlist ». Il ne cherche QUE là-dedans — c'est
    *  ce qui le distingue du champ de l'accueil, et le texte d'invite le dit. */

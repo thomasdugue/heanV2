@@ -18,7 +18,7 @@
   import LignePiste from '../composants/LignePiste.svelte';
   import Pochette from '../composants/Pochette.svelte';
   import EtatVide from '../composants/EtatVide.svelte';
-  import { bibliotheque } from '../../library/etat';
+  import { indexParChemin } from '../../library/etat.svelte';
   import { estFavorite } from '../../library/collections.svelte';
   import { file, origineDeLaFile, viderLaSuite } from '../../etat/file.svelte';
 
@@ -38,7 +38,7 @@
 
   const chemins = $derived(file());
   const pistes = $derived(
-    chemins.map((c) => bibliotheque.parChemin.get(c)).filter((p) => p !== undefined),
+    chemins.map((c) => indexParChemin().get(c)).filter((p) => p !== undefined),
   );
   const courante = $derived(pistes[index]);
 

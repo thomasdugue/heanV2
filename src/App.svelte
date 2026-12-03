@@ -25,7 +25,7 @@
   import PleinEcran from './lib/ui/vues/PleinEcran.svelte';
 
   import { appVersion, type RapportDeScan, type SourceReseau, type Track } from './ipc/client';
-  import { bibliotheque, creerDepot, estChargee } from './lib/library/repository';
+  import { toutesLesPistes, indexParChemin, creerDepot, estChargee } from './lib/library/repository';
   import { basculerLeFavori, chargerLesCollections } from './lib/library/collections.svelte';
   import * as col from './lib/library/collections.svelte';
   import * as lecture from './lib/etat/lecture.svelte';
@@ -72,7 +72,7 @@
   const ouvert = $derived(panneauOuvert());
   const avis = $derived(avisCourant());
   const bienvenue = $derived(
-    bienvenueAMontrer(estChargee(), bibliotheque.pistes.length, dossiers.length + sources.length),
+    bienvenueAMontrer(estChargee(), toutesLesPistes().length, dossiers.length + sources.length),
   );
   const paroles = $derived(parolesCourantes());
   /** Sans quelque chose à dire, pas de barre — et les panneaux descendent alors jusqu'en bas. */
@@ -331,7 +331,7 @@
   <ModaleRetour
     {etat}
     {version}
-    pistes={bibliotheque.pistes.length}
+    pistes={toutesLesPistes().length}
     onfermer={fermerLeRetour}
     onenvoye={(m) => poserUnAvis(m)}
   />
@@ -361,7 +361,7 @@
     onrepetition={() => lecture.cyclerRepetition()}
     onquitter={() => (pleinEcran = false)}
     {paroles}
-    suivante={bibliotheque.parChemin.get(file()[etat.index + 1] ?? '') ?? null}
+    suivante={indexParChemin().get(file()[etat.index + 1] ?? '') ?? null}
   />
 {/if}
 
