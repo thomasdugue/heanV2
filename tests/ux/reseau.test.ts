@@ -1,21 +1,22 @@
 // La part réseau, vue du frontend (ADR 0016).
 //
-// **Aucun de ces tests ne cite un identifiant du contrat**, et c'est délibéré. Les trois
-// comportements réseau du contrat — V009 (aucun dialogue Keychain au lancement), W005 (l'UI
-// ne gèle pas quand le NAS est injoignable) et W007 (une bibliothèque uniquement NAS
-// s'affiche sur la home) — restent **à porter**, chacun pour une raison précise :
+// **Aucun de ces tests ne cite un identifiant du contrat**, et c'est délibéré. Deux des trois
+// comportements réseau du contrat — V009 (aucun dialogue Keychain au lancement) et W007 (une
+// bibliothèque uniquement NAS s'affiche sur la home) — restent **à porter**, chacun pour une
+// raison précise :
 //
 //   - **V009** : rien ne touche au trousseau au lancement, et c'est tenu côté Rust
 //     (`network::identifiants` n'est appelé qu'au scan). Mais l'affirmer demande de mesurer
 //     sur une build **signée**, puisque l'ACL d'une entrée Keychain est liée à la signature
 //     du binaire et pas au bundle identifier (ADR 0015). Phase 6.
-//   - **W005** : la cause principale est fermée — le scan ne tient pas le verrou de la
-//     bibliothèque pendant ses minutes de parcours (ADR 0016 §5). Mais « l'UI ne gèle pas »
-//     se mesure sur l'UI, pas sur un verrou, et il n'y a pas encore d'écran à mesurer.
 //   - **W007** : ce qui suit prouve que la couche d'affichage tient une bibliothèque
 //     **entièrement** distante. Ce qu'elle ne prouve pas, c'est « sur la home » : la home
 //     n'existe pas (phase 3/4). Le porter maintenant serait annoncer plus que ce qui est fait
 //     — et c'est exactement ce que `check-comportements` existe pour empêcher.
+//
+// **W005 est porté depuis le 2026-12-03**, dans `audio-et-reseau.test.ts` : ce qui manquait
+// était l'écran, et il existe. Le verrou n'était qu'une moitié — la cause V1 était un fil, et
+// les commandes qui attendent l'ont quitté (`commands::hors_du_fil`).
 //
 // Ce qui est éprouvé ici est donc la substance disponible : que rien dans le frontend ne
 // suppose un chemin de fichier local, et que les deux chemins de scan partagent leur
