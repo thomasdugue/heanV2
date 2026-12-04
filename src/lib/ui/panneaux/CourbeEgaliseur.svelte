@@ -60,8 +60,15 @@
   const remplissage = $derived(`${trace} L ${X1} ${enY(0)} L ${X0} ${enY(0)} Z`);
 
   function poser(i: number, y: number): void {
+    const db = enDb(y);
+    // Le pas est le demi-décibel : sur 120 px de hauteur utile, un demi-décibel fait 2,5 px,
+    // donc la plupart des `mousemove` tombent sur la valeur déjà posée. Sans ce retour, chacun
+    // réaffectait quand même `gains`, ce qui relançait tout ce qui en dépend — y compris
+    // l'écriture des préférences dans `PanneauEgaliseur`. C'est ce qui faisait accrocher le
+    // geste : pas le calcul du filtre, la réaction à une valeur qui n'avait pas changé.
+    if (gains[i] === db) return;
     const copie = [...gains];
-    copie[i] = enDb(y);
+    copie[i] = db;
     gains = copie;
   }
 

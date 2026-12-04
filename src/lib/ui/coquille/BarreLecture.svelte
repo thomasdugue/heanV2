@@ -59,6 +59,11 @@
   /** Les deux boutons que la planche pose à gauche du temps. Les réglages restent dans la
    *  barre : la planche les met dans l'en-tête de l'accueil, mais l'accueil n'est pas toujours
    *  à l'écran — et c'est exactement le cul-de-sac qu'on vient de corriger. */
+  // Trois boutons, comme la planche `Main` les dessine. L'égaliseur n'en fait PAS partie :
+  // sa porte est dans le menu de sortie audio, là où V1 la posait (décidé par Thomas le
+  // 2026-12-04, après qu'un quatrième bouton y a été essayé puis retiré). Le raisonnement
+  // tient : on ouvre ce menu pour décider ce qui sort — périphérique, mode exclusif,
+  // égaliseur sont la même décision.
   const BOUTONS: readonly { id: Panneau; libelle: string }[] = [
     { id: 'paroles', libelle: 'Lyrics' },
     { id: 'file', libelle: 'Queue' },
@@ -174,7 +179,16 @@
   </div>
 
   {#if sortieOuverte}
-    <SortieAudio {etat} {onperipherique} {onexclusif} onfermer={() => (sortieOuverte = false)} />
+    <SortieAudio
+      {etat}
+      {onperipherique}
+      {onexclusif}
+      onegaliseur={() => {
+        sortieOuverte = false;
+        basculerLePanneau('egaliseur');
+      }}
+      onfermer={() => (sortieOuverte = false)}
+    />
   {/if}
 </footer>
 

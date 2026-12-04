@@ -9,7 +9,14 @@
   //
   // **Le mode exclusif est ici aussi**, et c'est le même raisonnement : il décide si le son
   // sort bit-perfect, donc il appartient à la même décision que le périphérique.
+  //
+  // **L'égaliseur s'ouvre d'ici**, et c'est la porte de V1 : son bouton en forme de courbe
+  // vivait au pied de ce menu. Même raisonnement que pour le mode exclusif — périphérique,
+  // accès exclusif et égaliseur décident ensemble de ce qui sort, donc ils se prennent au
+  // même endroit. Les planches, elles, dessinent le panneau `PanEq` sans jamais montrer par
+  // où on l'ouvre : il n'y a pas de fidélité possible ici, seulement un choix.
   import Interrupteur from '../composants/Interrupteur.svelte';
+  import { PANNEAUX } from '../icones';
   import { frequence } from '../affichage';
   import type { EtatLecture, PeripheriqueAudio } from '../../../ipc/client';
 
@@ -17,10 +24,11 @@
     etat: EtatLecture;
     onperipherique: (id: number) => void;
     onexclusif: (actif: boolean) => void;
+    onegaliseur: () => void;
     onfermer: () => void;
   }
 
-  let { etat, onperipherique, onexclusif, onfermer }: Props = $props();
+  let { etat, onperipherique, onexclusif, onegaliseur, onfermer }: Props = $props();
 
   let boite: HTMLDivElement | undefined = $state();
 
@@ -89,6 +97,21 @@
     </span>
     <Interrupteur allume={etat.mode_exclusif} libelle="Hog mode" onbascule={(v) => onexclusif(v)} />
   </div>
+
+  <button type="button" class="vers-eq" onclick={onegaliseur}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d={PANNEAUX.egaliseur} />
+    </svg>
+    <span class="deux">
+      <span class="l1">Equalizer</span>
+      <span class="l2">{etat.traitement ? 'Filtering the stream' : 'Flat — nothing in the path'}</span>
+    </span>
+    <span class="chevron" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m9 18 6-6-6-6" />
+      </svg>
+    </span>
+  </button>
 </div>
 
 <style>
@@ -191,6 +214,41 @@
     gap: 10px;
     padding: 11px 14px;
     border-top: 1px solid var(--glass-border);
+  }
+
+  /* La même rangée que `Hog mode` : même hauteur, même filet, même paire de lignes — c'est
+     ce qui fait lire les trois réglages comme une seule décision. */
+  .vers-eq {
+    display: flex;
+    width: 100%;
+    box-sizing: border-box;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 14px;
+    border-top: 1px solid var(--glass-border);
+    text-align: left;
+    color: var(--color-text-muted);
+    transition: background-color var(--transition-fast);
+  }
+
+  .vers-eq:hover {
+    background: var(--color-bg-elevated);
+  }
+
+  .vers-eq svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+  }
+
+  .vers-eq .deux {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .chevron {
+    display: flex;
+    color: var(--color-text-faint);
   }
 
   .l1 {

@@ -44,13 +44,29 @@
 
   // Un seul endroit qui pousse vers le moteur et qui garde — y compris quand le curseur est
   // tiré, parce que `CourbeEgaliseur` lie `gains` dans les deux sens et n'appelle personne.
-  // L'ordre est un envoi d'atomiques : le tirer à chaque pixel ne coûte rien, et c'est ce qui
-  // fait que la courbe s'entend pendant qu'on la tire, et non au relâchement.
+  //
+  // **Les deux moitiés n'ont pas la même urgence**, et les confondre faisait accrocher le
+  // geste. L'ordre vers le moteur est un envoi d'atomiques : le tirer à chaque demi-décibel
+  // ne coûte rien, et c'est ce qui fait que la courbe s'entend pendant qu'on la tire plutôt
+  // qu'au relâchement. La garde, elle, est un `JSON.stringify` suivi d'une écriture
+  // `localStorage` SYNCHRONE : la tenir au même rythme, c'était deux sérialisations par
+  // mousemove sur le fil qui dessine. On la retarde donc d'un quart de seconde, remis à zéro
+  // à chaque mouvement — personne ne relit ce réglage avant le prochain lancement, donc le
+  // seul moment où il doit être écrit est quand la courbe s'arrête de bouger. Pas de
+  // nettoyage au démontage : le dernier compte à rebours doit aboutir même si on ferme le
+  // panneau juste après avoir lâché le point.
+  let attente: ReturnType<typeof setTimeout> | undefined;
+  const DELAI_DE_GARDE = 250;
+
   $effect(() => {
     const courbe = [...gains];
-    void reglerLEgaliseur(actif, courbe);
-    changerUnePreference('egaliseurActif', actif);
-    changerUnePreference('egaliseurGains', courbe);
+    const allume = actif;
+    void reglerLEgaliseur(allume, courbe);
+    clearTimeout(attente);
+    attente = setTimeout(() => {
+      changerUnePreference('egaliseurActif', allume);
+      changerUnePreference('egaliseurGains', courbe);
+    }, DELAI_DE_GARDE);
   });
 
   /** Le préréglage courant, ou « Custom » dès qu'un point bouge. Comparé valeur par valeur :
