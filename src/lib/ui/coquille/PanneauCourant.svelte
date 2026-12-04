@@ -132,6 +132,7 @@
         {occupe}
         {scanEnCours}
         {erreur}
+        {onerreur}
         onajouterDossier={async (chemin) => {
           const liste = await avec(() => depot.ajouterUnDossier(chemin));
           if (liste) ondossiers(liste);

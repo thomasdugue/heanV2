@@ -1943,3 +1943,18 @@ cd $HOME/Documents/Thomas/heanV2 && npm run tauri dev
   faudrait du matériel qui mente. Vérification manuelle nommée, étape **11bis** du protocole
   son. Et une question ouverte laissée à Thomas : la **règle de choix** du repli, où trois
   règles donnent trois fréquences (la plus proche au-dessus, la plus haute, le multiple entier).
+- **2026-12-04** (la parité d'interface) : les quatre features demandées. **Menus contextuels** sur
+  tous les items de V1, verbe pour verbe (20 tests de parité, et une boucle qui refuse toute entrée
+  muette). **Playlists** : créer, renommer, supprimer, et le **glisser-déposer** en manuel —
+  mousedown / mousemove / mouseup, parce que HTML5 ne glisse pas dans la WebView (PLAT-4) — vers la
+  barre latérale comme à l'intérieur d'une playlist, où le dépôt réécrit l'ordre entier. **V005
+  passe au vert : 18 portés sur 24.** La mosaïque était déjà faite et conforme à INV-13. ⚠️ Un **parcours de premier lancement** en trois étapes
+  avait été écrit ici — il a été **abandonné à la fusion du 5 décembre** : les six écrans de
+  l'entrée du 4 décembre ci-dessus sont ceux que Thomas a demandés (« je veux une intégration
+  fidèle »), et deux implémentations du même parcours ne cohabitent pas. `Parcours.svelte`,
+  `ParcoursIndexation`, `ParcoursFini`, `BoiteParcours`, `premiers-pas.ts` et
+  `etat/parcours.svelte.ts` sont retirés ; le reste de ce commit est intact. Et les **7 sections des réglages, câblées** : trois mécanismes écrits pour
+  l'occasion (reprise, treize raccourcis réassignables, `check_for_update`). **Deux lignes restent
+  des états et non des interrupteurs** — l'enchaînement est acquis par construction, la télémétrie
+  n'existe pas — écarts 25 et 26. **ADR 0025** : la mise à jour s'annonce, elle ne s'installe pas
+  (l'endpoint de V1 a renvoyé 404 pendant toute la bêta). Trois décisions ouvertes se ferment.

@@ -21,9 +21,10 @@
   import { estFavorite } from '../../library/collections.svelte';
   import { cliquer, estSelectionnee, selection } from '../../etat/selection.svelte';
   import { gestes } from '../gestes';
+  import { saisir } from '../glisser.svelte';
   import { ouvrirLePanneau } from '../../etat/panneau.svelte';
   import { ouvrirLeRetour } from '../../etat/retour.svelte';
-  import { estDistant } from '../../../ipc/client';
+  import { estDistant, type Track } from '../../../ipc/client';
 
   interface Props {
     /** Le chemin de la piste en cours, pour l'égaliseur et le liseré. */
@@ -108,6 +109,17 @@
   const chemins = $derived(pistes.map((p) => p.path));
   const indexEnLecture = $derived(enLecture === null ? null : chemins.indexOf(enLecture));
 
+  /**
+   * Ce sur quoi un geste porte : la sélection si la piste visée en fait partie, cette piste
+   * seule sinon. C'est la règle de V1, et elle vaut pour les TROIS chemins — le bouton « ⋯ »,
+   * le clic droit et le glissement. Le clic droit l'ignorait : un menu « Remove from library »
+   * sur douze pistes sélectionnées n'en retirait qu'une.
+   */
+  function lotDe(piste: Track): readonly Track[] {
+    const choisies = selection();
+    return choisies.has(piste.path) ? pistes.filter((p) => choisies.has(p.path)) : [piste];
+  }
+
   function auGeste(action: string, index: number, e: MouseEvent): void {
     const piste = pistes[index];
     if (!piste) return;
@@ -120,11 +132,7 @@
       return;
     }
     if (action === 'menu') {
-      const choisies = selection();
-      const lot = choisies.has(piste.path)
-        ? pistes.filter((p) => choisies.has(p.path))
-        : [piste];
-      gestes.ouvrirLeMenu({ genre: 'piste', pistes: lot, index }, e);
+      gestes.ouvrirLeMenu({ genre: 'piste', pistes: lotDe(piste), index }, e);
       return;
     }
     // Un clic simple sélectionne ; un double-clic joue. C'est le comportement de V1, et
@@ -183,7 +191,11 @@
     onaction={auGeste}
     onmenu={(index, e) => {
       const piste = pistes[index];
-      if (piste) gestes.ouvrirLeMenu({ genre: 'piste', pistes: [piste], index }, e);
+      if (piste) gestes.ouvrirLeMenu({ genre: 'piste', pistes: lotDe(piste), index }, e);
+    }}
+    onsaisir={(index, e) => {
+      const piste = pistes[index];
+      if (piste) saisir(lotDe(piste), e);
     }}
     viser={indexEnLecture}
   />

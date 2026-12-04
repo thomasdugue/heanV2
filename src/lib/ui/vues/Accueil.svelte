@@ -27,13 +27,14 @@
   import EtatVide from '../composants/EtatVide.svelte';
   import Pochette from '../composants/Pochette.svelte';
   import { toutesLesPistes, estChargee } from '../../library/etat.svelte';
-  import { grouperEnAlbums, grouperParArtiste } from '../../library/groupement';
+  import { grouperEnAlbums, grouperParArtiste, type Album, type Artiste } from '../../library/groupement';
   import { melangesDe } from '../../library/melanges';
   import { albumsRecents } from '../ecoutes.svelte';
   import { aller, allerALAlbum } from '../../etat/vue.svelte';
   import { ouvrirLePanneau } from '../../etat/panneau.svelte';
   import { ouvrirLeRetour } from '../../etat/retour.svelte';
   import { gestes } from '../gestes';
+  import { cibleDAlbum, cibleDArtiste } from '../cibles';
   import type { EtatLecture, Track } from '../../../ipc/client';
 
   interface Props {
@@ -78,6 +79,21 @@
     if (!carte) return;
     const album = liste[Number(carte.dataset.index)];
     if (album) allerALAlbum(album);
+  }
+
+  /** Les deux rangées d'albums de l'accueil ouvrent le même menu que la grille des albums. */
+  function auMenuAlbum(liste: readonly Album[], e: MouseEvent): void {
+    const carte = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
+    const album = carte ? liste[Number(carte.dataset.index)] : undefined;
+    if (!album) return;
+    e.preventDefault();
+    gestes.ouvrirLeMenu(cibleDAlbum(album), e);
+  }
+
+  /** Les ronds de « Top Artists » : pas de délégation, ils sont dix et portent leur artiste. */
+  function auMenuArtiste(artiste: Artiste, e: MouseEvent): void {
+    e.preventDefault();
+    gestes.ouvrirLeMenu(cibleDArtiste(artiste), e);
   }
 </script>
 
@@ -124,7 +140,7 @@
     {#if ajoutes.length > 0}
       <span class="legende">Recent</span>
       <h2>Recently Added</h2>
-      <div onclick={(e) => auClic(ajoutes, e)} role="presentation">
+      <div onclick={(e) => auClic(ajoutes, e)} oncontextmenu={(e) => auMenuAlbum(ajoutes, e)} role="presentation">
         <Carrousel>
           {#snippet enfants()}
             {#each ajoutes as album, i (album.cle)}
@@ -137,7 +153,7 @@
 
     {#if joues.length > 0}
       <h2>Recently Played</h2>
-      <div class="grille" onclick={(e) => auClic(joues, e)} role="presentation">
+      <div class="grille" onclick={(e) => auClic(joues, e)} oncontextmenu={(e) => auMenuAlbum(joues, e)} role="presentation">
         {#each joues as album, i (album.cle)}
           <button type="button" class="ligne" data-index={i}>
             <span class="vignette">
@@ -164,7 +180,12 @@
       <Carrousel>
         {#snippet enfants()}
           {#each tetes as artiste (artiste.nom)}
-            <button type="button" class="rond" onclick={() => aller({ nom: 'artiste', artiste: artiste.nom })}>
+            <button
+              type="button"
+              class="rond"
+              onclick={() => aller({ nom: 'artiste', artiste: artiste.nom })}
+              oncontextmenu={(e) => auMenuArtiste(artiste, e)}
+            >
               <span class="cercle">
                 <Pochette
                   cle={artiste.albums[0]?.cle ?? ''}

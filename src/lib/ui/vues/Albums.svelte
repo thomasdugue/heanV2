@@ -22,6 +22,8 @@
   import { ouvrirLeRetour } from '../../etat/retour.svelte';
   import { compte } from '../affichage';
   import { cleDeTri, initiale, initiales } from '../tri';
+  import { cibleDAlbum } from '../cibles';
+  import { gestes } from '../gestes';
 
   interface Props {
     /** Les clés d'album les plus récemment entrées en bibliothèque, venues de la base. */
@@ -83,10 +85,22 @@
   }
 
   function auClic(e: MouseEvent): void {
-    const carte = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
-    if (!carte) return;
-    const album = albums[Number(carte.dataset.index)];
+    const album = sousLePointeur(e);
     if (album) allerALAlbum(album);
+  }
+
+  /** Le clic droit ouvre le menu de l'ALBUM — trois verbes, pas ceux d'une piste. */
+  function auClicDroit(e: MouseEvent): void {
+    const album = sousLePointeur(e);
+    if (!album) return;
+    e.preventDefault();
+    gestes.ouvrirLeMenu(cibleDAlbum(album), e);
+  }
+
+  /** La carte visée, par délégation : la grille porte un seul écouteur pour 300 cartes. */
+  function sousLePointeur(e: MouseEvent): Album | undefined {
+    const carte = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
+    return carte ? albums[Number(carte.dataset.index)] : undefined;
   }
 
   /** Amène la première carte de cette initiale en haut de la zone qui défile. */
@@ -125,7 +139,7 @@
           : `Nothing in your library matches “${saisie.trim()}”.`}
       />
     {:else}
-      <div class="grille" bind:this={grille} onclick={auClic} role="presentation">
+      <div class="grille" bind:this={grille} onclick={auClic} oncontextmenu={auClicDroit} role="presentation">
         {#each albums as album, i (album.cle)}
           <CarteAlbum {album} index={i} avecBadge />
         {/each}

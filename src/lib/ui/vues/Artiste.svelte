@@ -19,6 +19,8 @@
   import { ouvrirLePanneau } from '../../etat/panneau.svelte';
   import { ouvrirLeRetour } from '../../etat/retour.svelte';
   import { gestes } from '../gestes';
+  import { saisir } from '../glisser.svelte';
+  import { cibleDAlbum, cibleDArtiste } from '../cibles';
   import { duree } from '../affichage';
 
   interface Props {
@@ -45,10 +47,35 @@
   ]);
 
   function auClicAlbum(e: MouseEvent): void {
-    const carte = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
-    if (!carte) return;
-    const album = vrais[Number(carte.dataset.index)];
+    const album = albumSousLePointeur(e);
     if (album) allerALAlbum(album);
+  }
+
+  /** Une carte de la discographie ouvre le menu d'ALBUM, comme dans la grille des albums. */
+  function auMenuAlbum(e: MouseEvent): void {
+    const album = albumSousLePointeur(e);
+    if (!album) return;
+    e.preventDefault();
+    gestes.ouvrirLeMenu(cibleDAlbum(album), e);
+  }
+
+  function albumSousLePointeur(e: MouseEvent): (typeof vrais)[number] | undefined {
+    const carte = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
+    return carte ? vrais[Number(carte.dataset.index)] : undefined;
+  }
+
+  /** L'en-tête porte le menu de l'ARTISTE — « Play all », « Add to queue » : celui de V1. */
+  function auMenuArtiste(e: MouseEvent): void {
+    if (!trouve) return;
+    e.preventDefault();
+    gestes.ouvrirLeMenu(cibleDArtiste(trouve), e);
+  }
+
+  /** Un `mousedown` sur une ligne arme le glissement vers une playlist (V005, PLAT-4). */
+  function auPresse(e: MouseEvent): void {
+    const ligne = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
+    const piste = ligne ? isolees[Number(ligne.dataset.index)] : undefined;
+    if (piste) saisir([piste], e);
   }
 
   function auGeste(e: MouseEvent): void {
@@ -91,7 +118,7 @@
       </button>
     {/if}
 
-    <header>
+    <header oncontextmenu={auMenuArtiste} role="presentation">
       <!-- Le rond de la planche : la pochette du premier album, faute de photo d'artiste —
            rien dans la bibliothèque n'en porte, et V1 faisait déjà ainsi. -->
       <span class="rond">
@@ -125,7 +152,7 @@
 
     {#if vrais.length > 0}
       <h2>Albums</h2>
-      <div class="grille" onclick={auClicAlbum} role="presentation">
+      <div class="grille" onclick={auClicAlbum} oncontextmenu={auMenuAlbum} role="presentation">
         {#each vrais as album, i (album.cle)}
           <CarteAlbum {album} index={i} taille={160} />
         {/each}
@@ -134,7 +161,7 @@
 
     {#if isolees.length > 0}
       <h2>Single tracks</h2>
-      <div class="liste" onclick={auGeste} role="presentation">
+      <div class="liste" onclick={auGeste} onmousedown={auPresse} role="presentation">
         {#each isolees as piste, i (piste.path)}
           <LignePiste
             {piste}

@@ -17,6 +17,7 @@
   import { PANNEAUX } from '../icones';
   import { basculerLePanneau, panneauOuvert, type Panneau } from '../../etat/panneau.svelte';
   import { aller } from '../../etat/vue.svelte';
+  import { gestes } from '../gestes';
   import type { EtatLecture, Track } from '../../../ipc/client';
 
   interface Props {
@@ -73,7 +74,19 @@
 
 <footer class="barre">
   {#if piste}
-    <button type="button" class="vignette" aria-label="Full screen" title="Full screen" onclick={onpleinEcran}>
+    <!-- V1 posait le menu de piste sur la pochette du lecteur : c'est le seul endroit où la
+         piste en cours est atteignable quand elle n'est plus visible dans aucune liste. -->
+    <button
+      type="button"
+      class="vignette"
+      aria-label="Full screen"
+      title="Full screen"
+      onclick={onpleinEcran}
+      oncontextmenu={(e) => {
+        e.preventDefault();
+        if (piste) gestes.ouvrirLeMenu({ genre: 'piste', pistes: [piste] }, e);
+      }}
+    >
       <Pochette cle={piste.path} genre="piste" taille={60} nom={piste.album} rayon="var(--radius-md)" />
     </button>
   {:else}

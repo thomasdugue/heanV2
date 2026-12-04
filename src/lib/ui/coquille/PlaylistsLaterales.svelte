@@ -16,6 +16,13 @@
   // même information, et le nombre qui dansait d'une ligne à l'autre.
   import MosaiquePochettes from '../composants/MosaiquePochettes.svelte';
   import { favorisChemins, playlists } from '../../library/collections.svelte';
+  import { toutesLesPistes } from '../../library/etat.svelte';
+  import { gestes } from '../gestes';
+  import { cibleDeCollection } from '../cibles';
+  import { cibleVisee, neViserPlus, viser } from '../glisser.svelte';
+  import { poserUnAvis } from '../avis.svelte';
+  import * as col from '../../library/collections.svelte';
+  import type { Track } from '../../../ipc/client';
   import { aller, vue } from '../../etat/vue.svelte';
 
   interface Props {
@@ -35,6 +42,47 @@
   /** Les milliers séparés : la planche écrit `1,906`. L'interface est en anglais (ADR 0023). */
   function ecrire(n: number): string {
     return n.toLocaleString('en-US');
+  }
+
+  /**
+   * Le menu des favoris : « Play all » et « Add to queue », celui d'un ensemble.
+   *
+   * Ni « Rename » ni « Export » ni « Delete » — c'est la règle de V1, qui masquait la
+   * suppression sur `playlist.isSystem || id === 'favorites'`. Les pistes sont prises dans
+   * l'ordre de la BIBLIOTHÈQUE, celui que l'écran Favorites affiche : un « Play all » qui
+   * jouerait dans un autre ordre que la liste qu'on regarde serait un piège.
+   *
+   * Il passe par `gestes` et non par une propriété de plus, parce que c'est une cible de menu
+   * ordinaire — contrairement au menu d'une playlist, qui a sa propre branche dans la coquille
+   * (elle seule sait retrouver les pistes d'une playlist).
+   */
+  /**
+   * Le dépôt d'un glissement sur une playlist (V005). Le backend ignore les doublons
+   * (`INSERT OR IGNORE`), donc l'avis compte ce qui est VRAIMENT entré : « 12 tracks added »
+   * alors que la playlist en contenait déjà huit serait un mensonge, et c'est le genre de
+   * mensonge qui fait rouvrir la playlist pour vérifier.
+   */
+  async function deposerSur(id: number, nom: string, pistes: readonly Track[]): Promise<void> {
+    const avant = col.playlistParId(id)?.pistes.length ?? 0;
+    try {
+      await col.ajouterAUnePlaylist(id, pistes.map((x) => x.path));
+    } catch (e) {
+      poserUnAvis(String(e), 'erreur');
+      return;
+    }
+    const entrees = (col.playlistParId(id)?.pistes.length ?? 0) - avant;
+    poserUnAvis(
+      entrees === 0
+        ? `Already in ${nom}.`
+        : `${entrees === 1 ? '1 track' : `${entrees} tracks`} added to ${nom}.`,
+    );
+  }
+
+  function auMenuDesFavoris(e: MouseEvent): void {
+    e.preventDefault();
+    const favoris = favorisChemins();
+    const pistes = toutesLesPistes().filter((p) => favoris.has(p.path));
+    gestes.ouvrirLeMenu(cibleDeCollection('Favorites', pistes), e);
   }
 </script>
 
@@ -86,6 +134,7 @@
         class:active={courante.nom === 'favoris'}
         title={repliee ? 'Favorites' : undefined}
         onclick={() => aller({ nom: 'favoris' })}
+        oncontextmenu={auMenuDesFavoris}
       >
         <span class="coeur" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
@@ -103,12 +152,15 @@
           type="button"
           class="entree"
           class:active={courante.nom === 'playlist' && courante.id === p.id}
+          class:visee={cibleVisee() === `playlist:${p.id}`}
           title={repliee ? p.nom : undefined}
           onclick={() => aller({ nom: 'playlist', id: p.id })}
           oncontextmenu={(e) => {
             e.preventDefault();
             onmenuPlaylist(p.id, e);
           }}
+          onmouseenter={() => viser(`playlist:${p.id}`, (pistes) => void deposerSur(p.id, p.nom, pistes))}
+          onmouseleave={() => neViserPlus(`playlist:${p.id}`)}
         >
           <MosaiquePochettes chemins={p.pistes} taille={22} />
           <span class="libelle nom">{p.nom}</span>
@@ -123,6 +175,13 @@
 </div>
 
 <style>
+  /* La ligne survolée pendant un glissement : un fond et un liseré, parce que le navigateur
+     ne dessine rien de lui-même quand le glissement est manuel (PLAT-4). */
+  .entree.visee {
+    background: var(--glass-md);
+    box-shadow: inset 0 0 0 1px var(--color-accent);
+  }
+
   /* `margin-top: 18px` et la bordure à 4 % : les mesures de la planche. La section prend la
      place libre, et c'est sa liste — et elle seule — qui défile. */
   .section {

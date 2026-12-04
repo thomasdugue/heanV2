@@ -8,6 +8,7 @@
   import { toutesLesPistes } from '../../library/etat.svelte';
   import { favorisChemins } from '../../library/collections.svelte';
   import { gestes } from '../gestes';
+  import { saisir } from '../glisser.svelte';
   import { compte } from '../affichage';
 
   interface Props {
@@ -36,7 +37,19 @@
     cause="The heart on the left of any track row puts it here."
   />
 {:else}
-  <ListeVirtuelle total={pistes.length} rendu={rendu} onaction={auGeste} />
+  <ListeVirtuelle
+    total={pistes.length}
+    rendu={rendu}
+    onaction={auGeste}
+    onmenu={(index, e) => {
+      const piste = pistes[index];
+      if (piste) gestes.ouvrirLeMenu({ genre: 'piste', pistes: [piste], index }, e);
+    }}
+    onsaisir={(index, e) => {
+      const piste = pistes[index];
+      if (piste) saisir([piste], e);
+    }}
+  />
 {/if}
 
 {#snippet rendu(index: number)}

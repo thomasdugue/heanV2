@@ -20,6 +20,10 @@ tauri-build = { version = "2.7", features = [] }
 # L'alternative — rendre les images en base64 dans les réponses IPC — coûtait un tiers de
 # plus par image et interdisait le chargement à la demande (voir `library/pochettes.rs`).
 tauri = { version = "2.12", features = ["protocol-asset"] }
+# Le sélecteur de fichiers et la boîte d'enregistrement du système (ADR 0026). Employé
+# DEPUIS LE RUST uniquement : la WebView n'a aucune permission `dialog:*`, elle appelle les
+# deux commandes de `commands::fichiers`. V1 avait déjà ce plugin, pour les mêmes deux gestes.
+tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"

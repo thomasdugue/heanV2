@@ -19,6 +19,7 @@ pub mod cle;
 pub mod dossier;
 pub mod favoris;
 pub mod lignes;
+pub mod m3u;
 pub mod metadonnees;
 pub mod migrations;
 pub mod paroles;

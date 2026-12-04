@@ -24,11 +24,13 @@
     onaction?: (action: string, index: number, e: MouseEvent) => void;
     /** Le clic droit, second chemin vers le menu contextuel. */
     onmenu?: (index: number, e: MouseEvent) => void;
+    /** Le `mousedown` sur une ligne : ce qui ARME un glissement (PLAT-4). */
+    onsaisir?: (index: number, e: MouseEvent) => void;
     /** Pour amener une ligne précise dans le champ — la piste en cours, par exemple. */
     viser?: number | null;
   }
 
-  let { total, hauteurItem = 48, rendu, onaction, onmenu, viser = null }: Props = $props();
+  let { total, hauteurItem = 48, rendu, onaction, onmenu, onsaisir, viser = null }: Props = $props();
 
   let cadre: HTMLDivElement | undefined = $state();
   let defilement = $state(0);
@@ -76,6 +78,11 @@
     if (lu) onaction?.(lu.action, lu.index, e);
   }
 
+  function auPresse(e: MouseEvent): void {
+    const ligne = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
+    if (ligne) onsaisir?.(Number(ligne.dataset.index), e);
+  }
+
   function auClicDroit(e: MouseEvent): void {
     const ligne = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
     if (!ligne) return;
@@ -90,6 +97,7 @@
   onscroll={(e) => (defilement = (e.currentTarget as HTMLDivElement).scrollTop)}
   onclick={auClic}
   oncontextmenu={auClicDroit}
+  onmousedown={auPresse}
   role="presentation"
 >
   <div class="hauteur" style:height="{total * hauteurItem}px"></div>

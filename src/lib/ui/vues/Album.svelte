@@ -26,6 +26,8 @@
   import { ouvrirLeRetour } from '../../etat/retour.svelte';
   import { styleDAmbiance, suivreLAmbiance } from '../ambiance.svelte';
   import { gestes } from '../gestes';
+  import { saisir } from '../glisser.svelte';
+  import { cibleDAlbum } from '../cibles';
   import { compte, duree, frequence } from '../affichage';
   import { estDistant } from '../../../ipc/client';
 
@@ -100,6 +102,13 @@
     chemins: pistes.map((p) => p.path),
   }));
 
+  /** Un `mousedown` sur une ligne arme le glissement vers une playlist (V005, PLAT-4). */
+  function auPresse(e: MouseEvent): void {
+    const ligne = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
+    const piste = ligne ? pistes[Number(ligne.dataset.index)] : undefined;
+    if (piste) saisir([piste], e);
+  }
+
   function auGeste(e: MouseEvent): void {
     const cible = e.target as HTMLElement | null;
     const porteur = cible?.closest<HTMLElement>('[data-action]');
@@ -113,6 +122,17 @@
     else if (action === 'file') gestes.ajouterALaFile([piste]);
     else if (action === 'menu') gestes.ouvrirLeMenu({ genre: 'piste', pistes: [piste], index }, e);
     else if (e.detail >= 2) gestes.jouer(pistes, index, album?.nom ?? '');
+  }
+
+  /**
+   * Le clic droit sur l'en-tête ouvre le menu de l'ALBUM, celui que V1 posait sur les cartes
+   * de la grille. La seule chose qu'il ajoute aux trois boutons visibles est « Create playlist
+   * from this album » — mais c'est justement le verbe qu'on vient chercher ici.
+   */
+  function auMenuDeLAlbum(e: MouseEvent): void {
+    if (!album) return;
+    e.preventDefault();
+    gestes.ouvrirLeMenu(cibleDAlbum(album), e);
   }
 </script>
 
@@ -143,7 +163,7 @@
       </button>
     {/if}
 
-    <header>
+    <header oncontextmenu={auMenuDeLAlbum} role="presentation">
       <Pochette cle={album.cle} genre="album" chemins={pistes.map((p) => p.path)} taille={180} nom={album.nom} />
       <div class="textes">
         <span class="sur">Album</span>
@@ -173,7 +193,7 @@
     <!-- La liste et la fiche côte à côte, et qui s'empilent sous 900 px : `flex-wrap` avec
          `420px` de base pour la liste, comme la planche. -->
     <div class="corps">
-      <section class="liste" aria-label="Album tracks" onclick={auGeste} role="presentation">
+      <section class="liste" aria-label="Album tracks" onclick={auGeste} onmousedown={auPresse} role="presentation">
         {#each pistes as piste, i (piste.path)}
           <LignePiste
             {piste}

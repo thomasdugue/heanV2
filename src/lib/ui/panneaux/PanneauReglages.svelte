@@ -5,18 +5,32 @@
   // les quatre autres parlent de ce qui joue, donc la barre de lecture doit rester visible
   // sous eux. Les réglages ne parlent pas de la lecture ; ils peuvent la recouvrir.
   //
-  // **Quatre sections de la planche `PanSettings` ne sont PAS portées, et c'est une décision.**
-  // « Auto-resume », « Gapless playback », « Keyboard shortcuts », « Auto-check for updates »
-  // et « Send error reports » sont des interrupteurs qui ne commanderaient rien : le moteur
-  // n'a ni reprise ni gapless exposés, aucun raccourci global n'est posé, l'updater n'est pas
-  // branché, et heanV2 n'a pas de Sentry. Les dessiner quand même, c'est la faute de V1 —
-  // des interrupteurs qui avaient la bonne géométrie, la bonne couleur, et rien derrière.
-  // Ce qui est porté est ce qui marche ; le reste reviendra avec sa fonction.
+  // **Les sept sections de la planche `PanSettings` sont là, et chacune commande vraiment
+  // quelque chose.** Elles l'ont attendu : jusqu'au 2026-12-04, quatre d'entre elles étaient
+  // absentes parce que leur mécanisme n'existait pas, et un interrupteur qui ne commande rien
+  // est la faute de V1 — la bonne géométrie, la bonne couleur, et rien derrière. Trois de ces
+  // mécanismes ont donc été écrits (`coquille/reprise`, `ui/raccourcis`, `check_for_update`).
+  //
+  // **Deux lignes de la planche restent des ÉTATS et non des contrôles, et c'est délibéré :**
+  //   · « Gapless playback » — heanV2 est enchaîné par construction, il n'y a rien à allumer,
+  //     et l'éteindre voudrait dire insérer du silence exprès (voir `ReglagesLecture`) ;
+  //   · « Send error reports » — heanV2 n'a aucun client de télémétrie, donc rien ne part et
+  //     il n'y a rien à éteindre ; la section dit ce qui sort vraiment, et sur quel geste
+  //     (voir `ReglagesConfidentialite`).
+  // Un interrupteur désactivé aurait dit « on pourrait, mais pas maintenant », ce qui est faux
+  // dans les deux cas.
+  //
+  // L'ordre est celui de la planche : Audio, Music folders, Network shares, Playback, Keyboard
+  // shortcuts, Updates, Privacy, puis About.
   import Bouton from '../composants/Bouton.svelte';
   import Interrupteur from '../composants/Interrupteur.svelte';
   import { changerUnePreference, preferences } from '../../etat/preferences.svelte';
   import { quitApp } from '../../../ipc/client';
   import ReglagesBibliotheque from './ReglagesBibliotheque.svelte';
+  import ReglagesConfidentialite from './ReglagesConfidentialite.svelte';
+  import ReglagesLecture from './ReglagesLecture.svelte';
+  import ReglagesMisesAJour from './ReglagesMisesAJour.svelte';
+  import ReglagesRaccourcis from './ReglagesRaccourcis.svelte';
   import ReglagesReseau from './ReglagesReseau.svelte';
   import type { EtatLecture, RapportDeScan, SourceReseau } from '../../../ipc/client';
 
@@ -31,6 +45,8 @@
     scanEnCours: string | null;
     erreur: string | null;
     onajouterDossier: (chemin: string) => void;
+    /** Un échec du sélecteur natif : il remonte à la coquille, qui tient la bannière. */
+    onerreur: (message: string) => void;
     onscanner: () => void;
     onajouterSource: () => void;
     onmotDePasse: (sourceId: string, motDePasse: string) => void;
@@ -52,6 +68,7 @@
     scanEnCours,
     erreur,
     onajouterDossier,
+    onerreur,
     onscanner,
     onajouterSource,
     onmotDePasse,
@@ -128,6 +145,7 @@
   {erreur}
   onajouter={onajouterDossier}
   {onscanner}
+  {onerreur}
 />
 
 <ReglagesReseau
@@ -140,6 +158,13 @@
   onscanner={onscannerSource}
 />
 
+<ReglagesLecture />
+
+<ReglagesRaccourcis />
+
+<ReglagesMisesAJour {version} />
+
+<ReglagesConfidentialite />
 
 <section class="apropos">
   <h3>About</h3>

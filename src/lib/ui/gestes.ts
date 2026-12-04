@@ -14,15 +14,51 @@
 
 import type { Track } from '../../ipc/client';
 
-export interface CibleDeMenu {
-  /** Ce sur quoi le menu s'ouvre. Le libellé des entrées en dépend : un menu dit le verbe
-   *  du lieu où il s'ouvre. */
-  genre: 'piste' | 'album' | 'artiste' | 'playlist' | 'file';
+/**
+ * Ce sur quoi un menu contextuel s'ouvre — **un objet discriminé**, parce que les trois cas
+ * ne portent pas la même chose et que V1 l'avait appris à ses frais : là-bas le menu d'un
+ * album et celui d'une piste étaient deux fonctions de 90 lignes qui construisaient leur HTML
+ * à la main, et le troisième — l'artiste — en était une copie à deux entrées près.
+ *
+ * Le genre décide des entrées ET de ce qu'elles font. « Play » sur une piste et « Play album »
+ * sur un disque ne sont pas la même action, et le type empêche de les confondre.
+ */
+export type CibleDeMenu = CibleDePistes | CibleDAlbum | CibleDEnsemble;
+
+/** Une ou plusieurs pistes. `file` est le même menu, plus « Remove from queue ». */
+export interface CibleDePistes {
+  genre: 'piste' | 'file';
   pistes: readonly Track[];
   /** L'identifiant du contenant, quand il y en a un : la playlist regardée, par exemple. */
   contenant?: number;
   /** L'index dans la liste affichée, pour les retraits. */
   index?: number;
+}
+
+/** Un album entier : sa carte dans une grille, un carrousel, ou l'en-tête de sa page. */
+export interface CibleDAlbum {
+  genre: 'album';
+  /** La clé venue du backend. Jamais recalculée ici (INV-01). */
+  cle: string;
+  nom: string;
+  /** L'album artist quand il existe : c'est lui qui nomme la playlist créée depuis l'album. */
+  artiste: string;
+  pistes: readonly Track[];
+}
+
+/**
+ * Un ENSEMBLE de pistes qu'on désigne par son nom : un artiste (sa carte, son rond dans
+ * « Top Artists ») ou une collection (les favoris de la barre latérale).
+ *
+ * Les deux portent le même menu — « Play all » et « Add to queue » —, et c'est exactement
+ * celui de `showArtistContextMenu` de V1. Les distinguer donnerait deux fois les mêmes deux
+ * entrées, ce qui est la façon dont V1 s'est retrouvé avec trois constructeurs de menu
+ * presque identiques.
+ */
+export interface CibleDEnsemble {
+  genre: 'artiste' | 'collection';
+  nom: string;
+  pistes: readonly Track[];
 }
 
 export interface Gestes {
