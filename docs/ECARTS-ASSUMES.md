@@ -13,6 +13,10 @@
 > quatre écrans suivants, puis aux cinq panneaux. Chaque décision est celle de Thomas, prise en
 > commentaire sur une planche.
 >
+> **Les écarts 25 et 26 sont nés le 2026-12-04**, en portant les sept sections des réglages :
+> ce ne sont pas des choix de dessin mais des choix de VÉRITÉ — ce qu'un contrôle peut
+> promettre quand le mécanisme derrière n'existe pas, ou existe sans se régler.
+>
 > **La revue des cinq panneaux n'a produit aucun écart nouveau** (les écarts 11 à 13 viennent des retours du matin sur les sept pages, pas des panneaux). Queue, Infos piste, Paroles,
 > Égaliseur et Réglages se portent tels quels : géométrie, largeurs, verre, glissement, et la règle
 > « un seul ouvert à la fois ». Elle a seulement **étendu** deux écarts déjà pris — le 4 et le 10 —
@@ -274,6 +278,29 @@ Toujours aucun nouveau token.
 | **Piège hérité** | `is_mismatch = source_sample_rate != output_sample_rate` (`audio_engine.rs` 546) : **seule la fréquence est comparée, jamais la profondeur de bits**. Un fichier 24 bits envoyé à un DAC qui sort en 16 bits affiche BIT PERFECT aujourd'hui. La condition ci-dessus hérite de ce trou tant qu'il n'est pas bouché — à traiter avec le même code, sinon on remplace une attestation fausse par une autre |
 | **Coût** | **demande du code**, pas seulement du dessin : l'état de l'égaliseur doit remonter jusqu'à la décision d'allumer la plaque. C'est le seul écart de cette liste dans ce cas |
 | **Vérifié** | défaut **mesuré** (`playback.js` + `eq.rs` + `audio_engine.rs`) ; condition d'affichage **décidée** le 1er décembre ; **implémenté le 2026-12-04** — l'égaliseur atteint le son, il est entré dans les conditions du bit-perfect côté moteur, et la plaque reçoit `traitement`. ⚠️ Le branchement a rendu l'état **rouge** inatteignable tel qu'il était écrit (`bitPerfect && traitement` ne peut plus être vrai, le drapeau tombant à faux dès que la courbe bouge) : le croisement demande une troisième entrée, `sansReechantillonnage`, qui dit laquelle des conditions manque. Reste à juger à l'oreille : `docs/PROTOCOLE-SON.md`, étapes 19 à 24 |
+
+
+## 25. La section Updates annonce, elle n'installe pas
+
+| | |
+|---|---|
+| **V1** | « Auto-check », « Check », et un bouton **« Install »** qui apparaît quand une version existe — portés par l'updater de Tauri |
+| **V2** | les deux premiers, à l'identique. Pas de « Install » : on montre le numéro trouvé et **l'adresse de sa page**, en texte sélectionnable |
+| **Pourquoi** | l'updater demande quatre pièces qu'heanV2 n'a pas (clés de signature, `latest.json` publié, tarball fabriqué après la notarisation, endpoint vivant), et V1 montre ce qui arrive quand l'une manque : **son endpoint a renvoyé 404 pendant toute la bêta**. « Check » n'a jamais rien trouvé chez personne. Un bouton qui échoue en silence fait croire que la question est réglée |
+| **Conséquence** | mettre à jour demande d'ouvrir la page et de télécharger à la main. L'application est en 0.0.0 et n'a aucune publication, donc personne ne le fait aujourd'hui |
+| **Décision ouverte** | « Installer une mise à jour depuis l'application », index des ADR. Elle revient avec la chaîne de release, d'un bloc |
+| **Vérifié** | décidé et **implémenté le 2026-12-04** ([`0025`](adr/0025-la-mise-a-jour-sannonce-elle-ne-sinstalle-pas.md)). La vérification n'a pas encore pu trouver quoi que ce soit : le dépôt n'a aucune publication |
+
+## 26. Deux lignes des réglages sont des états, pas des interrupteurs
+
+| | |
+|---|---|
+| **V1** | « Gapless playback » et « Send error reports » sont deux interrupteurs de `PanSettings`, cochés par défaut |
+| **V2** | deux **états** : « Always on » pour l'enchaînement, et une section Privacy qui dit ce qui sort de l'application et sur quel geste. Aucun rail, aucune pastille, rien à cliquer |
+| **Pourquoi** | les deux commanderaient le vide, mais pas pour la même raison. **Gapless** : heanV2 est enchaîné *par construction* — le fil garde le même tampon tant que le format ne change pas, il n'y a aucune machinerie à allumer, et l'éteindre voudrait dire **insérer du silence exprès**, c'est-à-dire écrire du code pour dégrader le son. **Error reports** : heanV2 n'a aucun client de télémétrie, donc rien ne part, jamais, et il n'y a rien à éteindre — l'interrupteur laisserait même croire que par défaut quelque chose part |
+| **Conséquence** | on perd deux interrupteurs et on gagne deux phrases vraies. Un interrupteur **désactivé** aurait dit « on pourrait, mais pas maintenant », ce qui est faux dans les deux cas |
+| **Limite dite à l'écran** | pour l'enchaînement, le changement de fréquence d'échantillonnage : le DAC reverrouille son horloge, et le silence est irréductible. Le chiffre (≈ 200 ms, `audio/lecteur/mod.rs`) **n'est pas annoncé** : il n'a pas été mesuré sur une vraie sortie, et INV-28 interdit d'annoncer un nombre dont on ne peut pas dire d'où il vient |
+| **Vérifié** | décidé et implémenté le 2026-12-04. Rendre l'enchaînement réglable toucherait la **zone audio**, qu'un travail d'interface n'ouvre pas |
 
 ---
 

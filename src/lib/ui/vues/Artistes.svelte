@@ -15,13 +15,15 @@
   import EtatVide from '../composants/EtatVide.svelte';
   import Pochette from '../composants/Pochette.svelte';
   import RailAlphabet from '../composants/RailAlphabet.svelte';
-  import { grouperParArtiste } from '../../library/groupement';
+  import { grouperParArtiste, type Artiste } from '../../library/groupement';
   import { toutesLesPistes } from '../../library/etat.svelte';
   import { allerALArtiste } from '../../etat/vue.svelte';
   import { ouvrirLePanneau } from '../../etat/panneau.svelte';
   import { ouvrirLeRetour } from '../../etat/retour.svelte';
   import { compte } from '../affichage';
   import { cleDeTri, initiale, initiales } from '../tri';
+  import { cibleDArtiste } from '../cibles';
+  import { gestes } from '../gestes';
 
   const TRIS = [
     { id: 'nom', libelle: 'Name A → Z' },
@@ -52,10 +54,21 @@
   const lettres = $derived(tri.startsWith('nom') ? initiales(artistes.map((a) => a.nom)) : []);
 
   function auClic(e: MouseEvent): void {
-    const carte = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
-    if (!carte) return;
-    const artiste = artistes[Number(carte.dataset.index)];
+    const artiste = sousLePointeur(e);
     if (artiste) allerALArtiste(artiste);
+  }
+
+  /** Le clic droit ouvre le menu de l'ARTISTE : « Play all » et « Add to queue ». */
+  function auClicDroit(e: MouseEvent): void {
+    const artiste = sousLePointeur(e);
+    if (!artiste) return;
+    e.preventDefault();
+    gestes.ouvrirLeMenu(cibleDArtiste(artiste), e);
+  }
+
+  function sousLePointeur(e: MouseEvent): Artiste | undefined {
+    const carte = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
+    return carte ? artistes[Number(carte.dataset.index)] : undefined;
   }
 
   function allerALaLettre(l: string): void {
@@ -93,7 +106,7 @@
           : `Nothing in your library matches “${saisie.trim()}”.`}
       />
     {:else}
-      <div class="grille" bind:this={grille} onclick={auClic} role="presentation">
+      <div class="grille" bind:this={grille} onclick={auClic} oncontextmenu={auClicDroit} role="presentation">
         {#each artistes as artiste, i (artiste.nom)}
           <button type="button" class="carte" data-index={i} data-action="ouvrir">
             <!-- Pas de photo d'artiste : rien dans la bibliothèque n'en porte. La pochette du

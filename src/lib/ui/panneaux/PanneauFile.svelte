@@ -21,6 +21,7 @@
   import { indexParChemin } from '../../library/etat.svelte';
   import { estFavorite } from '../../library/collections.svelte';
   import { file, origineDeLaFile, viderLaSuite } from '../../etat/file.svelte';
+  import { gestes } from '../gestes';
 
   interface Props {
     /** L'index courant, tel que le MOTEUR le rend. Aucune copie locale à garder en phase. */
@@ -50,7 +51,29 @@
     const i = Number(ligne.dataset.index);
     if (porteur.dataset.action === 'retirer') onretirer(i);
     else if (porteur.dataset.action === 'favori') onfavori(chemins[i] ?? '');
+    else if (porteur.dataset.action === 'menu') ouvrirLeMenu(i, e);
     else onjouer(i);
+  }
+
+  /**
+   * Le menu de la file, et non celui de la bibliothèque : il dit « Remove from queue » et ne
+   * propose pas d'ajouter à la file une piste qui y est déjà (`genre: 'file'`).
+   *
+   * Il passe par `gestes` et non par une propriété de plus : le menu est tenu par la coquille
+   * pour les neuf écrans, et le faire remonter de panneau en panneau ne ferait qu'ajouter un
+   * maillon à casser. Sans ce branchement, le bouton « ⋯ » de la file tombait dans le `else`
+   * et LANÇAIT la piste — un clic sur « plus d'actions » qui change le morceau.
+   */
+  function ouvrirLeMenu(i: number, e: MouseEvent): void {
+    const piste = pistes[i];
+    if (!piste) return;
+    e.preventDefault();
+    gestes.ouvrirLeMenu({ genre: 'file', pistes: [piste], index: i }, e);
+  }
+
+  function auClicDroit(e: MouseEvent): void {
+    const ligne = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
+    if (ligne) ouvrirLeMenu(Number(ligne.dataset.index), e);
   }
 </script>
 
@@ -95,7 +118,7 @@
   </div>
   <!-- La délégation vaut aussi ici : la file peut faire dix mille pistes si on lui envoie la
        bibliothèque entière, et c'est exactement ce que « Play all » fait. -->
-  <div class="liste" onclick={auClic} role="presentation">
+  <div class="liste" onclick={auClic} oncontextmenu={auClicDroit} role="presentation">
     {#each pistes as piste, i (chemins[i])}
       <div class="rang" class:passee={i < index}>
         <LignePiste

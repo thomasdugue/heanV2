@@ -22,6 +22,14 @@ export const commands = {
 	 *  serveur, et renvoyer son numéro demanderait que le worker le relaie.
 	 */
 	sendFeedback: (retour: Retour_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("send_feedback", { retour }, options),
+	/**
+	 *  Demande à GitHub la publication la plus récente. `None` = le dépôt n'en a aucune.
+	 * 
+	 *  `async` pour la même raison que `send_feedback` : le macro de Tauri rangerait une commande
+	 *  non-`async` en `Blocking`, sans garantie de quitter le fil qui porte la fenêtre, et `ureq`
+	 *  est bloquant — posé là, il gèlerait l'interface le temps de l'aller-retour.
+	 */
+	checkForUpdate: (options?: InvokeOptions) => __TAURI_INVOKE<Publication | null>("check_for_update", undefined, options),
 	/**  Toutes les pistes de la bibliothèque, chemins exclus filtrés (INV-06). */
 	listTracks: (options?: InvokeOptions) => __TAURI_INVOKE<Track_Serialize[]>("list_tracks", undefined, options),
 	/**
@@ -57,6 +65,24 @@ export const commands = {
 	bulkEdit: (paths: string[], edition: Edition_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Track_Serialize[]>("bulk_edit", { paths, edition }, options),
 	/**  Exclut une piste de la bibliothèque, **définitivement** (INV-06, B09). */
 	excludeTrack: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("exclude_track", { path }, options),
+	/**
+	 *  Ouvre le sélecteur de dossiers de macOS. `None` quand l'utilisateur annule.
+	 * 
+	 *  Elle rend un chemin, pas une source : c'est `add_library_root` qui décide ensuite si ce
+	 *  dossier entre dans la bibliothèque. Les deux restent séparées parce qu'on annule bien plus
+	 *  souvent qu'on ajoute, et qu'un sélecteur annulé ne doit toucher à rien.
+	 */
+	choisirUnDossier: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("choisir_un_dossier", undefined, options),
+	/**
+	 *  Enregistre une playlist en M3U, là où l'utilisateur le demande. `None` s'il annule.
+	 * 
+	 *  Le texte est construit **dans la base** et non dans l'interface : INV-06 veut un seul
+	 *  constructeur de liste de pistes, et le fichier a besoin de la durée, de l'artiste et du
+	 *  titre de chacune. Une piste de la playlist que la bibliothèque ne connaît plus — le NAS
+	 *  est muet, le disque est débranché — garde sa ligne de chemin **sans** `#EXTINF` : un
+	 *  export qui perdrait des lignes en silence serait pire qu'un export incomplet qui se voit.
+	 */
+	exporterPlaylistM3u: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("exporter_playlist_m3u", { id }, options),
 	/**
 	 *  Les sources réseau enregistrées. Pas de mot de passe dedans : il n'y en a pas dans
 	 *  `SourceReseau`.
@@ -385,6 +411,20 @@ export type Playlist = {
 	nom: string,
 	/**  Les chemins, dans l'ordre choisi par l'utilisateur. Vide pour une playlist neuve. */
 	pistes: string[],
+};
+
+/**  La publication la plus récente, telle que l'interface la montre. */
+export type Publication = {
+	/**  Le numéro seul, sans son « v » : `0.2.1`. C'est ce que le frontend compare. */
+	version: string,
+	/**  L'étiquette telle qu'elle est sur GitHub : `v0.2.1`. C'est ce qu'on AFFICHE. */
+	etiquette: string,
+	/**  La page de la publication, montrée en texte sélectionnable. */
+	page: string,
+	/**  Vrai pour une bêta. L'interface le dit, au lieu de la présenter comme une version. */
+	prepublication: boolean,
+	/**  La date ISO rendue par GitHub, ou une chaîne vide si elle manque. */
+	publiee_le: string,
 };
 
 /**

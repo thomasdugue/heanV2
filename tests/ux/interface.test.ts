@@ -20,6 +20,13 @@ import { join, resolve } from 'node:path';
 import { aPorter } from './_contrat';
 import { piste } from './_faux-backend';
 import { albumsDeLaMosaique, casesDeLaMosaique } from '../../src/lib/ui/mosaique';
+import {
+  cibleVisee,
+  glissement,
+  reinitialiserPourTest,
+  saisir,
+  viser,
+} from '../../src/lib/ui/glisser.svelte';
 import type { Track } from '../../src/ipc/client';
 
 const RACINE = resolve(import.meta.dirname, '../..');
@@ -28,6 +35,52 @@ const lire = (p: string): string => readFileSync(join(RACINE, p), 'utf8');
 /** Les pistes d'une playlist, indexées comme l'état de la bibliothèque les indexe. */
 function parChemin(pistes: readonly Track[]): Map<string, Track> {
   return new Map(pistes.map((p) => [p.path, p]));
+}
+
+/**
+ * Un monde juste assez grand pour que le glissement s'y déroule : la fenêtre qui porte les
+ * écouteurs, et la classe posée sur le corps du document. Ce sont les deux SEULES choses que
+ * `glisser.svelte.ts` demande à l'extérieur — c'est pourquoi il est éprouvable sans DOM.
+ */
+function fausseSouris(): {
+  evenement: (x: number, y: number) => MouseEvent;
+  bouger: (x: number, y: number) => void;
+  lacher: () => void;
+  defaire: () => void;
+} {
+  const ecouteurs = new Map<string, ((e: MouseEvent) => void)[]>();
+  const avant = { window: globalThis.window, document: globalThis.document };
+  const evenement = (x: number, y: number): MouseEvent =>
+    ({ button: 0, clientX: x, clientY: y }) as MouseEvent;
+  const emettre = (nom: string, e: MouseEvent): void => {
+    // Le retrait d'un écouteur REMPLACE le tableau stocké au lieu de le modifier : itérer sur
+    // celui qu'on tient reste donc sûr, même quand `mouseup` se retire lui-même en passant.
+    for (const fn of ecouteurs.get(nom) ?? []) fn(e);
+  };
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: {
+      addEventListener: (nom: string, fn: (e: MouseEvent) => void) => {
+        ecouteurs.set(nom, [...(ecouteurs.get(nom) ?? []), fn]);
+      },
+      removeEventListener: (nom: string, fn: (e: MouseEvent) => void) => {
+        ecouteurs.set(nom, (ecouteurs.get(nom) ?? []).filter((x) => x !== fn));
+      },
+    },
+  });
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: { body: { classList: { add: () => undefined, remove: () => undefined } } },
+  });
+  return {
+    evenement,
+    bouger: (x, y) => emettre('mousemove', evenement(x, y)),
+    lacher: () => emettre('mouseup', evenement(0, 0)),
+    defaire: () => {
+      Object.defineProperty(globalThis, 'window', { configurable: true, value: avant.window });
+      Object.defineProperty(globalThis, 'document', { configurable: true, value: avant.document });
+    },
+  };
 }
 
 describe('interface', () => {
@@ -92,8 +145,12 @@ describe('interface', () => {
     //
     // Ici les vignettes résolvent leurs chemins dans `indexParChemin()`, donc la
     // bibliothèque doit être chargée AVANT les playlists.
-    const app = lire('src/App.svelte');
-    const biblio = app.indexOf('await depot.charger()');
+    //
+    // L'enchaînement a quitté `App.svelte` le 2026-12-04 (la coquille butait sur les
+    // 400 lignes) : il vit dans `coquille/demarrage.ts`, et c'est donc là qu'on lit l'ordre.
+    // Le test suit le mécanisme, il ne le fige pas à un fichier.
+    const app = lire('src/lib/ui/coquille/demarrage.ts');
+    const biblio = app.indexOf('.depot.charger()');
     const collections = app.indexOf('await chargerLesCollections()');
     expect(biblio, 'la bibliothèque est chargée au démarrage').toBeGreaterThan(-1);
     expect(collections, 'les playlists sont chargées au démarrage').toBeGreaterThan(-1);
@@ -160,11 +217,54 @@ describe('interface', () => {
   // --- Ce qui reste à porter, et pourquoi -------------------------------------------------
 
   it('V005 — on peut glisser une piste vers une playlist', () => {
-    // Pas implémenté, et c'est un choix : le drag & drop HTML5 ne fonctionne pas dans la
-    // WebView (PLAT-4), donc il faut une implémentation manuelle mousedown/mousemove/mouseup.
-    // En attendant, une piste rejoint une playlist par son menu contextuel, qui est un chemin
-    // complet — mais ce n'est pas le geste que ce comportement décrit.
-    aPorter('V005');
+    // Porté le 2026-12-04. Le drag & drop HTML5 ne fonctionne pas dans la WebView (PLAT-4) :
+    // le geste est donc écrit à la main, et c'est le MÉCANISME qui est éprouvé ici — pas une
+    // forme de code. `glisser.svelte.ts` ne touche au monde extérieur que par `window` et
+    // `document.body.classList`, et les deux sont remplaçables : on peut donc jouer la
+    // séquence réelle (presser, bouger, lâcher) sans navigateur.
+    const souris = fausseSouris();
+    try {
+      const une = piste({ path: '/m/a.flac', titre: 'One' });
+      const deux = piste({ path: '/m/b.flac', titre: 'Two' });
+      const deposees: string[][] = [];
+
+      // 1. On presse. Rien ne glisse encore : un clic ordinaire commence exactement ainsi.
+      saisir([une, deux], souris.evenement(10, 10));
+      expect(glissement(), 'presser ne glisse pas').toBeNull();
+
+      // 2. Deux pixels : toujours un clic. C'est le seuil qui rend le clic possible.
+      souris.bouger(11, 11);
+      expect(glissement(), 'sous le seuil, rien ne glisse').toBeNull();
+
+      // 3. Au-delà du seuil, le glissement existe et suit le curseur.
+      souris.bouger(40, 60);
+      expect(glissement()?.pistes.map((p) => p.titre)).toEqual(['One', 'Two']);
+      expect(glissement()).toMatchObject({ x: 40, y: 60 });
+
+      // 4. Une playlist se déclare sous le curseur, et se met en valeur.
+      viser('playlist:7', (pistes) => deposees.push(pistes.map((p) => p.path)));
+      expect(cibleVisee()).toBe('playlist:7');
+
+      // 5. On lâche : la playlist reçoit les deux pistes, et plus rien ne glisse.
+      souris.lacher();
+      expect(deposees, 'la cible reçoit ce qui a été glissé').toEqual([['/m/a.flac', '/m/b.flac']]);
+      expect(glissement()).toBeNull();
+      expect(cibleVisee()).toBeNull();
+    } finally {
+      souris.defaire();
+      reinitialiserPourTest();
+    }
+
+    // Et le mécanisme est VRAIMENT branché : sans cette moitié, le test ci-dessus passerait
+    // sur un module que personne n'appelle.
+    const laterales = lire('src/lib/ui/coquille/PlaylistsLaterales.svelte');
+    expect(laterales, 'une playlist de la barre latérale est une cible de dépôt').toMatch(
+      /onmouseenter=\{\(\) => viser\(/,
+    );
+    expect(laterales, 'le dépôt ajoute les pistes à la playlist').toMatch(/ajouterAUnePlaylist\(/);
+    for (const vue of ['Pistes', 'Favoris', 'Album', 'Artiste', 'Playlist']) {
+      expect(lire(`src/lib/ui/vues/${vue}.svelte`), `${vue} arme un glissement`).toMatch(/saisir\(/);
+    }
   });
 
   it('V006 — la vue Pistes tient 60 fps avec 10 000+ pistes', () => {

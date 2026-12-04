@@ -17,31 +17,37 @@
   import ModalesPlaylist from './lib/ui/coquille/ModalesPlaylist.svelte';
   import PanneauCourant from './lib/ui/coquille/PanneauCourant.svelte';
   import Avis from './lib/ui/composants/Avis.svelte';
+  import Fantome from './lib/ui/composants/Fantome.svelte';
   import MenuContextuel from './lib/ui/composants/MenuContextuel.svelte';
   import ModaleRetour from './lib/ui/coquille/ModaleRetour.svelte';
-  import PremierLancement from './lib/ui/coquille/PremierLancement.svelte';
+  import Parcours from './lib/ui/coquille/Parcours.svelte';
   import ModaleSourceReseau from './lib/ui/coquille/ModaleSourceReseau.svelte';
   import VueCourante from './lib/ui/coquille/VueCourante.svelte';
   import PleinEcran from './lib/ui/vues/PleinEcran.svelte';
 
-  import { appVersion, type RapportDeScan, type SourceReseau, type Track } from './ipc/client';
+  import type { RapportDeScan, SourceReseau, Track } from './ipc/client';
   import { toutesLesPistes, indexParChemin, creerDepot, estChargee } from './lib/library/repository';
-  import { basculerLeFavori, chargerLesCollections } from './lib/library/collections.svelte';
   import * as col from './lib/library/collections.svelte';
   import * as lecture from './lib/etat/lecture.svelte';
   import { ouvrirLePanneau, panneauOuvert } from './lib/etat/panneau.svelte';
   import { fermerLeRetour, retourOuvert } from './lib/etat/retour.svelte';
-  import { bienvenueAMontrer, nePlusMontrerLaBienvenue } from './lib/etat/premier-lancement.svelte';
-  import { preferences } from './lib/etat/preferences.svelte';
-  import { aller, oublierLaPlaylist } from './lib/etat/vue.svelte';
-  import { ajouterALaFile, file, retirerDeLaFile } from './lib/etat/file.svelte';
-  import { brancherLesGestes, type CibleDeMenu } from './lib/ui/gestes';
-  import { creerLesCapacites, executerLeMenu } from './lib/ui/coquille/capacites';
+  import { bienvenueAMontrer } from './lib/etat/premier-lancement.svelte';
+  import { parcours } from './lib/etat/parcours.svelte';
+  import { file, retirerDeLaFile } from './lib/etat/file.svelte';
+  import { executerLeMenu } from './lib/ui/coquille/capacites';
+  import { creerLesReponses } from './lib/ui/coquille/reponses-playlist';
+  import { parSourceReseau } from './lib/ui/coquille/premiers-pas';
+  import { cabler, type MenuAOuvrir } from './lib/ui/coquille/cablage';
+  import { demarrer } from './lib/ui/coquille/demarrage';
+  import { noterLEcoute, pisteReprise } from './lib/ui/coquille/reprise.svelte';
+  import { brancherLesRaccourcis } from './lib/ui/raccourcis.svelte';
   import { avisCourant, effacerLAvis, poserUnAvis } from './lib/ui/avis.svelte';
   import { importerUnM3U } from './lib/ui/import-m3u';
+  import { enregistrerLEdition } from './lib/ui/edition';
   import { demanderLesParoles, parolesCourantes } from './lib/ui/paroles.svelte';
-  import { entreesDePlaylist, entreesDuMenu, type EntreeDeMenu } from './lib/ui/menus';
-  import type { Demande } from './lib/ui/coquille/ModalesPlaylist.svelte';
+  import { entreesDePlaylist } from './lib/ui/menus';
+  import ModaleMetadonnees from './lib/ui/coquille/ModaleMetadonnees.svelte';
+  import type { Demande } from './lib/ui/coquille/demandes';
 
   const depot = creerDepot();
 
@@ -62,10 +68,12 @@
   /** Les clés d'album les plus récemment entrées en bibliothèque. Elles viennent de la BASE
    *  (`ajoutee_le`) : la date d'entrée n'est pas sur la piste, donc rien ne peut la deviner. */
   let recemment = $state.raw<readonly string[]>([]);
-  let menu = $state<{ x: number; y: number; entrees: EntreeDeMenu[]; cible: CibleDeMenu | null; playlist?: number } | null>(null);
+  let menu = $state<MenuAOuvrir | null>(null);
   let demande = $state<Demande | null>(null);
   let aAjouter = $state.raw<readonly Track[]>([]);
   let pisteInfos = $state<Track | null>(null);
+  /** Les pistes ouvertes à l'édition des métadonnées. Vide = modale fermée. */
+  let aEditer = $state.raw<readonly Track[]>([]);
 
   const etat = $derived(lecture.etat());
   const pisteCourante = $derived(lecture.pisteCourante());
@@ -88,62 +96,26 @@
     // laissait les 272 autres en ordre alphabétique sous un sous-titre qui annonçait
     // « sorted by date added ». La requête est indexée et rend des chaînes.
     const oublier = depot.surChangement(() => void depot.albumsRecemmentAjoutes(500).then((l) => (recemment = l)));
-    void demarrer();
+    // Les treize raccourcis d'application, sur UN écouteur de fenêtre (`ui/raccourcis`).
+    const debrancherLesRaccourcis = brancherLesRaccourcis();
+    void demarrer({
+      depot,
+      onversion: (v) => (version = v),
+      ondossiers: (l) => (dossiers = l),
+      onsources: (l) => (sources = l),
+      onerreur: (m) => (erreur = m),
+    });
     return () => {
       arreterLeSondage();
       oublier();
+      debrancherLesRaccourcis();
     };
   });
 
-  async function demarrer(): Promise<void> {
-    try {
-      version = await appVersion();
-      // Le volume de départ, appliqué avant que quoi que ce soit joue.
-      void lecture.reglerLeVolume(preferences().volumeDeDepart);
-      // La courbe de l'égaliseur de même, et même si le panneau n'est jamais ouvert : un
-      // réglage gardé ne serait sinon gardé qu'à l'écran. Posée y compris plate.
-      void lecture.reglerLEgaliseur(preferences().egaliseurActif, preferences().egaliseurGains);
-      // ⚠️ Les SOURCES d'abord, la bibliothèque ensuite. `charger()` rend `estChargee()`
-      // vraie ; si les sources n'étaient pas encore lues, la condition « chargée, zéro
-      // piste, zéro source » devenait vraie une fraction de seconde chez quelqu'un dont le
-      // NAS est éteint, et l'écran de bienvenue clignotait — pire, un clic sur « I'll do
-      // this later » pendant ce flash l'écartait pour de bon. C'est la famille de V001.
-      dossiers = await depot.dossiers();
-      sources = await depot.sourcesReseau();
-      await depot.charger();
-      await chargerLesCollections();
-    } catch (e) {
-      erreur = String(e);
-    }
-  }
-
-  // Les gestes sont branchés une fois. Une vue qui en appelle un avant ce branchement lève —
-  // fort et tôt — au lieu de ne rien faire en silence, qui est la façon dont V1 perdait des
-  // clics.
-  brancherLesGestes({
-    jouer: (pistes, index, origine) => {
-      void lecture.lancer(pistes.map((p) => p.path), index, origine);
-    },
-    ajouterALaFile: (pistes) => {
-      const nouvelle = ajouterALaFile(pistes);
-      // Rien ne joue : la file qu'on vient de remplir démarre. Quelque chose joue : elle
-      // attend son tour.
-      if (!etat.en_lecture) void lecture.lancer(nouvelle, 0, 'Queue');
-    },
-    basculerFavori: (chemin) => {
-      void basculerLeFavori(chemin).catch((e: unknown) => (erreur = String(e)));
-    },
-    ouvrirLeMenu: (cible, e) => {
-      menu = { x: e.clientX, y: e.clientY, entrees: entreesDuMenu(cible), cible };
-    },
-    ouvrirLesInfos: (piste) => {
-      pisteInfos = piste;
-      ouvrirLePanneau('infos');
-    },
-    ajouterAUnePlaylist: (pistes) => {
-      aAjouter = pistes;
-      demande = { genre: 'choisir', combien: pistes.length };
-    },
+  // La dernière piste jouée est retenue pour « Auto-resume ». L'effet tourne au rythme du
+  // sondage ; `noterLEcoute` n'écrit que sur un changement de piste.
+  $effect(() => {
+    noterLEcoute(etat.piste);
   });
 
   $effect(() => {
@@ -172,21 +144,32 @@
     if (!etat.en_lecture && nouvelle.length > 0) void lecture.lancer(nouvelle, 0, 'Queue');
   }
 
-  /** Les capacités que `actions-de-menu` reçoit, assemblées à côté (`coquille/capacites`). */
-  const capacites = creerLesCapacites({
+  // Les gestes sont branchés UNE fois, et les capacités des menus en sortent. Les deux sont
+  // assemblés à côté (`coquille/cablage`), avec les seuls leviers que la coquille possède.
+  const capacites = cabler({
     depot,
     avec,
-    ouvrirSurLaPiste: (piste, lequel) => {
+    erreur: (m) => (erreur = m),
+    ouvrirUnMenu: (m) => (menu = m),
+    panneauSurLaPiste: (piste, lequel) => {
       pisteInfos = piste;
       ouvrirLePanneau(lequel);
     },
-    renommer: (p) => (demande = { genre: 'renommer', id: p.id, nom: p.nom }),
-    supprimer: (p) => (demande = { genre: 'supprimer', id: p.id, nom: p.nom }),
-    choisirUnePlaylist: (pistes) => {
-      aAjouter = pistes;
-      demande = { genre: 'choisir', combien: pistes.length };
-    },
+    demander: (d) => (demande = d),
+    retenirPourPlaylist: (pistes) => (aAjouter = pistes),
+    editer: (pistes) => (aEditer = pistes),
     retirerDeLaFile: retirerLaFile,
+    enLecture: () => etat.en_lecture,
+  });
+
+  /** Les quatre réponses aux modales de playlist (`coquille/reponses-playlist`). */
+  const reponses = creerLesReponses({
+    avec,
+    fermer: () => {
+      demande = null;
+      aAjouter = [];
+    },
+    chemins: () => aAjouter.map((p) => p.path),
   });
 
   async function choisirDansLeMenu(id: string): Promise<void> {
@@ -257,7 +240,7 @@
   {#if avecBarre}
     <BarreLecture
       {etat}
-      piste={pisteCourante}
+      piste={pisteCourante ?? pisteReprise()}
       aleatoire={lecture.aleatoire()}
       repetition={lecture.repetition()}
       onjouerPause={() => void lecture.jouerOuPause()}
@@ -278,6 +261,9 @@
   <Avis texte={avis.texte} genre={avis.genre} onfermer={effacerLAvis} />
 {/if}
 
+<!-- L'étiquette du glissement manuel (PLAT-4) : elle suit le curseur, au-dessus de tout. -->
+<Fantome />
+
 {#if menu}
   <MenuContextuel
     x={menu.x}
@@ -292,41 +278,42 @@
   <ModalesPlaylist
     {demande}
     onfermer={() => (demande = null)}
-    oncreer={async (nom) => {
-      const neuve = await avec(() => col.creerUnePlaylist(nom));
-      demande = null;
-      if (neuve) aller({ nom: 'playlist', id: neuve.id });
-    }}
-    onrenommer={async (id, nom) => {
-      await avec(() => col.renommerUnePlaylist(id, nom));
-      demande = null;
-    }}
-    onsupprimer={async (id) => {
-      await avec(() => col.supprimerUnePlaylist(id));
-      demande = null;
-      // Supprimer quitte la page, parce que la page qu'on regardait n'existe plus — et un
-      // retour ne doit pas y ramener.
-      oublierLaPlaylist(id);
-    }}
-    onchoisir={async (id) => {
-      await avec(() => col.ajouterAUnePlaylist(id, aAjouter.map((p) => p.path)));
-      demande = null;
-      aAjouter = [];
+    oncreer={(nom) => void reponses.creer(nom)}
+    onrenommer={(id, nom) => void reponses.renommer(id, nom)}
+    onsupprimer={(id) => void reponses.supprimer(id)}
+    onchoisir={(id) => void reponses.choisir(id)}
+  />
+{/if}
+
+{#if aEditer.length > 0}
+  <ModaleMetadonnees
+    pistes={aEditer}
+    {occupe}
+    onfermer={() => (aEditer = [])}
+    onenregistrer={async (edition, numeroter) => {
+      const pistes = aEditer;
+      // `.then(() => true)` : `avec` rend `null` en cas d'échec, et l'édition ne rend rien —
+      // sans ce `true`, un succès serait indiscernable d'une erreur, et la modale se
+      // fermerait sur un tag qui n'a pas été écrit.
+      const fait = await avec(() =>
+        enregistrerLEdition(depot, pistes, edition, numeroter).then(() => true),
+      );
+      if (!fait) return;
+      aEditer = [];
+      poserUnAvis(pistes.length > 1 ? `${pistes.length} tracks updated.` : 'Track updated.');
     }}
   />
 {/if}
 
-{#if bienvenue}
-  <PremierLancement
-    onlocal={() => {
-      nePlusMontrerLaBienvenue();
-      ouvrirLePanneau('reglages');
-    }}
-    onreseau={() => {
-      nePlusMontrerLaBienvenue();
-      ajoutDeSource = true;
-    }}
-    onplusTard={nePlusMontrerLaBienvenue}
+{#if bienvenue || parcours()}
+  <Parcours
+    {bienvenue}
+    {depot}
+    {avec}
+    ondossiers={(l) => (dossiers = l)}
+    onrapport={(r) => (rapport = r)}
+    onreseau={() => (ajoutDeSource = true)}
+    onreglages={() => ouvrirLePanneau('reglages')}
   />
 {/if}
 
@@ -346,6 +333,9 @@
     onconfirmer={async (nom, hote, partage, chemin) => {
       const liste = await avec(() => depot.confirmerUneSourceReseau(nom, hote, partage, chemin));
       if (liste) sources = liste;
+      // Au premier lancement, la source enregistrée enchaîne sur l'indexation ; ailleurs,
+      // `parSourceReseau` ne fait rien (le scan se lance depuis la liste des sources).
+      await parSourceReseau(depot, avec, liste ?? [], nom, (r) => (rapportReseau = r));
     }}
   />
 {/if}

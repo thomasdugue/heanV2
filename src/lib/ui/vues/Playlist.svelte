@@ -7,19 +7,24 @@
   // donc croire que rien n'a été supprimé.
   //
   // **Le glisser-déposer est manuel** (PLAT-4) : le drag & drop HTML5 ne fonctionne pas dans
-  // la WebView. Pour cette passe, le réordonnancement se fait par deux boutons de la ligne —
-  // voir le résumé de session : le glissement à la souris est un geste de plus à porter.
+  // la WebView, donc `mousedown` / `mousemove` sur la fenêtre / `mouseup` (voir
+  // `ui/glisser.svelte.ts`). Deux dépôts partent d'ici : une ligne glissée SUR une autre
+  // réordonne la playlist, une ligne glissée sur une playlist de la barre latérale l'y ajoute
+  // (V005) — et c'est la cible qui décide, pas la ligne qui part.
   import BarreOutils from '../coquille/BarreOutils.svelte';
   import LignePiste from '../composants/LignePiste.svelte';
   import MosaiquePochettes from '../composants/MosaiquePochettes.svelte';
   import Bouton from '../composants/Bouton.svelte';
   import EtatVide from '../composants/EtatVide.svelte';
   import { indexParChemin } from '../../library/etat.svelte';
-  import { estFavorite, playlistParId } from '../../library/collections.svelte';
+  import { estFavorite, playlistParId, reordonnerUnePlaylist } from '../../library/collections.svelte';
   import { gestes } from '../gestes';
+  import { cibleVisee, neViserPlus, saisir, viser } from '../glisser.svelte';
+  import { poserUnAvis } from '../avis.svelte';
   import { ouvrirLePanneau } from '../../etat/panneau.svelte';
   import { ouvrirLeRetour } from '../../etat/retour.svelte';
   import { compte, duree } from '../affichage';
+  import type { Track } from '../../../ipc/client';
 
   interface Props {
     id: number;
@@ -48,6 +53,54 @@
   });
   const manquantes = $derived((playlist?.pistes.length ?? 0) - toutes.length);
   const total = $derived(toutes.reduce((n, p) => n + p.duree_ms, 0));
+
+  /**
+   * Réordonne : la piste déposée vient se placer JUSTE AVANT celle qu'on survole.
+   *
+   * L'ordre réécrit est celui de la playlist entière, pas celui de la liste affichée — un
+   * filtre de recherche cache des pistes, et réécrire l'ordre d'après ce qui est visible les
+   * perdrait. « Avant la piste survolée » reste exact dans les deux cas, parce que la position
+   * est cherchée dans l'ordre complet.
+   */
+  async function reordonner(index: number, bougees: readonly Track[]): Promise<void> {
+    const ordre = playlist?.pistes ?? [];
+    const survolee = pistes[index];
+    const quoi = new Set(bougees.map((p) => p.path));
+    if (!survolee || quoi.has(survolee.path)) return;
+    const reste = ordre.filter((c) => !quoi.has(c));
+    const ou = reste.indexOf(survolee.path);
+    if (ou < 0) return;
+    // Les pistes déplacées gardent leur ordre d'origine, celui de la playlist.
+    const emportees = ordre.filter((c) => quoi.has(c));
+    try {
+      await reordonnerUnePlaylist(id, [...reste.slice(0, ou), ...emportees, ...reste.slice(ou)]);
+    } catch (e) {
+      poserUnAvis(String(e), 'erreur');
+    }
+  }
+
+  /**
+   * La ligne sous le curseur, par délégation sur `mousemove`.
+   *
+   * `mousemove` et non `mouseover` : le second remonte bien, mais Svelte exige qu'il soit
+   * accompagné d'un `focus` — à juste titre pour un survol qui révèle du contenu, hors de
+   * propos pour un glissement à la souris, qui n'existe pas au clavier. La garde sur la clé
+   * déjà visée évite d'écrire l'état à chaque pixel parcouru.
+   */
+  function auSurvol(e: MouseEvent): void {
+    const ligne = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
+    if (!ligne) return;
+    const index = Number(ligne.dataset.index);
+    const cle = `rang:${index}`;
+    if (cibleVisee() === cle) return;
+    viser(cle, (bougees) => void reordonner(index, bougees));
+  }
+
+  function auPresse(e: MouseEvent): void {
+    const ligne = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
+    const piste = ligne ? pistes[Number(ligne.dataset.index)] : undefined;
+    if (piste) saisir([piste], e);
+  }
 
   function auGeste(e: MouseEvent): void {
     const cible = e.target as HTMLElement | null;
@@ -131,22 +184,38 @@
         : `Nothing in this playlist matches “${saisie.trim()}”.`}
     />
   {:else}
-    <div class="liste" onclick={auGeste} role="presentation">
+    <div
+      class="liste"
+      onclick={auGeste}
+      onmousedown={auPresse}
+      onmousemove={auSurvol}
+      onmouseleave={() => pistes.forEach((_, i) => neViserPlus(`rang:${i}`))}
+      role="presentation"
+    >
       {#each pistes as piste, i (piste.path)}
-        <LignePiste
-          {piste}
-          numero={i + 1}
-          index={i}
-          enLecture={piste.path === enLecture}
-          favorite={estFavorite(piste.path)}
-          avecRetrait
-        />
+        <!-- Le rang porte le trait d'insertion : « ça se posera ici ». -->
+        <div class="rang" class:visee={cibleVisee() === `rang:${i}`}>
+          <LignePiste
+            {piste}
+            numero={i + 1}
+            index={i}
+            enLecture={piste.path === enLecture}
+            favorite={estFavorite(piste.path)}
+            avecRetrait
+          />
+        </div>
       {/each}
     </div>
   {/if}
 {/if}
 
 <style>
+  /* Le trait d'insertion du glissement manuel : 2 px en haut de la ligne survolée. Le
+     navigateur n'en dessine aucun de lui-même (PLAT-4). */
+  .rang.visee {
+    box-shadow: inset 0 2px 0 var(--color-accent);
+  }
+
   .outils {
     padding: var(--sp-lg) 30px 0;
   }

@@ -1,13 +1,14 @@
 <script lang="ts">
   // Les dossiers de musique, et le scan.
   //
-  // ⚠️ **Un champ texte, pas un sélecteur de dossier macOS.** Le sélecteur natif demande
-  // `tauri-plugin-dialog`, donc une dépendance et une permission de plus — une décision de
-  // Thomas, pas un détail d'intégration. En attendant, le champ accepte un chemin collé, ce
-  // qui marche et ne promet rien d'autre.
+  // **Le sélecteur de dossier macOS, et le champ texte à côté.** Le sélecteur est entré le
+  // 2026-12-04 (ADR 0024) : il reste côté Rust, donc la WebView ne reçoit aucune permission
+  // `dialog:*` et l'appel passe par une commande de l'application. Le champ collé est GARDÉ —
+  // c'est le seul moyen d'atteindre un chemin que le Finder ne montre pas (un dossier caché,
+  // un point de montage), et il ne coûte rien.
   import Bouton from '../composants/Bouton.svelte';
   import BlocErreur from '../composants/BlocErreur.svelte';
-  import type { RapportDeScan } from '../../../ipc/client';
+  import { choisirUnDossier, type RapportDeScan } from '../../../ipc/client';
   import { compte } from '../affichage';
 
   interface Props {
@@ -17,9 +18,10 @@
     erreur: string | null;
     onajouter: (chemin: string) => void;
     onscanner: () => void;
+    onerreur: (message: string) => void;
   }
 
-  let { dossiers, rapport, occupe, erreur, onajouter, onscanner }: Props = $props();
+  let { dossiers, rapport, occupe, erreur, onajouter, onscanner, onerreur }: Props = $props();
 
   let saisie = $state('');
 
@@ -29,13 +31,23 @@
     onajouter(chemin);
     saisie = '';
   }
+
+  /** Le sélecteur du système. `null` = annulé, et une annulation n'ajoute rien. */
+  async function parcourir(): Promise<void> {
+    try {
+      const chemin = await choisirUnDossier();
+      if (chemin) onajouter(chemin);
+    } catch (e) {
+      onerreur(String(e));
+    }
+  }
 </script>
 
 <section>
   <h3>Music folders</h3>
 
   {#if dossiers.length === 0}
-    <p class="aucun">No folder yet. Paste the path of a folder on this Mac, then scan.</p>
+    <p class="aucun">No folder yet. Choose one on this Mac, then scan.</p>
   {:else}
     <ul>
       {#each dossiers as dossier (dossier)}
@@ -44,13 +56,17 @@
     </ul>
   {/if}
 
+  <div class="actions">
+    <Bouton onclick={() => void parcourir()} desactive={occupe}>Choose a folder…</Bouton>
+  </div>
+
   <div class="ajout">
     <!-- `~/Music` et non un chemin complet : un chemin de machine ne se résout que chez une
          personne, et un test d'architecture le refuse — à raison, puisque le dépôt est public. -->
     <input
       type="text"
       placeholder="~/Music"
-      aria-label="Folder path"
+      aria-label="Folder path (paste)"
       bind:value={saisie}
       onkeydown={(e) => {
         if (e.key === 'Enter') ajouter();

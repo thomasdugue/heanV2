@@ -12,12 +12,7 @@
   import MosaiquePochettes from '../composants/MosaiquePochettes.svelte';
   import { playlists } from '../../library/collections.svelte';
   import { compte } from '../affichage';
-
-  export type Demande =
-    | { genre: 'creer' }
-    | { genre: 'renommer'; id: number; nom: string }
-    | { genre: 'supprimer'; id: number; nom: string }
-    | { genre: 'choisir'; combien: number };
+  import type { Demande } from './demandes';
 
   interface Props {
     demande: Demande;

@@ -23,6 +23,7 @@ pub fn ipc_builder() -> Builder<tauri::Wry> {
         commands::app_version,
         commands::quit_app,
         commands::retour::send_feedback,
+        commands::mises_a_jour::check_for_update,
         commands::bibliotheque::list_tracks,
         commands::bibliotheque::scan_library,
         commands::bibliotheque::recently_added_albums,
@@ -31,6 +32,8 @@ pub fn ipc_builder() -> Builder<tauri::Wry> {
         commands::bibliotheque::write_metadata,
         commands::bibliotheque::bulk_edit,
         commands::bibliotheque::exclude_track,
+        commands::fichiers::choisir_un_dossier,
+        commands::fichiers::exporter_playlist_m3u,
         commands::reseau::network_sources,
         commands::reseau::discover_nas_devices,
         commands::reseau::connect_to_host,
@@ -136,6 +139,10 @@ pub fn run() {
     let _ = lecteur.envoyer(audio::Commande::RafraichirPeripheriques);
 
     tauri::Builder::default()
+        // Le sélecteur de fichiers du système (ADR 0024). Il reste côté Rust : aucune
+        // permission `dialog:*` n'est accordée à la WebView, qui passe par deux commandes
+        // typées (`commands::fichiers`).
+        .plugin(tauri_plugin_dialog::init())
         .manage(depot as commands::bibliotheque::Bibliotheque)
         .manage(Mutex::new(lecteur) as commands::lecture::Lecture)
         // Les clés de pochette qu'on n'a pas pu lire, pour cette session seulement. Vide au

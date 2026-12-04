@@ -5,13 +5,14 @@
 V1 appelait ses 86 commandes et ses 17 events par des chaînes de caractères, vérifiées nulle part.
 Ici, renommer une commande côté Rust casse la compilation du frontend.
 
-## Commandes (43)
+## Commandes (46)
 
 | TypeScript | Rust | Retour |
 |---|---|---|
 | `appVersion` | `app_version` | `string` |
 | `quitApp` | `quit_app` | `void` |
 | `sendFeedback` | `send_feedback` | `null` |
+| `checkForUpdate` | `check_for_update` | `Publication | null` |
 | `listTracks` | `list_tracks` | `Track_Serialize[]` |
 | `scanLibrary` | `scan_library` | `RapportDeScan` |
 | `recentlyAddedAlbums` | `recently_added_albums` | `string[]` |
@@ -20,6 +21,8 @@ Ici, renommer une commande côté Rust casse la compilation du frontend.
 | `writeMetadata` | `write_metadata` | `Track_Serialize` |
 | `bulkEdit` | `bulk_edit` | `Track_Serialize[]` |
 | `excludeTrack` | `exclude_track` | `null` |
+| `choisirUnDossier` | `choisir_un_dossier` | `string | null` |
+| `exporterPlaylistM3u` | `exporter_playlist_m3u` | `string | null` |
 | `networkSources` | `network_sources` | `SourceReseau_Serialize[]` |
 | `discoverNasDevices` | `discover_nas_devices` | `Appareil[]` |
 | `connectToHost` | `connect_to_host` | `string[]` |

@@ -62,6 +62,12 @@ export const { recentlyAddedAlbums } = commands;
 export const { sendFeedback } = commands;
 export type { Retour_Deserialize as Retour } from './bindings';
 
+// La vérification des mises à jour. Elle ne DEMANDE que : un GET anonyme vers l'API publique
+// de GitHub, aucune donnée envoyée, et surtout **aucune installation** — voir
+// `commands/mises_a_jour.rs` pour pourquoi il n'y a pas de bouton « Install ».
+export const { checkForUpdate } = commands;
+export type { Publication } from './bindings';
+
 // Les commandes réseau (ADR 0016). Aucune ne rend de piste : un scan rend un rapport, et
 // c'est le dépôt qui recharge la liste si ce rapport dit que quelque chose a bougé (V004).
 export const { networkSources, confirmNetworkSource, saveNetworkPassword, scanNetworkSource } = commands;
@@ -109,6 +115,12 @@ export const {
   favorites,
   setFavorite,
 } = commands;
+
+// Les deux boîtes de dialogue du système (ADR 0024). Elles sont côté Rust, et l'interface ne
+// voit que ces deux noms-là : aucune permission `dialog:*` n'est accordée à la WebView, qui
+// ne peut donc pas ouvrir un sélecteur de fichiers de son propre chef. Les deux rendent
+// `null` quand l'utilisateur annule — un cas ordinaire, pas une erreur.
+export const { choisirUnDossier, exporterPlaylistM3u } = commands;
 
 // Les pochettes. Elles rendent un CHEMIN DE FICHIER, celui de l'image extraite dans le
 // dossier de données — pas des octets. Voir `src-tauri/src/library/pochettes.rs` pour le

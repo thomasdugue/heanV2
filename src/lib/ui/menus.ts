@@ -1,8 +1,18 @@
-// Les entrées des menus contextuels, construites au même endroit pour les six cas.
+// Les entrées des menus contextuels, construites au même endroit pour les quatre cas.
 //
-// **Le libellé compte ce qui est sélectionné**, et trois entrées disparaissent en sélection
-// multiple : « Go to album », « Go to artist » et « Info » n'ont pas de sens pour un ensemble.
-// C'est `updateContextMenuLabels` de V1, et c'est juste.
+// **Il y a quatre menus en V1, pas un.** Le menu d'une ou plusieurs pistes (`#context-menu`
+// du HTML, partagé par la vue Pistes, la page d'album, la file, les playlists et la pochette
+// du lecteur), celui d'un album (`showAlbumContextMenu`), celui d'un artiste
+// (`showArtistContextMenu`) et celui d'une playlist de la barre latérale
+// (`showPlaylistContextMenu`). Les trois derniers construisaient leur HTML à la main dans
+// trois fonctions quasi identiques ; ici ils ne sont que des listes d'entrées.
+//
+// **Le libellé compte ce qui est sélectionné**, et quatre entrées disparaissent en sélection
+// multiple : « Go to album », « Go to artist », « Info » et « Lyrics » n'ont pas de sens pour
+// un ensemble. C'est `updateContextMenuLabels` de V1, et c'est juste.
+//
+// **Un menu n'offre pas d'aller là où on est déjà.** V1 masquait « Go to album » sur la page
+// d'un album et « Go to artist » sur celle d'un artiste ; `ou` porte cette information.
 //
 // **Un menu dit le verbe du lieu où il s'ouvre.** C'est la règle que V1 ne tient pas : dans la
 // file d'attente et dans une playlist, il affichait le menu de la bibliothèque, inchangé —
@@ -12,6 +22,7 @@
 // réversibles. Le rouge reste pour « Remove from library », qui est définitif.
 
 import type { CibleDeMenu } from './gestes';
+import type { Vue } from '../etat/vue.svelte';
 
 export interface EntreeDeMenu {
   id: string;
@@ -20,8 +31,28 @@ export interface EntreeDeMenu {
   separateurAvant?: boolean;
 }
 
-export function entreesDuMenu(cible: CibleDeMenu): EntreeDeMenu[] {
-  const n = cible.pistes.length;
+/** Les entrées du menu, quel que soit ce sur quoi il s'ouvre. `ou` est la vue courante. */
+export function entreesDuMenu(cible: CibleDeMenu, ou?: Vue['nom']): EntreeDeMenu[] {
+  // Un `switch` et non deux `if` : le discriminant de `CibleDEnsemble` est lui-même une
+  // union (`'artiste' | 'collection'`), et TypeScript ne retire pas ce membre du cas restant
+  // quand on l'exclut par un `||`. Le `switch` le rétrécit, lui.
+  switch (cible.genre) {
+    case 'album':
+      return entreesDAlbum();
+    case 'artiste':
+    case 'collection':
+      return entreesDUnEnsemble();
+    default:
+      return entreesDePistes(cible.pistes.length, cible.genre === 'file', cible.contenant, ou);
+  }
+}
+
+function entreesDePistes(
+  n: number,
+  dansLaFile: boolean,
+  contenant: number | undefined,
+  ou: Vue['nom'] | undefined,
+): EntreeDeMenu[] {
   const plusieurs = n > 1;
   const out: EntreeDeMenu[] = [
     { id: 'jouer', libelle: plusieurs ? `Play ${n} tracks` : 'Play' },
@@ -30,16 +61,32 @@ export function entreesDuMenu(cible: CibleDeMenu): EntreeDeMenu[] {
   ];
 
   if (!plusieurs) {
-    out.push({ id: 'album', libelle: 'Go to album', separateurAvant: true });
-    out.push({ id: 'artiste', libelle: 'Go to artist' });
-    out.push({ id: 'infos', libelle: 'Info' });
-    out.push({ id: 'paroles', libelle: 'Lyrics' });
+    // Le second groupe du menu. Les deux premières entrées sont masquées là où elles ne
+    // mèneraient nulle part — on est déjà sur la page —, et le filet se pose sur la PREMIÈRE
+    // qui survit : le calculer sur une entrée fixe laisserait un filet orphelin en tête de
+    // groupe le jour où cette entrée disparaît.
+    const groupe: EntreeDeMenu[] = [];
+    if (ou !== 'album') groupe.push({ id: 'album', libelle: 'Go to album' });
+    if (ou !== 'artiste' && ou !== 'artistes') groupe.push({ id: 'artiste', libelle: 'Go to artist' });
+    groupe.push({ id: 'infos', libelle: 'Info' });
+    groupe.push({ id: 'paroles', libelle: 'Lyrics' });
+    const premiere = groupe[0];
+    if (premiere) premiere.separateurAvant = true;
+    out.push(...groupe);
   }
 
-  if (cible.genre === 'file') {
+  // « Edit Metadata » de V1, au singulier comme au pluriel — là-bas le pluriel ouvrait la
+  // modale d'édition en lot, et c'est le même écran ici.
+  out.push({
+    id: 'editer',
+    libelle: plusieurs ? `Edit ${n} tracks` : 'Edit metadata',
+    separateurAvant: plusieurs,
+  });
+
+  if (dansLaFile) {
     out.push({ id: 'retirerFile', libelle: 'Remove from queue', separateurAvant: true });
   }
-  if (cible.contenant !== undefined) {
+  if (contenant !== undefined) {
     out.push({ id: 'retirerPlaylist', libelle: 'Remove from this playlist', separateurAvant: true });
   }
 
@@ -52,12 +99,38 @@ export function entreesDuMenu(cible: CibleDeMenu): EntreeDeMenu[] {
   return out;
 }
 
-/** Le menu d'une playlist de la barre latérale. */
-export function entreesDePlaylist(): EntreeDeMenu[] {
+/** Le menu d'un album. Les trois entrées de `showAlbumContextMenu` de V1, dans son ordre. */
+function entreesDAlbum(): EntreeDeMenu[] {
   return [
+    { id: 'jouerAlbum', libelle: 'Play album' },
+    { id: 'fileAlbum', libelle: 'Add to queue' },
+    { id: 'playlistDepuisAlbum', libelle: 'Create playlist from this album', separateurAvant: true },
+  ];
+}
+
+/** Le menu d'un artiste ou d'une collection. V1 n'en offrait que deux sur un artiste, et il
+ *  avait raison : « Go to artist » depuis la carte d'un artiste serait le clic gauche. */
+function entreesDUnEnsemble(): EntreeDeMenu[] {
+  return [
+    { id: 'jouerEnsemble', libelle: 'Play all' },
+    { id: 'fileEnsemble', libelle: 'Add to queue' },
+  ];
+}
+
+/**
+ * Le menu d'une playlist de la barre latérale.
+ *
+ * `systeme` vrai pour les favoris : V1 masquait « Delete » sur une playlist système
+ * (`playlist.isSystem || playlist.id === 'favorites'`). Il laissait « Rename » — renommer la
+ * collection « Favorites » n'a pas de sens, donc elle part aussi, et c'est un écart assumé.
+ */
+export function entreesDePlaylist(systeme = false): EntreeDeMenu[] {
+  const out: EntreeDeMenu[] = [
     { id: 'jouerPlaylist', libelle: 'Play' },
     { id: 'filePlaylist', libelle: 'Add to queue' },
-    { id: 'renommer', libelle: 'Rename', separateurAvant: true },
-    { id: 'supprimer', libelle: 'Delete playlist', destructive: true },
   ];
+  if (!systeme) out.push({ id: 'renommer', libelle: 'Rename', separateurAvant: true });
+  out.push({ id: 'exporter', libelle: 'Export M3U', separateurAvant: systeme });
+  if (!systeme) out.push({ id: 'supprimer', libelle: 'Delete playlist', destructive: true });
+  return out;
 }

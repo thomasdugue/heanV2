@@ -1914,3 +1914,17 @@ cd $HOME/Documents/Thomas/heanV2 && npm run tauri dev
   attrapés : **V1 passait un gain linéaire** là où `PeakingEQ` attend des décibels — ses
   coupes étaient des bosses — et le branchement a rendu l'état **rouge** de la plaque
   inatteignable, d'où sa troisième entrée. Reste à juger à l'oreille : protocole, étapes 19-24.
+
+- **2026-12-04** (la parité d'interface) : les quatre features demandées. **Menus contextuels** sur
+  tous les items de V1, verbe pour verbe (20 tests de parité, et une boucle qui refuse toute entrée
+  muette). **Playlists** : créer, renommer, supprimer, et le **glisser-déposer** en manuel —
+  mousedown / mousemove / mouseup, parce que HTML5 ne glisse pas dans la WebView (PLAT-4) — vers la
+  barre latérale comme à l'intérieur d'une playlist, où le dépôt réécrit l'ordre entier. **V005
+  passe au vert : 18 portés sur 24.** La mosaïque était déjà faite et conforme à INV-13. Un
+  **parcours de premier lancement** en trois étapes, les deux routes (dossier local, source
+  réseau) menant à la même indexation — indéterminée, parce que `scan_library` n'émet rien pendant
+  qu'il travaille. Et les **7 sections des réglages, câblées** : trois mécanismes écrits pour
+  l'occasion (reprise, treize raccourcis réassignables, `check_for_update`). **Deux lignes restent
+  des états et non des interrupteurs** — l'enchaînement est acquis par construction, la télémétrie
+  n'existe pas — écarts 25 et 26. **ADR 0025** : la mise à jour s'annonce, elle ne s'installe pas
+  (l'endpoint de V1 a renvoyé 404 pendant toute la bêta). Trois décisions ouvertes se ferment.

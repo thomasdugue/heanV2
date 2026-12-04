@@ -6,7 +6,9 @@
 //! de la lecture dans `lecture.rs`.
 
 pub mod bibliotheque;
+pub mod fichiers;
 pub mod lecture;
+pub mod mises_a_jour;
 pub mod playlists;
 pub mod pochettes;
 pub mod reseau;
