@@ -20,6 +20,7 @@ import {
   playTracks,
   refreshAudioDevices,
   setAudioDevice,
+  setEq,
   setExclusiveMode,
   setVolume,
   type EtatLecture,
@@ -44,6 +45,8 @@ const RIEN: EtatLecture = {
   bit_perfect: false,
   sans_reechantillonnage: false,
   mode_exclusif: false,
+  traitement: false,
+  niveau: 0,
   source_hz: 0,
   source_bits: 0,
   sortie_hz: 0,
@@ -154,6 +157,12 @@ export async function choisirLaSortie(id: number): Promise<void> {
 
 export async function reglerLExclusif(actif: boolean): Promise<void> {
   await setExclusiveMode(actif);
+}
+
+/** La courbe de l'égaliseur : huit gains en dB. Le moteur les borne à ±12 dB, et une courbe
+ *  qui n'est pas plate retire le bit-perfect — `etat().traitement` le dit en retour. */
+export async function reglerLEgaliseur(actif: boolean, gains: readonly number[]): Promise<void> {
+  await setEq(actif, [...gains]);
 }
 
 export async function arreter(): Promise<void> {

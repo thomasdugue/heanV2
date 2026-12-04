@@ -110,6 +110,16 @@ coreaudio-sys = "0.2"
 # `CFStringRef` et rien d'autre ne la convertit en `String`.
 core-foundation = "0.10"
 
+# Filtres biquad pour l'égaliseur. Même caisse et même version qu'en V1, pour la même
+# raison que `mdns-sd` : les coefficients d'une cloche sont la seule chose qui décide du son
+# d'un égaliseur, et les réécrire à la main rouvrirait l'écart silencieux que ce portage
+# cherche à fermer. La caisse ne tire aucune dépendance et ne demande pas `std`.
+#
+# ⚠️ Elle attend un gain **en décibels** dans `Type::PeakingEQ` ; V1 lui passait un gain
+# linéaire, ce qui divisait ses boosts par trois et transformait ses coupes en bosses. Le
+# défaut, sa mesure et les tests qui l'attrapent sont dans `src/audio/egaliseur.rs`.
+biquad = "0.4"
+
 # Normalisation Unicode (ADR 0009). Le SEUL usage légitime est `AlbumKey::new` : trois bugs
 # de V1 venaient d'une normalisation (trim + NFC) réécrite à plusieurs endroits.
 unicode-normalization = "0.1"

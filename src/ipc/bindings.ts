@@ -150,6 +150,18 @@ export const commands = {
 	 *  valeur fait multiplier chaque échantillon, donc arrondir.
 	 */
 	setVolume: (volume: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_volume", { volume }, options),
+	/**
+	 *  La courbe de l'égaliseur : huit gains en dB, dans l'ordre des bandes
+	 *  (`audio::egaliseur::FREQUENCES_HZ`), bornés à ±12 dB côté moteur.
+	 * 
+	 *  **Une courbe qui n'est pas plate retire le bit-perfect**, et l'écran le dit par le champ
+	 *  `traitement` de `playback_state` : c'est la quatrième condition, au même titre que le
+	 *  volume. `actif` à faux garde la courbe sans la jouer.
+	 * 
+	 *  Les gains arrivent en `Vec` et non en tableau de huit : `specta` rendrait un tuple
+	 *  TypeScript de huit nombres, que le panneau devrait construire case par case.
+	 */
+	setEq: (actif: boolean, gains: (number | null)[], options?: InvokeOptions) => __TAURI_INVOKE<null>("set_eq", { actif, gains }, options),
 	setAudioDevice: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_audio_device", { id }, options),
 	/**
 	 *  Le mode exclusif : Hean réserve le DAC, aucune autre application ne peut y mélanger du
@@ -321,6 +333,8 @@ export type EtatLecture = {
 	bit_perfect: boolean,
 	sans_reechantillonnage: boolean,
 	mode_exclusif: boolean,
+	traitement: boolean,
+	niveau: number | null,
 	source_hz: number,
 	source_bits: number,
 	sortie_hz: number,

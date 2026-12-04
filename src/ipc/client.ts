@@ -86,6 +86,7 @@ export const {
   playbackSeek,
   playbackSkip,
   setVolume,
+  setEq,
   setAudioDevice,
   setExclusiveMode,
   refreshAudioDevices,

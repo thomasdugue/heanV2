@@ -33,6 +33,7 @@ use super::rendu::{
     rendre, DonneesDuCallback, EtatDuFlux, OCTETS_PAR_ECHANTILLON, TRAMES_MAX_PAR_CALLBACK,
 };
 use super::tampon::Consommateur;
+use crate::audio::egaliseur::ProcesseurEq;
 use crate::audio::error::ErreurAudio;
 use crate::audio::format::FormatAudio;
 
@@ -134,6 +135,9 @@ impl Flux {
             canaux: format.canaux as usize,
             etat: Arc::clone(&etat),
             travail: vec![0i32; TRAMES_MAX_PAR_CALLBACK * format.canaux as usize],
+            // La fréquence du flux, pas celle du fichier : les coefficients d'une cloche en
+            // dépendent, et c'est cette ASBD-là que le callback servira.
+            eq: ProcesseurEq::nouveau(format.frequence, format.canaux as usize),
             amorti: 0,
         });
 

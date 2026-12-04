@@ -21,9 +21,23 @@
     /** Vrai pendant la lecture. À l'arrêt le champ ralentit — il ne s'arrête pas, parce qu'un
      *  écran parfaitement figé ressemble à une application plantée. */
     joue?: boolean;
+    /** Le niveau de sortie mesuré par le moteur, de 0 à 1 — valeur efficace du signal qui
+     *  part vraiment au DAC, égaliseur et volume compris (`audio/coreaudio/rendu.rs`). */
+    niveau?: number;
   }
 
-  let { joue = true }: Props = $props();
+  let { joue = true, niveau = 0 }: Props = $props();
+
+  // **Le champ respire avec le son, et c'est la seule variable qui vient du moteur.** V1
+  // pilotait l'amplitude de ses particules par la valeur efficace ; ici elle arrive par le
+  // sondage de `playback_state`, dont la période est de 100 ms — ni mesurée ni estimée : c'est
+  // une constante de `etat/lecture.svelte.ts`, le réglage du sondage lui-même.
+  // Elle ne pilote **que des propriétés composées**, `opacity` et `transform`, avec une
+  // transition de 120 ms : estimée juste au-dessus de cette période pour qu'un pas de sondage
+  // soit toujours recouvert par le précédent.
+  // Aucun `requestAnimationFrame` n'est introduit : la règle en tête de ce fichier tient, et
+  // c'est le compositeur qui lisse.
+  const respiration = $derived(Math.max(0, Math.min(1, niveau)));
 
   /** 54 poussières et 16 particules de courant : les nombres de la planche. */
   const POUSSIERES = 54;
@@ -93,7 +107,7 @@
   })();
 </script>
 
-<div class="champ" class:lent={!joue} aria-hidden="true">
+<div class="champ" class:lent={!joue} style:--niveau={respiration} aria-hidden="true">
   <!-- Les deux lignes qui convergent et le courant qui en repart. Un seul `<svg>`, parce que
        ce sont des traits et non des éléments : rien ici n'est cliquable ni lisible. -->
   <svg viewBox="0 0 1280 800" preserveAspectRatio="none">
@@ -157,6 +171,11 @@
 
   svg path.courant {
     stroke: var(--trait-courant);
+    /* Le courant suit le niveau : c'est le trait qui part du point de convergence, donc celui
+       qui lit comme « ce qui sort ». À zéro il reste visible — le dessin de la planche ne
+       disparaît pas quand la musique est en pause. */
+    opacity: calc(0.45 + var(--niveau, 0) * 0.55);
+    transition: opacity 120ms linear;
   }
 
   /* La lueur au point de convergence : un gradient radial de 180 px à 7 %, à 52 % de la
@@ -171,6 +190,13 @@
     border-radius: 50%;
     background: var(--lueur-convergence);
     display: block;
+    /* La lueur enfle de 8 % au maximum. Mesuré à l'œil sur la planche : au-delà, le point de
+       convergence se met à pulser comme un gyrophare et on ne regarde plus que lui. */
+    opacity: calc(0.6 + var(--niveau, 0) * 0.4);
+    transform: scale(calc(0.96 + var(--niveau, 0) * 0.08));
+    transition:
+      opacity 120ms linear,
+      transform 120ms linear;
   }
 
   .poussiere,

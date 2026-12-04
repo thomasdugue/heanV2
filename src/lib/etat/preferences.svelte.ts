@@ -13,9 +13,19 @@ const CLE = 'hean.preferences';
 export interface Preferences {
   /** Le volume appliqué au lancement, de 0 à 1. */
   volumeDeDepart: number;
+  /** L'interrupteur de l'égaliseur. */
+  egaliseurActif: boolean;
+  /** Les huit gains de l'égaliseur, en dB, dans l'ordre des bandes. */
+  egaliseurGains: number[];
 }
 
-const DEFAUTS: Preferences = { volumeDeDepart: 1 };
+const PLAT = [0, 0, 0, 0, 0, 0, 0, 0];
+
+const DEFAUTS: Preferences = {
+  volumeDeDepart: 1,
+  egaliseurActif: false,
+  egaliseurGains: [...PLAT],
+};
 
 let courantes = $state<Preferences>(lire());
 
@@ -25,11 +35,21 @@ function lire(): Preferences {
     if (brut === null) return { ...DEFAUTS };
     const lu: unknown = JSON.parse(brut);
     if (typeof lu !== 'object' || lu === null) return { ...DEFAUTS };
-    const v = (lu as Partial<Preferences>).volumeDeDepart;
+    const p = lu as Partial<Preferences>;
+    const v = p.volumeDeDepart;
+    const g = p.egaliseurGains;
     return {
       // Une valeur hors bornes retombe sur le défaut : un volume de 1 500 % ne doit pas
       // arriver au moteur parce qu'un fichier de préférences a été édité à la main.
       volumeDeDepart: typeof v === 'number' && v >= 0 && v <= 1 ? v : DEFAUTS.volumeDeDepart,
+      egaliseurActif: p.egaliseurActif === true,
+      // Huit nombres, et huit exactement : une courbe tronquée laisserait des bandes au
+      // hasard de ce que le moteur avait déjà. Le moteur borne aussi, mais une courbe lue
+      // ici sert d'abord à dessiner les curseurs.
+      egaliseurGains:
+        Array.isArray(g) && g.length === 8 && g.every((x) => typeof x === 'number' && x >= -12 && x <= 12)
+          ? [...g]
+          : [...PLAT],
     };
   } catch {
     return { ...DEFAUTS };

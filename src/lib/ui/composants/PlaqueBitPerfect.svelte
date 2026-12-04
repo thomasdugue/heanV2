@@ -19,6 +19,16 @@
   // profondeur de bits (`audio_engine.rs` de V1, l.546) ; et une bande à 0 dB est bypassée
   // côté Rust, donc le traitement commence au premier gain qui bouge.
   //
+  // ⚠️ **L'ÉTAT ROUGE EST DEVENU INATTEIGNABLE LE 2026-12-04**, et ce fichier ne l'a su que
+  // parce qu'on est venu l'y brancher. L'égaliseur a rejoint les conditions du bit-perfect
+  // côté moteur (`lecteur/publication.rs`), donc `bitPerfect && traitement` — l'ancienne
+  // définition du rouge — ne peut plus être vrai : le drapeau tombe à faux dès que la courbe
+  // bouge. Le croisement de la décision du 1er décembre demande donc **trois** entrées et non
+  // deux : le drapeau, le traitement, et le rééchantillonnage, qui dit laquelle des deux
+  // conditions manque. C'est aussi lui, et non le drapeau, qui décide de la flèche « ↓ » :
+  // avec l'ancien code, un égaliseur actif sur un flux non converti affichait « 44,1 kHz ↓ »,
+  // soit une conversion qui n'avait pas lieu.
+  //
   // **Le rendu du métal vit dans `PlaqueMetal.svelte`**, et seulement pour l'état « metal ».
   // Les planches ne connaissent que celui-là : les trois autres sont nés de la décision du
   // 1er décembre, qui leur est postérieure. Les planches donnent donc la MATIÈRE de l'état
@@ -34,9 +44,12 @@
     format?: string;
     /** `hero` dans la bande d'accueil, `barre` dans la barre de lecture. */
     variante?: 'hero' | 'barre';
-    /** Le drapeau du MOTEUR. Jamais une déduction sur le fichier. */
+    /** Le drapeau du MOTEUR, ses quatre conditions comprises. Jamais une déduction. */
     bitPerfect: boolean;
-    /** L'égaliseur traite-t-il le signal ? Faux tant que l'égaliseur n'est pas branché. */
+    /** La sortie tourne-t-elle à la fréquence de la source ? Le second drapeau du moteur :
+     *  il dit, quand le premier est faux, si c'est une conversion ou un traitement. */
+    sansReechantillonnage: boolean;
+    /** L'égaliseur traite-t-il le signal ? Faux quand sa courbe est plate. */
     traitement?: boolean;
     /** Cliquable quand un traitement tourne : la plaque est la porte de l'égaliseur. */
     onouvrir?: () => void;
@@ -49,17 +62,20 @@
     format = '',
     variante = 'barre',
     bitPerfect,
+    sansReechantillonnage,
     traitement = false,
     onouvrir,
   }: Props = $props();
 
-  const metal = $derived(bitPerfect && !traitement);
-  const rouge = $derived(bitPerfect && traitement);
-  const gris = $derived(!bitPerfect && traitement);
+  // Le moteur dit oui : alors rien ne traite, c'est l'une de ses quatre conditions.
+  const metal = $derived(bitPerfect);
+  // Il dit non alors que la fréquence est tenue : c'est l'égaliseur qui coûte le mot.
+  const rouge = $derived(!bitPerfect && traitement && sansReechantillonnage);
+  const gris = $derived(!bitPerfect && traitement && !sansReechantillonnage);
 
   const src = $derived(sourceBits > 0 ? `${sourceBits}/${Math.round(sourceHz / 1000)}` : frequence(sourceHz));
   const out = $derived(
-    bitPerfect ? src : `${frequence(sortieHz)} ↓`,
+    sansReechantillonnage ? src : `${frequence(sortieHz)} ↓`,
   );
 
   /** Ce que la plaque de métal écrit. La bande d'accueil nomme le format et les deux chiffres

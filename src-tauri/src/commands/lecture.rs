@@ -20,6 +20,7 @@ use std::sync::Mutex;
 use tauri::State;
 
 use crate::audio::chain::Volume;
+use crate::audio::egaliseur::PLAT;
 use crate::audio::lecteur::{Commande, Lecteur};
 
 /// L'état partagé : le lecteur, derrière un verrou — comme la bibliothèque, et pour la même
@@ -88,6 +89,8 @@ pub struct EtatLecture {
     pub bit_perfect: bool,
     pub sans_reechantillonnage: bool,
     pub mode_exclusif: bool,
+    pub traitement: bool,
+    pub niveau: f32,
     pub source_hz: u32,
     pub source_bits: u32,
     pub sortie_hz: u32,
@@ -185,6 +188,32 @@ pub fn set_volume(etat: State<'_, Lecture>, volume: f32) -> Result<(), String> {
     )
 }
 
+/// La courbe de l'égaliseur : huit gains en dB, dans l'ordre des bandes
+/// (`audio::egaliseur::FREQUENCES_HZ`), bornés à ±12 dB côté moteur.
+///
+/// **Une courbe qui n'est pas plate retire le bit-perfect**, et l'écran le dit par le champ
+/// `traitement` de `playback_state` : c'est la quatrième condition, au même titre que le
+/// volume. `actif` à faux garde la courbe sans la jouer.
+///
+/// Les gains arrivent en `Vec` et non en tableau de huit : `specta` rendrait un tuple
+/// TypeScript de huit nombres, que le panneau devrait construire case par case.
+#[tauri::command]
+#[specta::specta]
+pub fn set_eq(etat: State<'_, Lecture>, actif: bool, gains: Vec<f32>) -> Result<(), String> {
+    let mut courbe = PLAT;
+    for (case, gain) in courbe.iter_mut().zip(gains) {
+        *case = gain;
+    }
+    envoyer(
+        &etat,
+        "régler l'égaliseur",
+        Commande::Egaliseur {
+            actif,
+            gains: courbe,
+        },
+    )
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn set_audio_device(etat: State<'_, Lecture>, id: u32) -> Result<(), String> {
@@ -230,6 +259,8 @@ pub fn playback_state(etat: State<'_, Lecture>) -> EtatLecture {
         bit_perfect: e.bit_perfect.load(Relaxed),
         sans_reechantillonnage: e.sans_reechantillonnage.load(Relaxed),
         mode_exclusif: e.mode_exclusif.load(Relaxed),
+        traitement: !e.egaliseur.est_plat(),
+        niveau: e.niveau(),
         source_hz: e.source_hz.load(Relaxed),
         source_bits: e.source_bits.load(Relaxed),
         sortie_hz: e.sortie_hz.load(Relaxed),

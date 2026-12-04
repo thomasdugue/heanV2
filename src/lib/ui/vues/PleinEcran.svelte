@@ -104,7 +104,8 @@
   style={styleDAmbiance(ambiance())}
 >
   <div class="fond" aria-hidden="true"></div>
-  <ChampParticules {joue} />
+  <!-- `?? 0` : `specta` rend un `f32` en `number | null`, parce qu'un NaN ne survit pas à JSON. -->
+  <ChampParticules {joue} niveau={etat.niveau ?? 0} />
 
   <button type="button" class="quitter" aria-label="Exit full screen" onclick={onquitter}>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -144,6 +145,8 @@
         sourceBits={etat.source_bits}
         sortieHz={etat.sortie_hz}
         bitPerfect={etat.bit_perfect}
+        sansReechantillonnage={etat.sans_reechantillonnage}
+        traitement={etat.traitement}
       />
     {/if}
   </div>

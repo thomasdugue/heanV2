@@ -133,6 +133,8 @@
         sourceBits={etat.source_bits}
         sortieHz={etat.sortie_hz}
         bitPerfect={etat.bit_perfect}
+        sansReechantillonnage={etat.sans_reechantillonnage}
+        traitement={etat.traitement}
         onouvrir={() => basculerLePanneau('egaliseur')}
       />
     {:else}

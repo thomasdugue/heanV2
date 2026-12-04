@@ -133,11 +133,15 @@ n'a pas d'échantillon d'origine à préserver, donc la question de la fidélit�
 - **2 Mo de binaires dans le dépôt**, dont 750 Ko de goldens. C'est le prix du 24/192 : son
   golden pèse 576 Ko pour une demi-seconde. Un budget les plafonne à 4 Mo.
 
-- **L'égaliseur n'est pas implémenté.** Les fréquences de ses huit bandes sont une donnée de
-  parité avec V1 que le bootstrap ne contient pas, et les inventer créerait exactement l'écart
-  silencieux que la reconstruction cherche à éviter. `est_transparente()` ne couvre donc que
-  le volume aujourd'hui, et devra exiger **aussi** que l'égaliseur soit plat quand il
-  arrivera. C'est écrit dans [`chain.rs`](../../src-tauri/src/audio/chain.rs).
+- ~~**L'égaliseur n'est pas implémenté.**~~ **Levé le 2026-12-04.** Il l'est, dans
+  [`egaliseur.rs`](../../src-tauri/src/audio/egaliseur.rs) : huit bandes aux fréquences de V1,
+  ±12 dB, filtres biquad dans le callback, et une bande à 0 dB bypassée. `est_transparente()`
+  exige donc **aussi** que l'égaliseur soit plat, comme cette limite l'annonçait, et le
+  quatrième terme du bit-perfect se vérifie au lieu d'être vrai par absence
+  ([`lecteur/publication.rs`](../../src-tauri/src/audio/lecteur/publication.rs)).
+  ⚠️ Au passage : **le gain de V1 ne valait pas celui qu'il affichait** — il passait un gain
+  linéaire à `Type::PeakingEQ`, qui attend des décibels, ce qui tiercait ses boosts et
+  transformait ses coupes en bosses. Mesuré, corrigé, et sous test.
 
 - **`decoder_entierement` charge tout en mémoire.** C'est une commodité de test, pas le
   chemin de lecture : le moteur consommera `Decodeur::suivant()`, qui rend des blocs, et un

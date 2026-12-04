@@ -45,6 +45,7 @@ pub fn ipc_builder() -> Builder<tauri::Wry> {
         commands::lecture::playback_seek,
         commands::lecture::playback_skip,
         commands::lecture::set_volume,
+        commands::lecture::set_eq,
         commands::lecture::set_audio_device,
         commands::lecture::set_exclusive_mode,
         commands::lecture::refresh_audio_devices,

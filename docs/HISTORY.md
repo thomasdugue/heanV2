@@ -1898,3 +1898,19 @@ cd $HOME/Documents/Thomas/heanV2 && npm run tauri dev
   calculés, `recently_added_albums` qui lit enfin `ajoutee_le`, `quit_app`, volume de départ, avis.
   Tokens des planches dans **un second fichier** : `tokens.css` reste le relevé de e12a200.
   **Non porté, et dit** : les interrupteurs de `PanSettings` qui ne commanderaient rien.
+
+- **2026-12-04** (le son) : séance ouverte sur trois petites dettes — le §1 de l'**ADR 0023**
+  amendé pour couvrir les 23 tokens des planches, **W005** passé de « à porter » à porté (17
+  sur 24), et la file des pochettes **dédoublée** (4 jetons distants, 8 locaux : une pochette
+  locale ne fait plus la queue derrière un NAS muet, mesuré par trois tests d'exécution).
+  Puis l'audit des 16 planches contre le code, qui a d'abord été fait **sur les métadonnées du
+  canevas et non sur les planches** — Thomas l'a relevé, et la relecture des 16 fichiers a
+  renversé une de mes conclusions : le cœur à `#555`/20 px est **fidèle à la planche**, c'est
+  la revue de design qui s'en écarte. Décision : **on suit les planches.**
+  Premier chantier, **l'égaliseur atteint le son** : `audio/egaliseur.rs`, huit bandes aux
+  fréquences de V1, ±12 dB, biquads dans le callback, bande à 0 dB bypassée. Il est entré dans
+  les conditions du bit-perfect (`publication.rs`), la plaque reçoit `traitement`, et le champ
+  de particules **respire** sur la valeur efficace mesurée dans le callback. ⚠️ Deux défauts
+  attrapés : **V1 passait un gain linéaire** là où `PeakingEQ` attend des décibels — ses
+  coupes étaient des bosses — et le branchement a rendu l'état **rouge** de la plaque
+  inatteignable, d'où sa troisième entrée. Reste à juger à l'oreille : protocole, étapes 19-24.

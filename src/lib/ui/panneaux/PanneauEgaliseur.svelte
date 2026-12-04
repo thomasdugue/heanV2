@@ -1,22 +1,22 @@
 <script lang="ts">
-  // L'égaliseur : huit bandes, onze préréglages, et **rien qui atteigne le son**.
+  // L'égaliseur : huit bandes, onze préréglages, et **la courbe atteint le son** depuis le
+  // 2026-12-04 (`src-tauri/src/audio/egaliseur.rs`).
   //
-  // ⚠️ **C'est une façade, et l'écran le dit.** Brancher cette courbe demande de porter les
-  // filtres biquad de V1 dans le moteur, c'est-à-dire de modifier la zone audio — ce que la
-  // règle de zones interdit pendant un travail d'interface, et pour une bonne raison : un
-  // défaut de bit-perfect ne fait échouer aucun test, ça joue un peu moins bien, et l'oreille
-  // de Thomas est le seul juge.
-  //
-  // Un contrôle dessiné doit répondre : la courbe se tire, elle garde sa valeur, et le bandeau
-  // du haut dit où va cette valeur. Ce qu'on ne fait pas, c'est laisser croire.
+  // Le bandeau « not connected to the audio engine » qui vivait ici n'a plus d'objet et a
+  // été retiré avec le branchement : un écran qui annonce une limite levée est un écran qui
+  // ment, exactement comme celui qui annonce une fonction absente.
   //
   // **Huit bandes et non dix** : ce sont celles de la planche `PanEq`, qui sont aussi celles
   // des onze préréglages de V1 — un tableau de dix valeurs pour huit curseurs ne se poserait
-  // nulle part. Rappel qui compte pour la plaque bit-perfect : une bande à 0 dB est
-  // **bypassée** côté Rust, donc le traitement commence au premier gain qui bouge, pas à
-  // l'activation de l'interrupteur.
+  // nulle part. Elles sont vérifiées côté Rust (`les_bandes_sont_celles_du_panneau`).
+  //
+  // Rappel qui compte pour la plaque bit-perfect : une bande à 0 dB est **bypassée** côté
+  // Rust, donc le traitement commence au premier gain qui bouge, pas à l'activation de
+  // l'interrupteur. C'est pourquoi `traite` exige les deux.
   import CourbeEgaliseur from './CourbeEgaliseur.svelte';
   import Interrupteur from '../composants/Interrupteur.svelte';
+  import { reglerLEgaliseur } from '../../etat/lecture.svelte';
+  import { changerUnePreference, preferences } from '../../etat/preferences.svelte';
 
   const BANDES = [32, 64, 250, 1000, 2000, 4000, 8000, 16000] as const;
 
@@ -35,11 +35,23 @@
     { nom: 'Late Night', gains: [3, 2, 0, -2, -2, 0, 1, 2] },
   ];
 
-  let actif = $state(false);
-  let gains = $state<number[]>(BANDES.map(() => 0));
+  // Repris des préférences : une courbe qu'on refait à chaque lancement n'est pas un réglage.
+  let actif = $state(preferences().egaliseurActif);
+  let gains = $state<number[]>([...preferences().egaliseurGains]);
   let listeOuverte = $state(false);
 
   const traite = $derived(actif && gains.some((g) => g !== 0));
+
+  // Un seul endroit qui pousse vers le moteur et qui garde — y compris quand le curseur est
+  // tiré, parce que `CourbeEgaliseur` lie `gains` dans les deux sens et n'appelle personne.
+  // L'ordre est un envoi d'atomiques : le tirer à chaque pixel ne coûte rien, et c'est ce qui
+  // fait que la courbe s'entend pendant qu'on la tire, et non au relâchement.
+  $effect(() => {
+    const courbe = [...gains];
+    void reglerLEgaliseur(actif, courbe);
+    changerUnePreference('egaliseurActif', actif);
+    changerUnePreference('egaliseurGains', courbe);
+  });
 
   /** Le préréglage courant, ou « Custom » dès qu'un point bouge. Comparé valeur par valeur :
    *  c'est ce qui fait repasser à « Custom » au premier demi-décibel. */
@@ -98,17 +110,10 @@
   becomes Custom as soon as you move one.
 </p>
 
-<!-- Pas un fond rouge, pas une alarme : un fait. Ce bandeau disparaîtra le jour où les
-     filtres seront portés dans le moteur. -->
-<p class="avis">
-  This curve is not connected to the audio engine yet. Wiring it means touching the playback
-  path, which is a separate piece of work.
-</p>
-
+<!-- Pas un fond rouge, pas une alarme : un fait, et il est maintenant vrai au présent. -->
 {#if traite}
   <p class="consequence">
-    Once wired, this would put a filter in the signal path — and the plate in the player bar
-    would stop saying « bit perfect ».
+    A filter is in the signal path — the plate in the player bar no longer says « bit perfect ».
   </p>
 {/if}
 
@@ -201,17 +206,6 @@
     margin: var(--sp-base) var(--sp-lg);
     font-size: var(--fs-small);
     line-height: 1.5;
-    color: var(--color-text-muted);
-  }
-
-  .avis {
-    margin: 0 var(--sp-lg) var(--sp-base);
-    padding: var(--sp-md);
-    border-radius: var(--radius-sm);
-    background: var(--glass-lo);
-    border: 1px solid var(--color-border-light);
-    font-size: var(--fs-body);
-    line-height: 1.6;
     color: var(--color-text-muted);
   }
 

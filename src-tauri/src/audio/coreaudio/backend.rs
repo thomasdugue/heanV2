@@ -39,6 +39,7 @@ use super::routage::Routage;
 use super::tampon::{self, Jauge, Producteur};
 use crate::audio::backend::BackendAudio;
 use crate::audio::chain::Volume;
+use crate::audio::egaliseur::Gains;
 use crate::audio::error::ErreurAudio;
 use crate::audio::format::FormatAudio;
 
@@ -121,6 +122,19 @@ impl BackendCoreAudio {
         if let Some(etat) = &self.etat {
             etat.definir_volume(volume);
         }
+    }
+
+    /// Pousse la courbe vers le flux ouvert. Sans flux, il n'y a rien à régler : la courbe
+    /// vit dans `EtatPartage` et sera reposée à l'ouverture (voir `lecteur/pilotage.rs`).
+    pub fn definir_egaliseur(&self, actif: bool, gains: Gains) {
+        if let Some(etat) = &self.etat {
+            etat.egaliseur.definir(actif, gains);
+        }
+    }
+
+    /// Le niveau de sortie mesuré par le callback, de 0 à 1. Zéro quand rien ne joue.
+    pub fn niveau(&self) -> f32 {
+        self.etat.as_ref().map(|e| e.niveau()).unwrap_or(0.0)
     }
 
     /// Coupe la lecture **tout de suite**, en jetant ce qui attend, et rend le matériel.

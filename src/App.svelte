@@ -100,6 +100,9 @@
       version = await appVersion();
       // Le volume de départ, appliqué avant que quoi que ce soit joue.
       void lecture.reglerLeVolume(preferences().volumeDeDepart);
+      // La courbe de l'égaliseur de même, et même si le panneau n'est jamais ouvert : un
+      // réglage gardé ne serait sinon gardé qu'à l'écran. Posée y compris plate.
+      void lecture.reglerLEgaliseur(preferences().egaliseurActif, preferences().egaliseurGains);
       // ⚠️ Les SOURCES d'abord, la bibliothèque ensuite. `charger()` rend `estChargee()`
       // vraie ; si les sources n'étaient pas encore lues, la condition « chargée, zéro
       // piste, zéro source » devenait vraie une fraction de seconde chez quelqu'un dont le

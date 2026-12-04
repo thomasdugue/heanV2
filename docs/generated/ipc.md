@@ -5,7 +5,7 @@
 V1 appelait ses 86 commandes et ses 17 events par des chaînes de caractères, vérifiées nulle part.
 Ici, renommer une commande côté Rust casse la compilation du frontend.
 
-## Commandes (42)
+## Commandes (43)
 
 | TypeScript | Rust | Retour |
 |---|---|---|
@@ -34,6 +34,7 @@ Ici, renommer une commande côté Rust casse la compilation du frontend.
 | `playbackSeek` | `playback_seek` | `null` |
 | `playbackSkip` | `playback_skip` | `null` |
 | `setVolume` | `set_volume` | `null` |
+| `setEq` | `set_eq` | `null` |
 | `setAudioDevice` | `set_audio_device` | `null` |
 | `setExclusiveMode` | `set_exclusive_mode` | `null` |
 | `refreshAudioDevices` | `refresh_audio_devices` | `null` |
