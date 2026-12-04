@@ -1914,3 +1914,17 @@ cd $HOME/Documents/Thomas/heanV2 && npm run tauri dev
   attrapés : **V1 passait un gain linéaire** là où `PeakingEQ` attend des décibels — ses
   coupes étaient des bosses — et le branchement a rendu l'état **rouge** de la plaque
   inatteignable, d'où sa troisième entrée. Reste à juger à l'oreille : protocole, étapes 19-24.
+- **2026-12-04** (suite) : la porte de l'égaliseur, puis **le deuxième chantier : l'onboarding**.
+  La courbe atteignait le son, mais rien ne l'ouvrait — Thomas : « il n'y a aucune interface en
+  front pour afficher l'équaliser ». Porte posée au pied du menu des sorties, comme en V1. Le
+  glissement collait pour deux raisons, aucune n'étant le filtre : `poser()` réaffectait les gains
+  à chaque `mousemove` alors que le pas est le demi-décibel, et l'`$effect` écrivait
+  `localStorage` dans la foulée — deux `JSON.stringify` synchrones par mouvement. La garde attend
+  maintenant 250 ms d'immobilité ; l'ordre au moteur reste immédiat.
+  Puis **le premier lancement en entier** : six écrans dans la boîte (choix, machines, connexion,
+  dossier, indexation, fin) et **sept pannes**, là où V1 n'en avait aucune — un `showToast` qui
+  s'effaçait, identique pour un mot de passe faux et un serveur éteint. ⚠️ **Aucune panne ne
+  devine sa cause** : `network/erreur.rs` dit que `pavao` rend la même erreur pour un accès refusé
+  et un chemin absent, donc elles sont nommées par le geste qui a échoué. Écrans dupliqués, appels
+  SMB non : un seul parcours au backend. Écarts 15 à 19 fermés, 17 des deux côtés. ⚠️ **Rien n'a
+  encore été regardé dans l'app** — ça demande un NAS : `docs/PROTOCOLE-PREMIER-LANCEMENT.md`.

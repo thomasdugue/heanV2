@@ -179,7 +179,7 @@ Toujours aucun nouveau token.
 | **V1** | le parcours d'onboarding n'a **aucun** état d'échec. L'étape d'authentification fait `showToast('Connection failed: ' + e)` (`onboarding.js` 533-535) : un bandeau qui disparaît, portant la ligne brute de libsmbclient (`SMB connection failed to 192.168.1.42: Connection timed out (os error 60)`). L'utilisateur reste sur l'étape, le bouton se réarme, rien ne dit quoi faire. Mot de passe faux, serveur éteint et partage interdit donnent le même bandeau |
 | **V2** | un bloc persistant sous le bouton, en trois temps : la cause en clair, le geste à faire, puis la ligne brute **repliée** sous « Technical detail ». Un texte par cause. Même bloc à l'étape de navigation, pour un partage qui refuse sa liste |
 | **Pourquoi** | la panne la plus probable du produit — un NAS qui refuse — était la moins expliquée. La ligne brute n'est pas supprimée, elle est reléguée : un testeur en a besoin pour un rapport de bug |
-| **Vérifié** | défaut **mesuré** dans `onboarding.js` ; états dessinés sur maquette, non implémentés |
+| **Vérifié** | défaut **mesuré** dans `onboarding.js` ; **implémenté le 2026-12-04** — sept états, un par geste qui peut échouer, éprouvés dans `tests/unit/bienvenue.test.ts`. ⚠️ Aucun ne devine sa cause, et c'est le backend qui l'impose : `network/erreur.rs` écrit que `pavao` rend la même erreur pour un accès refusé et un chemin absent. Ils sont donc nommés par le geste — chercher, se connecter, lire, enregistrer, indexer — pas par un diagnostic. **Pas encore regardé dans l'app** : demande un NAS, [protocole](PROTOCOLE-PREMIER-LANCEMENT.md) |
 
 ## 16. La découverte réseau peut être relancée
 
@@ -188,7 +188,7 @@ Toujours aucun nouveau token.
 | **V1** | `initDiscovery()` ne tourne qu'à l'ouverture. Aucun bouton ne la relance : si le NAS se réveille après, il faut fermer et réouvrir la modale. Et si elle ne trouve rien, « Scanning network… » tourne **sans fin** — le spinner est du markup statique, que rien ne masque (`onboarding.js` 148 ; aucun code ne le retire) |
 | **V2** | un bouton « Search again » à côté du décompte, et un état de fin de recherche : « No device answered », la cause la plus fréquente (le service SMB est actif mais son annonce est coupée), et les deux issues — saisir l'adresse, ou chercher encore |
 | **Pourquoi** | un spinner sans fin est un cul-de-sac. L'onglet Manual existait déjà, mais rien n'y menait |
-| **Vérifié** | défaut **mesuré** ; correction dessinée sur maquette |
+| **Vérifié** | défaut **mesuré** ; **implémenté le 2026-12-04** — « Search again » au pied, la saisie manuelle en issue du bloc d'erreur, et deux états distincts : la recherche qui ÉCHOUE (permission « Local Network » de macOS) et celle qui n'aboutit pas. V1 les confondait en n'en montrant aucune. **Pas encore regardé dans l'app** : demande un NAS, [protocole](PROTOCOLE-PREMIER-LANCEMENT.md) |
 
 ## 17. L'emplacement et la sélection sont deux lignes distinctes
 
@@ -197,7 +197,7 @@ Toujours aucun nouveau token.
 | **V1** | une seule ligne de chemin, et elle montre l'**emplacement** parcouru (`updateBrowsePath`), tandis que « Add this folder » ajoute le dossier **sélectionné**. Les deux peuvent différer : on peut être dans `/Music` et avoir sélectionné `/Music/FLAC 24-bit` |
 | **V2** | la ligne du haut dit où on est. Une seconde ligne, sous la liste, dit ce qui sera ajouté (`Will add //nas.local/Music/FLAC 24-bit`), avec une coche verte. Le bouton s'appelle « Add selected folder » |
 | **Pourquoi** | ajouter la mauvaise source réseau coûte un scan complet. Le libellé « this folder » désignait quelque chose que l'écran n'affichait pas |
-| **Vérifié** | ambiguïté **mesurée** dans `onboarding.js` et `network.js` ; correction dessinée |
+| **Vérifié** | ambiguïté **mesurée** dans `onboarding.js` et `network.js` ; **implémentée le 2026-12-04** dans `LigneAjout.svelte`, et **des deux côtés** — le premier lancement et la modale `SourceNAS` posent la même question, n'y répondre que d'un côté aurait fait diverger deux parcours du même geste. La coche est en `--color-green` et non `--color-success`, qui vaut `#fff` dans les tokens de V1 |
 
 ## 18. Le retour du navigateur de fichiers nomme sa destination
 
@@ -206,7 +206,7 @@ Toujours aucun nouveau token.
 | **V1** | la ligne de retour s'appelle `..`, en `--color-text-faint` (#555, soit 2,7:1) : le seul contrôle de navigation de la liste est son élément le moins lisible |
 | **V2** | « All shares » à la racine, « Back to Music » ailleurs, en #888. Un chevron n'apparaît au survol que sur les lignes qui s'ouvrent vraiment |
 | **Pourquoi** | `..` est une convention de terminal. Et V1 connaissait déjà la destination : elle la calculait pour naviguer |
-| **Vérifié** | défaut **mesuré** ; prolonge l'écart 10 sur le contraste |
+| **Vérifié** | défaut **mesuré** ; **implémenté le 2026-12-04** dans le premier lancement (`retour()` nomme le partage à la racine, le dossier parent ailleurs). La modale `SourceNAS` n'est pas touchée : son retour est un bouton de pied libellé « Up one level », donc elle n'a jamais porté le défaut — le `..` en `--color-text-faint` était dans la liste |
 
 ## 19. Une indexation interrompue a une sortie
 
@@ -215,7 +215,7 @@ Toujours aucun nouveau token.
 | **V1** | l'étape d'indexation n'écoute que `scan_progress` et `scan_complete` (`onboarding.js` 848-905). Aucun écouteur d'erreur, aucun délai de garde, aucun bouton — ni retour, ni fermeture. Si le NAS s'endort pendant le premier scan, le compteur se fige et l'écran reste là, définitivement |
 | **V2** | un état « The server stopped answering », le nombre de pistes déjà lues, et deux issues : garder ce qui a été trouvé (la bibliothèque est partielle, et l'écran final le dit) ou relancer |
 | **Pourquoi** | un NAS qui s'endort pendant un premier scan est le cas le plus banal, et c'était le seul écran de l'application sans aucune sortie |
-| **Vérifié** | défaut **mesuré** dans `onboarding.js` ; état dessiné, non implémenté |
+| **Vérifié** | défaut **mesuré** dans `onboarding.js` ; **implémenté le 2026-12-04** — deux issues, « Scan again » et « Keep what was read », et la source reste enregistrée (éprouvé). ⚠️ **Le nombre de pistes déjà lues n'y est pas** : `scan_network_source` ne rend un rapport qu'à la fin et n'émet rien pendant, donc ce chiffre n'existe pas côté interface. Un compteur demanderait un canal de progression côté Rust — même limite que `Indexation.svelte`, et INV-28 interdit de l'inventer. Ce qui est montré est le temps écoulé, compté sur place |
 
 ---
 

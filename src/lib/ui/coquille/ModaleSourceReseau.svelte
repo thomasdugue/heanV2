@@ -18,6 +18,7 @@
   // plus probable du produit.
   import Bouton from '../composants/Bouton.svelte';
   import BlocErreur from '../composants/BlocErreur.svelte';
+  import LigneAjout from '../composants/LigneAjout.svelte';
   import Modale from '../composants/Modale.svelte';
   import ParcoursDistant from './ParcoursDistant.svelte';
   import {
@@ -257,6 +258,10 @@
         onentrer={(n) => void entrerDans(n)}
       />
       <p class="aide">Click to select · double-click to open</p>
+      <!-- La ligne du dessus dit OÙ ON EST, celle-ci ce qui sera AJOUTÉ. L'écart 17 vaut ici
+           autant que dans le premier lancement : les deux écrans posent la même question, et
+           n'y répondre que d'un côté ferait diverger deux parcours du même geste. -->
+      <LigneAjout chemin={`//${hote}/${partage}${cheminChoisi}`} />
     {/if}
   {:else}
     <p class="chemin" data-selectable>smb://{hote}/{partage}{cheminChoisi}</p>

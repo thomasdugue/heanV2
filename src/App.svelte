@@ -318,13 +318,11 @@
 
 {#if bienvenue}
   <PremierLancement
-    onlocal={() => {
+    {depot}
+    onlocal={() => ouvrirLePanneau('reglages')}
+    onfini={(liste) => {
       nePlusMontrerLaBienvenue();
-      ouvrirLePanneau('reglages');
-    }}
-    onreseau={() => {
-      nePlusMontrerLaBienvenue();
-      ajoutDeSource = true;
+      sources = liste;
     }}
     onplusTard={nePlusMontrerLaBienvenue}
   />
