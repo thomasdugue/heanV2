@@ -2005,3 +2005,19 @@ cd $HOME/Documents/Thomas/heanV2 && npm run tauri dev
   **4.** Et la grille sort dans **`GrilleReprise.svelte`**, à comportement constant :
   `Accueil.svelte` tombe de **400/400 à 302**. V002 se lit maintenant dans deux fichiers, la
   frontière du test suivant celle du code. Quatre défauts injectés, quatre rouges. `./check` VERT.
+
+- **2026-12-05** (vague 1 de la conformité au canevas) : la revue mesurée entre dans le dépôt
+  (`docs/REVUE-CONFORMITE-CANEVAS-2026-12-05.md`) et ses six premiers oublis sont corrigés, un
+  commit chacun. Le plus visible : la **plaque bit-perfect** n'avait ni capitales ni
+  interlettrage, et `PlaqueBitPerfect` passait **deux chaînes pour le même mot** — c'était la
+  cause, le `text-transform` manquant rendait la divergence visible au lieu de l'absorber. Le
+  **panneau Infos** tenait deux registres : cinq champs en DM Sans rejoignent le mono capitales
+  des trois autres, et la liste passe en **trois colonnes** pour la rangée Year/Track/Genre de la
+  planche. Trois tokens nouveaux dans `tokens-canevas.css` — `--surface-panneau`,
+  `--ombre-panneau`, `--color-text-secondary` — tous nommant une valeur relevée (ADR 0023 §1).
+  `BoutonMono` naît parce que le même glissement s'était produit **trois fois séparément**
+  (`Reset`, `Check`, `Quit Hean`), chacun avec sa feuille de style et aucune nommant le registre ;
+  `Quit Hean` retrouve au passage `--color-error-muted`, et « Not sent » quitte un gris à 3,4:1
+  posé sur du 10 px. Deux hauteurs **écrites** plutôt que déduites (en-tête de panneau, bouton
+  mono) : déduites, elles bougeaient avec les métriques de la fonte. Reporté : la fin d'A7, tout
+  A8, et les quatre points du groupe B, qui attendent Thomas. `./check` VERT.
