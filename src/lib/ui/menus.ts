@@ -38,7 +38,7 @@ export function entreesDuMenu(cible: CibleDeMenu, ou?: Vue['nom']): EntreeDeMenu
   // quand on l'exclut par un `||`. Le `switch` le rétrécit, lui.
   switch (cible.genre) {
     case 'album':
-      return entreesDAlbum();
+      return entreesDAlbum(ou);
     case 'artiste':
     case 'collection':
       return entreesDUnEnsemble();
@@ -99,13 +99,36 @@ function entreesDePistes(
   return out;
 }
 
-/** Le menu d'un album. Les trois entrées de `showAlbumContextMenu` de V1, dans son ordre. */
-function entreesDAlbum(): EntreeDeMenu[] {
-  return [
+/**
+ * Le menu d'un album. Les trois entrées de `showAlbumContextMenu` de V1, dans son ordre, plus
+ * une quatrième.
+ *
+ * **« Go to album » est un écart assumé, et il a une cause datée.** Depuis le 2026-12-05, un
+ * clic sur « Recently Played » LANCE l'album au lieu d'ouvrir sa page — c'est le comportement
+ * de V1, dont la section listait des pistes. Mais là-bas le clic gauche de la carte d'album
+ * ouvrait la page, donc V1 n'a jamais eu besoin de ce verbe dans son menu ; ici la rangée de
+ * la reprise perdait son seul chemin vers la page. L'entrée le rend, et elle le rend partout
+ * où ce menu s'ouvre : les deux rangées de l'accueil, la grille de la vue Albums, les albums
+ * d'une page artiste.
+ *
+ * Elle est placée **après** les verbes d'action et dans son propre groupe, comme le « Go to
+ * album » du menu d'une piste, qui ouvre lui aussi le second groupe : les deux menus se lisent
+ * donc dans le même ordre — ce qu'on fait au disque, puis où l'on va.
+ *
+ * Et elle suit la règle qui vaut déjà pour le menu d'une piste : **on n'offre pas d'aller là
+ * où on est déjà.** Sur la page de l'album, où le clic droit de l'en-tête ouvre ce même menu,
+ * elle n'apparaît pas.
+ */
+function entreesDAlbum(ou: Vue['nom'] | undefined): EntreeDeMenu[] {
+  const out: EntreeDeMenu[] = [
     { id: 'jouerAlbum', libelle: 'Play album' },
     { id: 'fileAlbum', libelle: 'Add to queue' },
     { id: 'playlistDepuisAlbum', libelle: 'Create playlist from this album', separateurAvant: true },
   ];
+  if (ou !== 'album') {
+    out.push({ id: 'allerALAlbum', libelle: 'Go to album', separateurAvant: true });
+  }
+  return out;
 }
 
 /** Le menu d'un artiste ou d'une collection. V1 n'en offrait que deux sur un artiste, et il

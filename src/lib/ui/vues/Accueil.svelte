@@ -9,7 +9,7 @@
   // **Les quatre sections sont des questions différentes posées à la même bibliothèque**, et
   // c'est ce qui justifie qu'il y en ait quatre plutôt qu'une grille :
   //   Recently Added  — ce que le dernier scan a trouvé. Vient de la base (`ajoutee_le`).
-  //   Recently Played — ce qu'on a lancé ici. Vient du relevé local (`ui/ecoutes`).
+  //   Recently Played — les PISTES lancées ici, une par album. Relevé local (`ui/ecoutes`).
   //   Top Artists     — qui occupe le plus de place. Vient du regroupement.
   //   Mixes           — trois sélections calculées (`library/melanges`).
   //
@@ -24,12 +24,13 @@
   import CarteAlbum from '../composants/CarteAlbum.svelte';
   import CartesMelange from '../composants/CartesMelange.svelte';
   import EnteteAccueil from '../coquille/EnteteAccueil.svelte';
+  import GrilleReprise from '../composants/GrilleReprise.svelte';
   import EtatVide from '../composants/EtatVide.svelte';
   import Pochette from '../composants/Pochette.svelte';
-  import { toutesLesPistes, estChargee } from '../../library/etat.svelte';
+  import { toutesLesPistes, estChargee, indexParChemin } from '../../library/etat.svelte';
   import { grouperEnAlbums, grouperParArtiste, type Album, type Artiste } from '../../library/groupement';
   import { melangesDe } from '../../library/melanges';
-  import { albumsRecents } from '../ecoutes.svelte';
+  import { albumsRecents, pistesRecentes } from '../ecoutes.svelte';
   import { aller, allerALAlbum } from '../../etat/vue.svelte';
   import { ouvrirLePanneau } from '../../etat/panneau.svelte';
   import { ouvrirLeRetour } from '../../etat/retour.svelte';
@@ -51,6 +52,7 @@
 
   const albums = $derived(grouperEnAlbums(toutesLesPistes()));
   const parCle = $derived(new Map(albums.map((a) => [a.cle, a])));
+  const parChemin = $derived(indexParChemin());
 
   /** Ce que le dernier scan a trouvé. L'ordre vient de la base (`ajoutee_le DESC`) : le
    *  frontend ne le recalcule pas, il ne pourrait pas — la date n'est pas sur la piste. */
@@ -58,10 +60,21 @@
     recemment.map((cle) => parCle.get(cle)).filter((a) => a !== undefined).slice(0, 12),
   );
 
-  /** Ce qu'on a lancé sur cette machine, le plus récent d'abord. Six au plus : la planche en
-   *  met six dans sa grille de trois colonnes. */
+  /**
+   * Ce qu'on a lancé ici : des PISTES — titre et artiste, comme V1 —, la plus récente d'abord,
+   * six au plus (la planche en met six sur trois colonnes).
+   *
+   * Une seule par album, et **la dédup n'est pas faite ici** : elle est tenue par le relevé,
+   * qui ne garde qu'une entrée par clé d'album (INV-02 🟡, `ui/ecoutes`). La refaire à
+   * l'affichage donnerait deux endroits à tenir d'accord. Une piste disparue de la
+   * bibliothèque se saute — `filter` après résolution, pas avant le `slice`, donc six entrées
+   * affichées restent six.
+   */
   const joues = $derived(
-    albumsRecents().map((cle) => parCle.get(cle)).filter((a) => a !== undefined).slice(0, 6),
+    pistesRecentes()
+      .map((chemin) => parChemin.get(chemin))
+      .filter((p) => p !== undefined)
+      .slice(0, 6),
   );
 
   /** Les artistes qui occupent le plus de place, mesurée en albums puis en pistes. Dix : de
@@ -74,11 +87,34 @@
 
   const melanges = $derived(melangesDe(albums, toutesLesPistes(), new Set(albumsRecents())));
 
+  /** Le clic du carrousel « Recently Added » : OUVRIR. Ce qui vient d'arriver se regarde
+   *  avant de s'écouter, et c'est ce que V1 faisait de ses cartes d'album. */
   function auClic(liste: readonly { cle: string }[], e: MouseEvent): void {
     const carte = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
     if (!carte) return;
     const album = liste[Number(carte.dataset.index)];
     if (album) allerALAlbum(album);
+  }
+
+  /**
+   * **La reprise lance la piste DANS SON ALBUM**, comme V1 au commit de parité `e12a200` :
+   * `app.playTrack(trackIndex, { type: 'album', id: albumKey, tracks: albumTrackPaths })`
+   * (`noir-tauri/src/views.js:2286`, grille bâtie par piste en `:1752`). Jouer la piste seule
+   * serait plus simple et faux — la file dirait « 1 track » et le silence tomberait à la fin du
+   * morceau. L'ordre du disque est celui que le backend sert (`library/repository.rs:217`),
+   * que `grouperEnAlbums` ne retouche pas, et l'origine est le nom du disque.
+   */
+  function jouerLaReprise(piste: Track): void {
+    const album = parCle.get(piste.cle_album);
+    if (!album) return;
+    gestes.jouer(album.pistes, Math.max(0, album.pistes.indexOf(piste)), album.nom);
+  }
+
+  /** Le clic droit ouvre le menu d'une PISTE, puisque c'en est une. Il porte « Go to album » :
+   *  l'écart ouvert quand le clic gauche a cessé de naviguer se referme là. Le `preventDefault`
+   *  est fait par la grille, à qui l'événement appartient. */
+  function menuDeLaReprise(piste: Track, e: MouseEvent): void {
+    gestes.ouvrirLeMenu({ genre: 'piste', pistes: [piste] }, e);
   }
 
   /** Les deux rangées d'albums de l'accueil ouvrent le même menu que la grille des albums. */
@@ -153,26 +189,7 @@
 
     {#if joues.length > 0}
       <h2>Recently Played</h2>
-      <div class="grille" onclick={(e) => auClic(joues, e)} oncontextmenu={(e) => auMenuAlbum(joues, e)} role="presentation">
-        {#each joues as album, i (album.cle)}
-          <button type="button" class="ligne" data-index={i}>
-            <span class="vignette">
-              <Pochette
-                cle={album.cle}
-                genre="album"
-                chemins={album.pistes.map((p) => p.path)}
-                taille={48}
-                nom={album.nom}
-                rayon="var(--radius-sm)"
-              />
-            </span>
-            <span class="deux">
-              <span class="l1">{album.nom}</span>
-              <span class="l2">{album.pistes[0]?.album_artiste?.trim() || album.pistes[0]?.artiste || ''}</span>
-            </span>
-          </button>
-        {/each}
-      </div>
+      <GrilleReprise pistes={joues} onjouer={jouerLaReprise} onmenu={menuDeLaReprise} />
     {/if}
 
     {#if tetes.length > 0}
@@ -237,76 +254,6 @@
     font-size: var(--fs-section-title);
     font-weight: 600;
     letter-spacing: -0.02em;
-  }
-
-  /* Trois colonnes, deux, puis une. Les paliers sont ceux de V1 et ils sont vérifiés par le
-     contrat anti-régression (V002). */
-  .grille {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--sp-base);
-    margin-bottom: 48px;
-  }
-
-  @media (max-width: 768px) {
-    .grille {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  @media (max-width: 480px) {
-    .grille {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-
-  .ligne {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-md);
-    min-width: 0;
-    padding: 10px;
-    border-radius: var(--radius-md);
-    background: var(--color-bg-lighter);
-    border: 1px solid var(--glass-xs);
-    text-align: left;
-    transition:
-      background-color var(--transition-fast),
-      border-color var(--transition-fast);
-  }
-
-  .ligne:hover {
-    background: var(--color-bg-surface);
-    border-color: var(--glass-md);
-  }
-
-  .vignette {
-    flex: 0 0 auto;
-    display: block;
-    width: 48px;
-    height: 48px;
-  }
-
-  .deux {
-    min-width: 0;
-  }
-
-  .l1 {
-    display: block;
-    font-size: var(--fs-label);
-    color: var(--color-text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .l2 {
-    display: block;
-    font-size: var(--fs-small);
-    color: var(--color-text-muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   .rond {

@@ -73,6 +73,16 @@ describe('ce que les menus montrent', () => {
     const surLArtiste = ids(entreesDuMenu({ genre: 'piste', pistes: [a1] }, 'artiste'));
     expect(surLArtiste).toContain('album');
     expect(surLArtiste).not.toContain('artiste');
+
+    // La même règle vaut pour le menu de l'ALBUM, et c'est le seul de ses quatre points
+    // d'appel où la navigation n'aurait pas de sens : le clic droit sur l'en-tête de la page
+    // de l'album ouvre ce menu-là. Les trois autres — les deux rangées de l'accueil, la vue
+    // Albums, les albums d'une page artiste — l'offrent.
+    const album = cibleDAlbum({ cle: 'k', nom: 'Live', pistes: [a1, a2] });
+    expect(ids(entreesDuMenu(album, 'album'))).not.toContain('allerALAlbum');
+    expect(ids(entreesDuMenu(album, 'albums'))).toContain('allerALAlbum');
+    expect(ids(entreesDuMenu(album, 'artiste'))).toContain('allerALAlbum');
+    expect(ids(entreesDuMenu(album, 'accueil'))).toContain('allerALAlbum');
   });
 
   it('le filet se pose sur la première entrée qui survit, jamais sur une disparue', () => {
@@ -100,9 +110,21 @@ describe('ce que les menus montrent', () => {
     expect(ids(e.filter((x) => x.destructive === true))).toEqual(['exclure']);
   });
 
-  it('un album : les trois verbes de showAlbumContextMenu', () => {
+  it('un album : les trois verbes de showAlbumContextMenu, plus « Go to album »', () => {
     const e = entreesDuMenu(cibleDAlbum({ cle: 'k', nom: 'Live', pistes: [a1, a2] }));
-    expect(libelles(e)).toEqual(['Play album', 'Add to queue', 'Create playlist from this album']);
+    // Les trois de V1 d'abord, dans son ordre, et le quatrième est un écart DATÉ : depuis que
+    // « Recently Played » lance la lecture au clic (2026-12-05), cette rangée n'avait plus de
+    // chemin vers la page de l'album. V1 n'en avait pas besoin — son clic gauche l'ouvrait.
+    expect(libelles(e)).toEqual([
+      'Play album',
+      'Add to queue',
+      'Create playlist from this album',
+      'Go to album',
+    ]);
+    // La navigation vient APRÈS les verbes d'action et ouvre son propre groupe, comme le
+    // « Go to album » du menu d'une piste : les deux menus se lisent dans le même ordre.
+    expect(e.at(-1)?.separateurAvant, 'elle ouvre son groupe').toBe(true);
+    expect(ids(e.filter((x) => x.destructive === true)), 'aucune n’est rouge').toEqual([]);
   });
 
   it('un artiste et une collection : les deux verbes de showArtistContextMenu', () => {
