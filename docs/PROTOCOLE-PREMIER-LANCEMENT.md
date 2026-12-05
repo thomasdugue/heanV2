@@ -15,18 +15,34 @@ cd $HOME/Documents/Thomas/heanV2 && npm run tauri dev
 ## 0. Se remettre dans l'état d'un premier lancement
 
 L'écran n'apparaît que si **trois** conditions tiennent (`etat/premier-lancement.svelte.ts`) :
-la bibliothèque est chargée, elle est vide, et aucune source n'est déclarée. Il faut donc écarter
-le dossier de données — et **les deux**, pas seulement celui de V2 :
+la bibliothèque est chargée, elle est vide, et aucune source n'est déclarée.
+
+⚠️ **Vider `hean/` ne suffit pas, et l'essai ressemble alors à une panne de l'onboarding.**
+Constaté le 2026-12-04 : devant un dossier vierge, Hean voit le dossier de V1
+(`~/Library/Application Support/noir`, 291 Mo et 2 444 fichiers mesurés ce jour-là), le migre,
+puis relit le `config.json` ainsi recopié — d'où `racines=1, sources=1` dans le journal, et pas
+de bienvenue. C'est le comportement **correct** (ADR 0003), mais il rend l'état « premier
+lancement » inatteignable par le seul vidage.
+
+Ce qui l'atteint : un **témoin de migration factice**. `demarrage.rs` l.119 ne teste que
+l'existence de `migration-depuis-noir.json` dans le dossier de données — rien de son contenu —
+donc la migration est sautée et `noir/` n'est **jamais touché**. Et `reprendre_la_configuration`
+lit dans `hean/`, pas dans `noir/` : un dossier vide n'a rien à reprendre.
 
 ```bash
-mv "$HOME/Library/Application Support/hean" "$HOME/Library/Application Support/hean.de-cote" && mv "$HOME/Library/Application Support/noir" "$HOME/Library/Application Support/noir.de-cote"
+cd "$HOME/Library/Application Support" && [ -e hean.de-cote ] && echo "ARRÊTE : hean.de-cote existe déjà" || { cp -Rc hean hean.de-cote && rm -rf hean && mkdir hean && echo '{}' > hean/migration-depuis-noir.json && echo "prêt — sauvegarde dans hean.de-cote"; }
 ```
 
-⚠️ **`noir/` compte autant que `hean/`.** L'ADR 0003 fait migrer `noir/` vers `hean/` au premier
-lancement : n'écarter que `hean/` ferait entrer toute la bibliothèque de V1, et l'écran de
-bienvenue ne s'afficherait pas. Les deux `mv` se défont dans l'autre sens à la fin.
+`cp -Rc` clone en place sur APFS : les 291 Mo ne sont pas recopiés, c'est instantané. Et le
+`[ -e ]` est là pour une raison : **ne jamais rejouer la ligne quand `hean.de-cote` existe**.
+Un `mv hean hean.de-cote` répété n'écrase pas — il IMBRIQUE, et la vraie sauvegarde se retrouve
+un cran plus bas sans que rien ne le dise.
 
-Puis, dans la console de la fenêtre (clic droit › Inspect Element › Console) :
+Relance, puis cherche dans le **terminal** deux lignes qui ne doivent PAS être là :
+`migration des données de V1` et `reprise de la configuration de V1`. Le journal est le
+terminal et rien d'autre — `observability.rs` installe un `fmt::layer()` vers stderr, V2 n'a
+pas (encore) le fichier tournant que `logging.rs` donnait à V1. Si l'une des deux sort, la
+bibliothèque de V1 est entrée : recommence à partir de la sauvegarde. Enfin, dans la console de la fenêtre (clic droit › Inspect Element › Console) :
 
 ```bash
 localStorage.removeItem('hean.bienvenue.vue')
@@ -85,8 +101,9 @@ Après la 7, vérifie le geste qu'elle promet : la source doit être **dans** R�
 ## 4. Remettre en place
 
 ```bash
-rm -rf "$HOME/Library/Application Support/hean" && mv "$HOME/Library/Application Support/hean.de-cote" "$HOME/Library/Application Support/hean" && mv "$HOME/Library/Application Support/noir.de-cote" "$HOME/Library/Application Support/noir"
+cd "$HOME/Library/Application Support" && [ -d hean.de-cote ] && { rm -rf hean && mv hean.de-cote hean && echo "remis en place"; } || echo "ARRÊTE : pas de hean.de-cote à remettre"
 ```
 
-⚠️ Le `rm -rf` ne porte que sur le dossier **fabriqué par le test**. Relis la ligne avant de la
-lancer : c'est la seule de ce document qui détruit quelque chose.
+⚠️ Le `rm -rf` ne porte que sur le dossier **fabriqué par le test**, et il ne s'exécute que si
+la sauvegarde est là — c'est ce que le `[ -d ]` garde. Relis la ligne avant de la lancer : c'est
+la seule de ce document qui détruit quelque chose. `noir/` n'a été touché à aucun moment.
