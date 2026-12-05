@@ -2005,3 +2005,19 @@ cd $HOME/Documents/Thomas/heanV2 && npm run tauri dev
   **4.** Et la grille sort dans **`GrilleReprise.svelte`**, à comportement constant :
   `Accueil.svelte` tombe de **400/400 à 302**. V002 se lit maintenant dans deux fichiers, la
   frontière du test suivant celle du code. Quatre défauts injectés, quatre rouges. `./check` VERT.
+
+- **2026-12-05** (les playlists, testées à deux) : protocole en 14 points joué par Thomas, cinq
+  défauts relevés, cinq corrigés. **1.** Le clic droit manquait sur une piste de la page Album et
+  sur le titre dans la barre du player : `Album.svelte` est la seule vue à dessiner sa liste à la
+  main, les autres héritent le geste de `ListeVirtuelle`. **2.** Le glissement peignait le texte en
+  bleu — WKWebView commence sa sélection dès le `mousedown`, avant le seuil : d'où `preventDefault()`
+  là (sauf sur les boutons de la ligne, qui gardent leur geste) et `-webkit-user-drag` sur les
+  lignes **et leurs enfants**, WebKit traînant une image par un chemin qu'ignore `user-select`.
+  **3.** L'en-tête de playlist portait un crayon et une corbeille là où le canevas a un seul
+  **`…`** : Rename / Export M3U / Delete — ce qui donne enfin un chemin à l'export. **4.** Le
+  serveur Vite mourait en boucle, il surveillait les quatre worktrees de `.claude/`. **5.** Et
+  `./check` a vu ce que les tests unitaires ne voyaient pas : V005 tombait sur
+  `e.preventDefault is not a function`, son double de souris n'ayant ni `preventDefault` ni
+  `target` — un événement que la production ne rencontre jamais. Double complété, V005 éprouve
+  les deux moitiés du geste. **Non corrigé, trouvé en chemin** : la sélection multiple n'existe
+  que dans `Pistes.svelte` (F15, déjà 🟠). `./check --fast` vert, hors un lien cassé hérité.

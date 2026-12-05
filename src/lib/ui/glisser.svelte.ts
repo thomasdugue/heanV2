@@ -55,6 +55,19 @@ export function cibleVisee(): string | null {
  */
 export function saisir(pistes: readonly Track[], e: MouseEvent): void {
   if (e.button !== 0 || pistes.length === 0) return;
+  // Les contrôles de la ligne gardent leur geste natif : un `preventDefault()` sur eux leur
+  // retirerait le focus clavier, et presser « Add to queue » n'est pas amorcer un glissement.
+  if (
+    (e.target as HTMLElement | null)?.closest('button, input, textarea, a, [contenteditable="true"]')
+  ) {
+    return;
+  }
+  // WKWebView commence sa sélection de texte dès le `mousedown`, AVANT que le seuil soit
+  // franchi : `body.en-glissement`, posée seulement une fois le geste actif, arrive trop tard
+  // et la sélection native mange le glissement. C'est ici, et nulle part ailleurs, que ça se
+  // coupe. Voir aussi `-webkit-user-drag` dans `styles/base.css` : WebKit traîne une image
+  // par un chemin séparé, que `user-select` ne touche pas.
+  e.preventDefault();
   const depart = { x: e.clientX, y: e.clientY };
   encours = { pistes, x: depart.x, y: depart.y, actif: false };
 
