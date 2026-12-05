@@ -5,7 +5,7 @@
 V1 appelait ses 86 commandes et ses 17 events par des chaînes de caractères, vérifiées nulle part.
 Ici, renommer une commande côté Rust casse la compilation du frontend.
 
-## Commandes (46)
+## Commandes (47)
 
 | TypeScript | Rust | Retour |
 |---|---|---|
@@ -25,6 +25,7 @@ Ici, renommer une commande côté Rust casse la compilation du frontend.
 | `exporterPlaylistM3u` | `exporter_playlist_m3u` | `string | null` |
 | `networkSources` | `network_sources` | `SourceReseau_Serialize[]` |
 | `discoverNasDevices` | `discover_nas_devices` | `Appareil[]` |
+| `checkHostReachable` | `check_host_reachable` | `null` |
 | `connectToHost` | `connect_to_host` | `string[]` |
 | `listRemoteFolder` | `list_remote_folder` | `EntreeDistante[]` |
 | `closeNetworkBrowser` | `close_network_browser` | `null` |

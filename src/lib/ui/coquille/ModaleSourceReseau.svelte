@@ -16,11 +16,20 @@
   // **Les erreurs nomment la machine.** « dugstation.local refused this user and password »
   // et non « Connection failed » — c'est la règle du système de design, et c'est la panne la
   // plus probable du produit.
+  //
+  // **Et on ne demande pas un mot de passe avant de savoir que quelqu'un répond** : SMB rend
+  // le même échec pour des identifiants refusés et pour une adresse morte, si bien que cet
+  // écran a posé « vérifie ton mot de passe » devant une route inexistante, le 2026-12-05.
+  // La question se pose donc avant le formulaire, et de nouveau si la connexion échoue —
+  // `network/accessibilite.rs`.
   import Bouton from '../composants/Bouton.svelte';
   import BlocErreur from '../composants/BlocErreur.svelte';
   import Modale from '../composants/Modale.svelte';
   import ParcoursDistant from './ParcoursDistant.svelte';
+  import { cheminRetenu, descendre, remonterDe } from './chemins-distants';
+  import { dire, titrer, type Etape, type Origine } from './dits-source-reseau';
   import {
+    checkHostReachable,
     closeNetworkBrowser,
     connectToHost,
     discoverNasDevices,
@@ -36,8 +45,6 @@
   }
 
   let { onfermer, onconfirmer }: Props = $props();
-
-  type Etape = 'machines' | 'identifiants' | 'parcours' | 'nom';
 
   let etape = $state<Etape>('machines');
   let machines = $state.raw<readonly Appareil[]>([]);
@@ -57,45 +64,23 @@
   let nom = $state('');
   let occupe = $state(false);
   let erreur = $state<string | null>(null);
-  /** D'OÙ vient l'échec, et pas seulement qu'il y en a un : chercher sur le réseau, se
-   *  connecter et lire un partage échouent pour des raisons différentes, donc le geste à
-   *  proposer diffère. Un seul booléen faisait dire « cette machine a refusé la connexion »
-   *  à une recherche réseau qui n'avait contacté aucune machine — vu à l'écran. */
-  let origine = $state<'recherche' | 'connexion' | 'partage' | 'ajout'>('recherche');
+  /** D'OÙ vient l'échec, et pas seulement qu'il y en a un : les phrases et leur raison d'être
+   *  sont dans `dits-source-reseau.ts`. */
+  let origine = $state<Origine>('recherche');
 
-  /** La cause et le geste, par origine. Le nom de la machine y figure quand on en connaît un :
-   *  « Connection failed » est précisément ce que le système de design interdit. */
-  const DITS = $derived({
-    recherche: {
-      cause: 'Hean could not search the local network.',
-      geste: 'Type the address of your NAS instead — the share works the same way once it answers.',
-    },
-    connexion: {
-      cause: `${hote || 'That device'} did not accept this connection.`,
-      geste: 'Check the address, then the user name and password. A share that works in Finder works here with the same account.',
-    },
-    partage: {
-      cause: `${hote} answered, then refused to list this share.`,
-      geste: 'The server accepted the connection but will not list this share. On a Synology, open DSM › Control Panel › Shared Folder › Permissions and give your user read access. If you connected as a guest, this share most likely needs a real account.',
-    },
-    ajout: {
-      cause: 'Hean could not save this source.',
-      geste: 'The share itself answered. Try again, and if it keeps failing the detail below is what to report.',
-    },
-  }[origine]);
+  const DITS = $derived(dire(origine, hote));
 
-  /** Le chemin qui sera enregistré : le dossier courant, ou celui qui est sélectionné. */
-  const cheminChoisi = $derived(
-    selection === null ? chemin : `${chemin.replace(/\/$/, '')}/${selection}`,
+  const cheminChoisi = $derived(cheminRetenu(chemin, selection));
+
+  /** L'ordre compte : « on vérifie » passe devant « voici ce qui a répondu ». */
+  const invite = $derived(
+    recherche ? 'Looking on the local network…'
+    : occupe ? `Checking that ${hote} answers…`
+    : machines.length > 0 ? 'Devices that answered:'
+    : 'No device answered.',
   );
 
-  const titre = $derived(
-    etape === 'identifiants'
-      ? `Sign in to ${hote}`
-      : etape === 'nom'
-        ? 'Confirm this source'
-        : 'Add a network source',
-  );
+  const titre = $derived(titrer(etape, hote));
 
   void chercher();
 
@@ -112,10 +97,22 @@
     }
   }
 
-  function choisirLaMachine(adresse: string): void {
+  /** Avant le formulaire : y a-t-il quelqu'un à cette adresse ? Tant que cette question n'a
+   *  pas sa réponse, on ne réclame pas d'identifiants — `network/accessibilite.rs` dit ce que
+   *  l'ordre inverse a coûté. */
+  async function choisirLaMachine(adresse: string): Promise<void> {
     hote = adresse;
     erreur = null;
-    etape = 'identifiants';
+    occupe = true;
+    origine = 'injoignable';
+    try {
+      await checkHostReachable(adresse);
+      etape = 'identifiants';
+    } catch (e) {
+      erreur = String(e);
+    } finally {
+      occupe = false;
+    }
   }
 
   /** Se connecte, et passe au choix du partage. `invite` saute le nom et le mot de passe. */
@@ -134,6 +131,13 @@
       etape = 'parcours';
     } catch (e) {
       erreur = String(e);
+      // La machine répondait quand ce formulaire s'est affiché ; elle peut avoir cessé depuis.
+      // SMB rend le même échec dans les deux cas, alors on repose la question à qui sait y
+      // répondre plutôt que d'accuser le mot de passe par défaut.
+      origine = await checkHostReachable(hote).then(
+        () => 'connexion' as const,
+        () => 'injoignable' as const,
+      );
     } finally {
       occupe = false;
     }
@@ -161,7 +165,7 @@
   }
 
   async function entrerDans(dossier: string): Promise<void> {
-    chemin = `${chemin.replace(/\/$/, '')}/${dossier}`;
+    chemin = descendre(chemin, dossier);
     selection = null;
     await lire();
   }
@@ -174,7 +178,7 @@
       selection = null;
       return;
     }
-    chemin = chemin.replace(/\/[^/]+$/, '') || '/';
+    chemin = remonterDe(chemin);
     selection = null;
     await lire();
   }
@@ -210,12 +214,12 @@
 
   {#if etape === 'machines'}
     <p class="aide">
-      {recherche ? 'Looking on the local network…' : machines.length > 0 ? 'Devices that answered:' : 'No device answered.'}
+      {invite}
     </p>
 
     <div class="choix">
       {#each machines as m (m.hote)}
-        <button type="button" class="ligne" onclick={() => choisirLaMachine(m.adresse)}>
+        <button type="button" class="ligne" disabled={occupe} onclick={() => void choisirLaMachine(m.adresse)}>
           <span class="nom">{m.nom}</span>
           <span class="detail">{m.adresse}</span>
         </button>
@@ -277,7 +281,8 @@
         {recherche ? 'Searching…' : 'Search again'}
       </Bouton>
       {#if saisieManuelle}
-        <Bouton variante="primaire" desactive={hote.trim() === ''} onclick={() => choisirLaMachine(hote.trim())}>
+        <!-- Pas de « Checking… » ici : la ligne d'aide au-dessus le dit déjà, en nommant la machine. -->
+        <Bouton variante="primaire" desactive={occupe || hote.trim() === ''} onclick={() => void choisirLaMachine(hote.trim())}>
           Connect
         </Bouton>
       {/if}

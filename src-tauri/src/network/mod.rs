@@ -10,6 +10,10 @@
 //! client.rs         libsmbclient, derrière UN verrou de process (PLAT-2)
 //! reprise.rs        INV-03 : une opération qui échoue se retente sur une connexion neuve
 //! erreur.rs         ce que l'utilisateur lit quand SMB refuse, et ne dit pas pourquoi
+//! accessibilite.rs  l'hôte répond-il, avant qu'on demande un mot de passe (sans SMB)
+//! decouverte.rs     les machines qui s'annoncent en mDNS, et l'adresse qu'on en retient
+//! exploration.rs    la session « Add a network source » : partages et dossiers
+//! flux.rs           la lecture d'octets distants
 //! uri.rs            smb://{id}/{partage}/{chemin} — le format hérité de V1
 //! entete.rs         combien d'octets lire, et pour quels formats c'est légitime
 //! inventaire.rs     le parcours différentiel — sans verrou de bibliothèque
@@ -26,6 +30,7 @@
 //! branché » est écrit dans la fenêtre — donc du téléchargement progressif ne serait
 //! démontrable par rien (ADR 0016, hors périmètre).
 
+pub mod accessibilite;
 pub mod client;
 // Trouver une machine, puis regarder ce qu'elle contient : les deux moitiés de l'ajout d'une
 // source, qui n'existaient ni l'une ni l'autre avant le 2026-12-02 — d'où un chemin de

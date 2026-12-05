@@ -77,7 +77,10 @@ export const { networkSources, confirmNetworkSource, saveNetworkPassword, scanNe
 // touchent pas la bibliothèque : ce sont des opérations d'écran, qui vivent le temps d'une
 // modale. C'est pourquoi elles n'ont pas à passer par le dépôt — seule la confirmation, qui
 // change la liste des sources, y passe.
-export const { discoverNasDevices, connectToHost, listRemoteFolder, closeNetworkBrowser } = commands;
+// `checkHostReachable` ne demande pas si on a le droit d'entrer, mais s'il y a quelqu'un :
+// SMB confond les deux (toute cause sort en « bad file descriptor »), un socket TCP non.
+export const { discoverNasDevices, checkHostReachable, connectToHost, listRemoteFolder, closeNetworkBrowser } =
+  commands;
 
 // Les commandes de la lecture. Aucune
 // n'attend que le son sorte : elles postent un ordre au fil de lecture et rendent la main.

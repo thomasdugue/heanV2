@@ -105,6 +105,15 @@ export const commands = {
 	 */
 	discoverNasDevices: (options?: InvokeOptions) => __TAURI_INVOKE<Appareil[]>("discover_nas_devices", undefined, options),
 	/**
+	 *  L'hôte répond-il, avant qu'on lui demande un mot de passe ?
+	 * 
+	 *  Appelée par « Add a network source » **avant** d'afficher le formulaire de connexion, et
+	 *  de nouveau quand une connexion échoue — ce sont les deux moments où la réponse change ce
+	 *  qu'on affiche. Elle n'ouvre aucune connexion SMB, donc elle ne prend pas le verrou de
+	 *  process de PLAT-2 et répond même pendant un scan.
+	 */
+	checkHostReachable: (hote: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("check_host_reachable", { hote }, options),
+	/**
 	 *  Se connecte à une machine et rend ses partages. L'étape « Sign in » du canevas.
 	 * 
 	 *  **Le mot de passe descend ici et nulle part ailleurs.** Il reste dans `network::exploration`
