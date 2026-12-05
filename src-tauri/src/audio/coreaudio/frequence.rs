@@ -209,6 +209,28 @@ mod tests {
         assert_eq!(meilleure_frequence_supportee(192_000, &haut_parleurs), 96_000);
     }
 
+    /// **La décision de Thomas du 2026-12-05 : jamais au-dessus de la fréquence du fichier
+    /// quand le périphérique sait la servir.** Dans ses mots : « si j'ai un fichier en 96
+    /// alors que mon DAC supporte du 192, je veux que le port s'ouvre en 96 ». C'est déjà le
+    /// comportement, puisque la correspondance exacte passe avant tout — ce test existe pour
+    /// que personne ne l'« améliore » en ouvrant à la plus haute fréquence disponible.
+    ///
+    /// Le raffinement écarté le même jour, avec sa mesure : descendre en **changeant de
+    /// famille** (176,4 → 96 au lieu de 176,4 → 88,2, qui serait un rapport entier) ne
+    /// concerne que **4 pistes sur 3 421** dans la bibliothèque de Thomas — relevé dans
+    /// `docs/MESURES-V1.md` §1bis. Et aucune piste n'est sous 44,1 kHz, donc le repli vers le
+    /// haut testé juste au-dessus est théorique sur ce matériel.
+    #[test]
+    fn un_dac_qui_depasse_le_fichier_souvre_a_la_frequence_du_fichier() {
+        let dac = [44_100, 48_000, 88_200, 96_000, 176_400, 192_000];
+        assert_eq!(meilleure_frequence_supportee(96_000, &dac), 96_000);
+        assert_eq!(meilleure_frequence_supportee(88_200, &dac), 88_200);
+        assert_eq!(meilleure_frequence_supportee(44_100, &dac), 44_100);
+        // Et l'inverse ne bouge pas : au-dessus du plafond du matériel, on descend.
+        let plafonne = [44_100, 48_000, 88_200, 96_000];
+        assert_eq!(meilleure_frequence_supportee(352_800, &plafonne), 96_000);
+    }
+
     /// Liste vide : 44 100, qui échouera au réglage. Un choix inventé qui « marche » serait
     /// pire — il jouerait à une fréquence que personne n'a vérifiée.
     #[test]
