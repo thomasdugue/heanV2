@@ -44,10 +44,13 @@
   aria-label={def.titre}
 >
   <header class:reglages={lequel === 'reglages'}>
-    <!-- Deux registres de titre, et c'est une divergence de V1 que PERSONNE n'a décidée :
-         quatre panneaux titrent en 14 px poids 400, `Lyrics` en 12 px capitales espacées.
-         Ce n'est pas un écart assumé, c'est à trancher. Les deux sont reproduits. -->
-    <h2 class:capitales={lequel === 'paroles'}>{def.titre}</h2>
+    <!-- TROIS registres de titre, et c'est une divergence que PERSONNE n'a décidée : `Queue`
+         et `Equalizer` en 14 px poids 400, `Lyrics` en 12 px capitales espacées poids 600,
+         `Settings` en 15 px poids 600. Ce n'est toujours pas un écart assumé, c'est toujours
+         à trancher — mais chaque registre est désormais fidèle à SA planche, ce qui n'est pas
+         le même sujet : tant que le code s'en écartait, on ne pouvait même pas voir le
+         désaccord qu'il y a à trancher. -->
+    <h2 class:capitales={lequel === 'paroles'} class:titre-reglages={lequel === 'reglages'}>{def.titre}</h2>
     {#if surtitre}<span class="source">{surtitre}</span>{/if}
     <button type="button" class="x" aria-label="Close panel" onclick={fermerLePanneau}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -110,8 +113,15 @@
 
   h2.capitales {
     font-size: var(--fs-body);
+    font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.08em;
+  }
+
+  h2.titre-reglages {
+    font-size: var(--fs-title);
+    font-weight: 600;
+    letter-spacing: -0.01em;
   }
 
   .source {
