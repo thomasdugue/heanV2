@@ -13,6 +13,7 @@
   // Rappel qui compte pour la plaque bit-perfect : une bande à 0 dB est **bypassée** côté
   // Rust, donc le traitement commence au premier gain qui bouge, pas à l'activation de
   // l'interrupteur. C'est pourquoi `traite` exige les deux.
+  import BoutonMono from '../composants/BoutonMono.svelte';
   import CourbeEgaliseur from './CourbeEgaliseur.svelte';
   import Interrupteur from '../composants/Interrupteur.svelte';
   import { reglerLEgaliseur } from '../../etat/lecture.svelte';
@@ -116,7 +117,7 @@
     {/if}
   </div>
 
-  <button type="button" class="bouton" onclick={() => (gains = BANDES.map(() => 0))}>Reset</button>
+  <BoutonMono onclick={() => (gains = BANDES.map(() => 0))}>Reset</BoutonMono>
 </div>
 
 <CourbeEgaliseur bind:gains {actif} bandes={BANDES} />

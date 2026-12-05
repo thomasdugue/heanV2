@@ -14,7 +14,7 @@
   // WebView Tauri ouvre la page DANS la fenêtre de l'application, par-dessus le lecteur).
   // Copier une ligne est moins élégant que cliquer ; perdre son écran de musique au profit
   // d'une page GitHub l'est beaucoup moins.
-  import Bouton from '../composants/Bouton.svelte';
+  import BoutonMono from '../composants/BoutonMono.svelte';
   import Interrupteur from '../composants/Interrupteur.svelte';
   import { changerUnePreference, preferences } from '../../etat/preferences.svelte';
   import { checkForUpdate, type Publication } from '../../../ipc/client';
@@ -72,9 +72,9 @@
 
   <div class="ligne">
     <span class="lab">Current version: {version ?? '—'}</span>
-    <Bouton onclick={() => void verifier()} desactive={resultat.genre === 'encours'}>
+    <BoutonMono variante="nu" onclick={() => void verifier()} desactive={resultat.genre === 'encours'}>
       {resultat.genre === 'encours' ? 'Checking…' : 'Check'}
-    </Bouton>
+    </BoutonMono>
   </div>
 
   {#if resultat.genre === 'ajour'}

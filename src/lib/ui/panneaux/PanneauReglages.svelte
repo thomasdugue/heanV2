@@ -22,7 +22,7 @@
   //
   // L'ordre est celui de la planche : Audio, Music folders, Network shares, Playback, Keyboard
   // shortcuts, Updates, Privacy, puis About.
-  import Bouton from '../composants/Bouton.svelte';
+  import BoutonMono from '../composants/BoutonMono.svelte';
   import Interrupteur from '../composants/Interrupteur.svelte';
   import { changerUnePreference, preferences } from '../../etat/preferences.svelte';
   import { quitApp } from '../../../ipc/client';
@@ -172,7 +172,7 @@
   <!-- Sur macOS, fermer la fenêtre ne quitte PAS le processus : sans ce bouton, la seule
        sortie depuis l'application est ⌘Q, qu'il faut connaître. La planche le pose en bas. -->
   <div class="quitter">
-    <Bouton onclick={() => void quitApp()}>Quit Hean</Bouton>
+    <BoutonMono danger onclick={() => void quitApp()}>Quit Hean</BoutonMono>
   </div>
 </section>
 
