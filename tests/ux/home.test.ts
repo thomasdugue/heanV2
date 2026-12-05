@@ -63,6 +63,57 @@ describe('home', () => {
     );
   });
 
+  it('la reprise de l’accueil LANCE l’album, elle n’ouvre pas sa page', () => {
+    // Un comportement HORS du contrat des 24, donc sans identifiant : un test ordinaire, que
+    // `check-comportements.mjs` §3 lit comme tel — il doit passer.
+    //
+    // La référence est V1 : sa section « Recently Played » listait des pistes et son délégué
+    // de clic appelait `app.playTrack(...)` (`noir-tauri/src/views.js`, `.recent-track-item`).
+    // Ouvrir la page album était un défaut d'ici. La nuance : l'entrée est un album, donc on
+    // démarre à sa première piste.
+    //
+    // **Ce que ce test prouve, et ce qu'il ne prouve pas.** Le câblage vit dans un composant,
+    // et la suite tourne en Node sans DOM (`vitest.ux.config.ts`) : le clic n'est donc pas
+    // joué, c'est la FORME qui est lue — la même frontière que V002 et V010, et elle est
+    // écrite pour qu'on ne la franchisse pas par confort. Ce qui EST vraiment éprouvé, en
+    // l'appelant, c'est l'autre moitié : que « première piste » soit bien la première du
+    // disque et non une piste arbitraire.
+    const accueil = lire('src/lib/ui/vues/Accueil.svelte');
+
+    // 1. La grille de la reprise lance, et elle ne passe plus par le gestionnaire du
+    //    carrousel — c'était tout le défaut : un seul `auClic` pour les deux sections.
+    const grille = /<div class="grille"[^>]*>/.exec(accueil)?.[0] ?? '';
+    expect(grille, 'la grille « Recently Played » existe').not.toBe('');
+    expect(grille, 'son clic va au gestionnaire de lecture').toContain('onclick={auClicJoue}');
+    expect(grille, 'et plus au gestionnaire de navigation').not.toContain('auClic(');
+    expect(accueil, 'qui lance l’album à sa première piste, origine = le nom du disque').toMatch(
+      /function auClicJoue[\s\S]{0,400}gestes\.jouer\(album\.pistes,\s*0,\s*album\.nom\)/,
+    );
+
+    // 2. Le clavier suit le clic sans rien de plus : les entrées sont de vrais boutons, donc
+    //    Entrée et Espace émettent le `click` que la grille délègue. Un `<div>` cliquable
+    //    aurait demandé un `onkeydown`, et c'est l'accessibilité que V1 perdait.
+    expect(accueil).toMatch(/<div class="grille"[\s\S]{0,200}<button type="button" class="ligne"/);
+
+    // 3. « Recently Added » n'a pas bougé : là, le clic OUVRE l'album.
+    expect(accueil).toMatch(/<div onclick=\{\(e\) => auClic\(ajoutes, e\)\}/);
+    expect(accueil).toMatch(/function auClic\([\s\S]{0,300}allerALAlbum\(album\)/);
+
+    // 4. La partie vraiment exécutée : « démarrer à la première piste » n'a de sens que si
+    //    `album.pistes` est dans l'ordre du disque. Le backend le sert ainsi
+    //    (`ORDER BY cle_album, disque, piste, path`) et `grouperEnAlbums` ne retouche pas
+    //    l'ordre des pistes d'un album — s'il le faisait un jour, la reprise démarrerait sur
+    //    une piste arbitraire et c'est ici que ça se verrait.
+    const disque = [
+      piste({ path: '/m/01.flac', album: 'Kind of Blue', cle_album: 'kob', piste: 1, disque: 1 }),
+      piste({ path: '/m/02.flac', album: 'Kind of Blue', cle_album: 'kob', piste: 2, disque: 1 }),
+      piste({ path: '/m/03.flac', album: 'Kind of Blue', cle_album: 'kob', piste: 3, disque: 1 }),
+    ];
+    const album = grouperEnAlbums(disque)[0];
+    expect(album?.pistes.map((p) => p.piste)).toEqual([1, 2, 3]);
+    expect(album?.pistes[0]?.path, 'c’est la piste 1 qui partirait').toBe('/m/01.flac');
+  });
+
   it('W007 — une bibliothèque uniquement NAS s’affiche sur la home', () => {
     // La cause V1 : l'accueil ne montrait que ce qui venait du disque, et 91 % de la
     // bibliothèque de Thomas vit sur son NAS — la home était donc quasi vide.

@@ -74,11 +74,37 @@
 
   const melanges = $derived(melangesDe(albums, toutesLesPistes(), new Set(albumsRecents())));
 
+  /** Le clic du carrousel « Recently Added » : OUVRIR. Ce qui vient d'arriver se regarde
+   *  avant de s'écouter, et c'est ce que V1 faisait de ses cartes d'album. */
   function auClic(liste: readonly { cle: string }[], e: MouseEvent): void {
     const carte = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
     if (!carte) return;
     const album = liste[Number(carte.dataset.index)];
     if (album) allerALAlbum(album);
+  }
+
+  /**
+   * **« Recently Played » LANCE, elle ne navigue pas.** C'est le comportement de V1 : là-bas
+   * la section listait des PISTES et son délégué de clic appelait `app.playTrack(...)`
+   * (`noir-tauri/src/views.js`, grille `.recent-track-item`). L'ouverture de la page album
+   * était un défaut d'ici, pas un choix repris.
+   *
+   * La nuance qui reste : ici l'entrée est un ALBUM et non une piste, donc « lancer » veut
+   * dire démarrer à sa première piste. L'ordre est celui que le backend sert
+   * (`ORDER BY cle_album, disque, piste, path`, `library/repository.rs`), que `grouperEnAlbums`
+   * ne retouche pas — c'est exactement la liste que la page de l'album joue avec son bouton
+   * « Play album ». L'origine est le nom du disque, comme partout ailleurs où un album entier
+   * part (`Album.svelte`, et `jouerAlbum` dans `actions-de-menu.ts`).
+   *
+   * **Ce que ce clic ne fait plus**, et il faut le dire : il n'ouvre plus la page de l'album.
+   * Le menu d'album n'offre pas de « Go to album » — il a trois verbes, aucun de navigation
+   * — donc la page reste accessible par « Recently Added », la vue Albums, la recherche, et
+   * « Go to album » sur le menu d'une piste.
+   */
+  function auClicJoue(e: MouseEvent): void {
+    const carte = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
+    const album = carte ? joues[Number(carte.dataset.index)] : undefined;
+    if (album) gestes.jouer(album.pistes, 0, album.nom);
   }
 
   /** Les deux rangées d'albums de l'accueil ouvrent le même menu que la grille des albums. */
@@ -153,7 +179,7 @@
 
     {#if joues.length > 0}
       <h2>Recently Played</h2>
-      <div class="grille" onclick={(e) => auClic(joues, e)} oncontextmenu={(e) => auMenuAlbum(joues, e)} role="presentation">
+      <div class="grille" onclick={auClicJoue} oncontextmenu={(e) => auMenuAlbum(joues, e)} role="presentation">
         {#each joues as album, i (album.cle)}
           <button type="button" class="ligne" data-index={i}>
             <span class="vignette">

@@ -1944,3 +1944,19 @@ cd $HOME/Documents/Thomas/heanV2 && npm run tauri dev
   n'est parti. `ModaleSourceReseau.svelte` touchait son plafond : ses mots
   (`dits-source-reseau.ts`) et ses chemins (`chemins-distants.ts`) en sortent, éprouvés.
   392 lignes, et c'est encore tendu. `./check` vert.
+
+- **2026-12-05** (la reprise se lance) : un clic sur « Recently Played » **ouvrait la page de
+  l'album** au lieu de jouer. Chaîne V1 lue d'abord : là-bas la section liste des PISTES et son
+  délégué appelle `app.playTrack` (`noir-tauri/src/views.js`, `.recent-track-item`) — donc **pas un
+  défaut de V1, un défaut d'ici**, où les deux rangées de l'accueil partageaient un seul `auClic`
+  qui naviguait. La grille a son gestionnaire : `gestes.jouer(album.pistes, 0, album.nom)`. Nuance
+  assumée : l'entrée est un **album**, donc « lancer » = sa première piste — l'ordre vient du
+  backend (`ORDER BY cle_album, disque, piste, path`), `grouperEnAlbums` ne le retouche pas, c'est
+  la liste même que joue « Play album ». Le clavier suit sans rien de plus (vrais `<button>`).
+  « Recently Added » **ouvre toujours**. ⚠️ Ce clic n'ouvre plus la page : le menu d'album n'a
+  **aucun verbe de navigation**, écart laissé à Thomas. Test ordinaire (hors les 24) dans
+  `home.test.ts`. `./check` VERT, branche basée sur `claude/parite-v1-ui` (seule à porter cette UI,
+  pas dans `main`). ⚠️ Vu en chemin, **pas corrigé** : `exploration::tests::fermer_efface_ce_qui_a
+  _ete_saisi` est **intermittent** — mot de passe de session global au process, tests `network::`
+  en parallèle ; rouge une fois, vert sur trois passes. `CLAUDE.md` est à 148/150 : la ligne
+  « Bugs connus » qu'il mériterait n'y tient pas.
