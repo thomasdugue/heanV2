@@ -1958,3 +1958,19 @@ cd $HOME/Documents/Thomas/heanV2 && npm run tauri dev
   des états et non des interrupteurs** — l'enchaînement est acquis par construction, la télémétrie
   n'existe pas — écarts 25 et 26. **ADR 0025** : la mise à jour s'annonce, elle ne s'installe pas
   (l'endpoint de V1 a renvoyé 404 pendant toute la bêta). Trois décisions ouvertes se ferment.
+
+- **2026-12-05** (une adresse qui ne routait plus) : la découverte proposait
+  `2a01:e0a:ee5:…` et l'écran demandait un mot de passe — alors que **rien n'était jamais
+  parti**. La box avait renouvelé son préfixe IPv6 (`ee5` → `ee6`, partie basse EUI-64
+  intacte, donc l'adresse avait l'air juste) ; `ping6` rendait 100 % de perte. Deux défauts,
+  tous deux dans `network/`. **(1)** `decouverte.rs` préférait l'IPv4 — la leçon de V1 — mais
+  repliait sur « la première adresse venue » quand l'annonce n'en portait pas encore :
+  mesuré au `dns-sd`, les AAAA arrivent ~370 ms avant le A sur ce réseau. V1 rattrapait ce
+  cas **en JS** (`network.js:487-490`) et seule sa moitié Rust avait été portée ; le nom mDNS
+  prend donc le deuxième rang, l'IPv6 littérale le dernier. **(2)** SMB rend le même échec
+  pour « refusé » et pour « personne au bout », alors `accessibilite.rs` pose la question à un
+  socket TCP sur 445 — **avant** le formulaire, et de nouveau si la connexion échoue.
+  Commande `check_host_reachable`, cinquième origine d'erreur `injoignable`, qui dit que rien
+  n'est parti. `ModaleSourceReseau.svelte` touchait son plafond : ses mots
+  (`dits-source-reseau.ts`) et ses chemins (`chemins-distants.ts`) en sortent, éprouvés.
+  392 lignes, et c'est encore tendu. `./check` vert.

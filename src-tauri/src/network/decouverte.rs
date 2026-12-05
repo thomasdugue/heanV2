@@ -75,18 +75,44 @@ pub fn chercher() -> Result<Vec<Appareil>, String> {
 /// demande un réseau, cette partie-ci ne demande qu'une annonce.
 fn depuis_lannonce(info: &mdns_sd::ServiceInfo) -> Appareil {
     let hote = info.get_hostname().trim_end_matches('.').to_string();
-    let adresse = info
-        .get_addresses()
-        .iter()
-        .find(|a| a.is_ipv4())
-        .or_else(|| info.get_addresses().iter().next())
-        .map(|a| a.to_string())
-        .unwrap_or_else(|| hote.clone());
+    let adresse = adresse_de_connexion(info.get_addresses(), &hote);
     Appareil {
         nom: nom_lisible(info.get_fullname(), &hote),
         hote,
         adresse,
     }
+}
+
+/// L'adresse à employer, dans l'ordre : l'IPv4, puis le **nom mDNS**, puis ce qui reste.
+///
+/// **Le deuxième rang est un garde-fou de V1 qui n'avait pas été porté.** V1 choisissait
+/// pareil côté Rust (`noir-tauri/src-tauri/src/network/discovery.rs:42-46` : l'IPv4, sinon
+/// la première adresse venue) et rattrapait le cas restant **en JS**
+/// (`noir-tauri/src/network.js:487-490` : « IPv4 → utiliser l'IP directe. IPv6-only →
+/// utiliser le hostname (.local) »). Seule la moitié Rust est arrivée ici le 2026-12-04.
+///
+/// Ce que la moitié manquante a coûté le 2026-12-05 : une annonce reçue avant son
+/// enregistrement A — mesuré au `dns-sd` sur ce réseau, les AAAA arrivent ~370 ms avant le
+/// A — n'avait aucune IPv4, donc la découverte a proposé `2a01:e0a:ee5:…`. La Freebox avait
+/// renouvelé son préfixe (`ee5` → `ee6`) en laissant la partie basse EUI-64 intacte :
+/// l'adresse **avait l'air juste** et ne routait plus. Un nom en `.local` aurait survécu à
+/// ce renouvellement ; une IPv6 résidentielle littérale, jamais.
+///
+/// Le garde-fou revient en Rust et non chez l'appelant : `Appareil.adresse` est alors le
+/// seul endroit où la règle vit, au lieu d'être à répéter dans chaque écran qui s'y
+/// connecte — la forme de défaut qu'INV-06 a coûtée à V1.
+///
+/// L'IPv4 garde le premier rang : c'est la leçon de V1 sur `libsmbclient`, et elle n'est
+/// pas en cause ici.
+fn adresse_de_connexion(adresses: &std::collections::HashSet<std::net::IpAddr>, hote: &str) -> String {
+    if let Some(v4) = adresses.iter().find(|a| a.is_ipv4()) {
+        return v4.to_string();
+    }
+    if !hote.is_empty() {
+        return hote.to_string();
+    }
+    // Ni IPv4 ni nom : une IPv6 vaut mieux que rien, et l'écran dira ce qu'elle donne.
+    adresses.iter().next().map(|a| a.to_string()).unwrap_or_default()
 }
 
 /// Le nom affiché : la première étiquette du nom complet, débarrassée du souligné que la
@@ -103,7 +129,38 @@ fn nom_lisible(complet: &str, repli: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::nom_lisible;
+    use std::collections::HashSet;
+    use std::net::IpAddr;
+
+    use super::{adresse_de_connexion, nom_lisible};
+
+    fn adresses(brutes: &[&str]) -> HashSet<IpAddr> {
+        brutes.iter().map(|a| a.parse().expect("adresse d'exemple valide")).collect()
+    }
+
+    #[test]
+    fn une_annonce_avec_ipv4_donne_lipv4() {
+        // Le premier rang reste celui de V1 : `libsmbclient` la gère mieux.
+        let vues = adresses(&["2a01:e0a:ee6:5ab0:200:3ff:fecb:8de3", "192.168.1.171"]);
+        assert_eq!(adresse_de_connexion(&vues, "dugstation.local"), "192.168.1.171");
+    }
+
+    #[test]
+    fn sans_ipv4_cest_le_nom_mdns_et_jamais_lipv6() {
+        // La régression du 2026-12-05, dans sa forme exacte : une annonce arrivée avant son
+        // enregistrement A ne porte qu'une IPv6, et une IPv6 de box meurt au renouvellement
+        // de préfixe. Le nom, lui, survit.
+        let vues = adresses(&["2a01:e0a:ee5:5ab0:200:3ff:fecb:8de3"]);
+        assert_eq!(adresse_de_connexion(&vues, "dugstation.local"), "dugstation.local");
+    }
+
+    #[test]
+    fn sans_nom_il_reste_ladresse_quelle_quelle_soit() {
+        // Une IPv6 vaut mieux que rien du tout : c'est le dernier rang, pas le deuxième.
+        let vues = adresses(&["fe80::1"]);
+        assert_eq!(adresse_de_connexion(&vues, ""), "fe80::1");
+        assert_eq!(adresse_de_connexion(&HashSet::new(), ""), "");
+    }
 
     #[test]
     fn le_nom_affiche_est_la_premiere_etiquette() {

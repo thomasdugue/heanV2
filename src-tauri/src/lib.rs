@@ -36,6 +36,7 @@ pub fn ipc_builder() -> Builder<tauri::Wry> {
         commands::fichiers::exporter_playlist_m3u,
         commands::reseau::network_sources,
         commands::reseau::discover_nas_devices,
+        commands::reseau::check_host_reachable,
         commands::reseau::connect_to_host,
         commands::reseau::list_remote_folder,
         commands::reseau::close_network_browser,

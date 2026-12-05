@@ -80,6 +80,21 @@ pub async fn connect_to_host(
     .await
 }
 
+/// L'hôte répond-il, avant qu'on lui demande un mot de passe ?
+///
+/// Appelée par « Add a network source » **avant** d'afficher le formulaire de connexion, et
+/// de nouveau quand une connexion échoue — ce sont les deux moments où la réponse change ce
+/// qu'on affiche. Elle n'ouvre aucune connexion SMB, donc elle ne prend pas le verrou de
+/// process de PLAT-2 et répond même pendant un scan.
+#[tauri::command]
+#[specta::specta]
+pub async fn check_host_reachable(hote: String) -> Result<(), String> {
+    super::hors_du_fil(move || {
+        network::accessibilite::verifier(&hote).map_err(|e| echec("accès à la machine", e))
+    })
+    .await
+}
+
 /// Le contenu d'un dossier du partage, pour la session ouverte par `connect_to_host`.
 ///
 /// C'est la commande que `ReglagesReseau` déclarait manquante, et son absence est ce qui
