@@ -193,9 +193,9 @@
     margin: 0;
     font-family: var(--font-mono);
     font-size: var(--fs-caption);
-    letter-spacing: 0.18em;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
-    font-weight: 500;
+    font-weight: 400;
     color: var(--color-text-muted);
   }
 
@@ -216,8 +216,8 @@
   }
 
   .lab {
-    font-size: var(--fs-label);
-    color: var(--color-text);
+    font-size: var(--fs-body);
+    color: var(--color-text-secondary);
   }
 
   .desc,
@@ -226,6 +226,12 @@
     font-size: var(--fs-body);
     line-height: 1.6;
     color: var(--color-text-muted);
+  }
+
+  /* La planche mesure la description POSÉE SOUS UN LIBELLÉ, pas la prose d'état isolée : les
+     deux portent la même classe, et seule la première descend à 10 px. */
+  .textes .desc {
+    font-size: var(--fs-caption);
   }
 
   .curseur {

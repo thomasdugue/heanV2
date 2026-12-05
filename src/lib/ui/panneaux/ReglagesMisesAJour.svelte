@@ -106,9 +106,9 @@
     margin: 0;
     font-family: var(--font-mono);
     font-size: var(--fs-caption);
-    letter-spacing: 0.18em;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
-    font-weight: 500;
+    font-weight: 400;
     color: var(--color-text-muted);
   }
 
@@ -127,8 +127,8 @@
   }
 
   .lab {
-    font-size: var(--fs-label);
-    color: var(--color-text);
+    font-size: var(--fs-body);
+    color: var(--color-text-secondary);
   }
 
   .desc {
@@ -136,6 +136,10 @@
     font-size: var(--fs-body);
     line-height: 1.6;
     color: var(--color-text-muted);
+  }
+
+  .textes .desc {
+    font-size: var(--fs-caption);
   }
 
   /* V1 posait cette ligne en ambre. Le blanc plein, ici : la palette de heanV2 est

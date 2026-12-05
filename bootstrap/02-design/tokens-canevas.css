@@ -38,6 +38,13 @@
   --plaque-encre-lumiere: 0 1px 0 rgba(255, 255, 255, 0.4);
   --plaque-vis-lumiere: inset 0 1px 1px rgba(255, 255, 255, 0.35);
 
+  /* --- Le gris des libellés (planches `PanSet`, et les boutons secondaires de `Album`) -----
+     Entre `--color-text` (#fff) et `--color-text-muted` (#888), et aucun token ne le nommait :
+     les libellés de réglage étaient donc en blanc plein, qui met un intitulé au même niveau
+     que la valeur qu'il annonce. `--color-accent-hover` vaut bien #ccc, mais c'est l'état de
+     survol de l'accent : s'en servir pour du texte au repos lierait les deux. */
+  --color-text-secondary: #ccc;
+
   /* --- La bande « Now Playing » (planche `Main`) -------------------------------------------
      L'arête claire en haut de la pochette et son ombre interne : c'est ce qui détache une
      pochette sombre d'un fond sombre sans lui ajouter de bordure. */
