@@ -7,7 +7,13 @@
 // des types générés pour ne pas pouvoir mentir sur la forme de l'IPC (`_faux-backend.ts`).
 import { beforeEach, describe, expect, it } from 'vitest';
 import { creerDepot } from '../../src/lib/library/repository';
-import { bibliotheque, estChargee, reinitialiserPourTest } from '../../src/lib/library/etat';
+import * as etat from '../../src/lib/library/etat.svelte';
+import {
+  estChargee,
+  indexParChemin,
+  reinitialiserPourTest,
+  toutesLesPistes,
+} from '../../src/lib/library/etat.svelte';
 import { grouperEnAlbums, grouperParArtiste } from '../../src/lib/library/groupement';
 import { creerFauxBackend, piste } from './_faux-backend';
 
@@ -42,7 +48,7 @@ describe('bibliothèque', () => {
     await depot.editerEnLot(['/m/a.flac', '/m/b.flac'], { genre: 'Chanson' });
 
     expect(prevenues).toEqual(['pistes', 'artiste', 'sidebar']);
-    expect(bibliotheque.pistes.every((p) => p.genre === 'Chanson')).toBe(true);
+    expect(toutesLesPistes().every((p) => p.genre === 'Chanson')).toBe(true);
 
     // Et un désabonnement coupe bien le lien : sans quoi une vue détruite serait prévenue
     // pour toujours, ce qui est l'autre moitié du même bug.
@@ -54,35 +60,63 @@ describe('bibliothèque', () => {
     expect(prevenues).toEqual(['pistes', 'artiste', 'sidebar']);
   });
 
+  it('une édition rouvre la question de la pochette, par clé d’album ET par chemin', async () => {
+    // `forget_cover` existait depuis le début et n'était appelée de nulle part : le cache
+    // des pochettes ne se vidait donc jamais, marqueur « rien trouvé » compris. Une
+    // invalidation n'a aucun effet observable sur les pistes — d'où le faux backend qui
+    // retient ce qu'on lui a demandé d'oublier, seule façon de voir qu'elle a eu lieu.
+    const backend = creerFauxBackend(DEUX);
+    const depot = creerDepot(backend);
+    await depot.charger();
+
+    await depot.editer('/m/a.flac', { album: 'Café Noir (remaster)' });
+    // Les deux clés que le cache connaît : l'album pour la grille, le chemin pour le lecteur.
+    expect(backend.pochettesOubliees).toContain('Café Noir');
+    expect(backend.pochettesOubliees).toContain('/m/a.flac');
+
+    backend.pochettesOubliees.length = 0;
+    await depot.editerEnLot(['/m/a.flac', '/m/b.flac'], { genre: 'Jazz' });
+    expect([...new Set(backend.pochettesOubliees)].sort()).toEqual([
+      '/m/a.flac',
+      '/m/b.flac',
+      'Café Noir',
+    ]);
+  });
+
   it('V013 — les objets d’état partagés ne sont jamais réassignés', async () => {
     const backend = creerFauxBackend(DEUX);
     const depot = creerDepot(backend);
 
-    // Ce qu'une vue retient : l'objet, et ses champs. En V1, `library = {}` cassait cette
+    // Ce qu'une vue retient : la liste, et l'index. En V1, `library = {}` cassait cette
     // référence et la vue continuait à lire l'ancien objet — sans erreur.
-    const vu = bibliotheque;
-    const sesPistes = bibliotheque.pistes;
-    const sonIndex = bibliotheque.parChemin;
+    const sesPistes = toutesLesPistes();
+    const sonIndex = indexParChemin();
 
     await depot.charger();
-    expect(vu).toBe(bibliotheque);
-    expect(sesPistes).toBe(bibliotheque.pistes);
-    expect(sonIndex).toBe(bibliotheque.parChemin);
+    expect(sesPistes).toBe(toutesLesPistes());
+    expect(sonIndex).toBe(indexParChemin());
     expect(sesPistes).toHaveLength(2);
     expect(sonIndex.get('/m/a.flac')?.titre).toBe('Première');
 
     // Un deuxième chargement ne remplace rien non plus.
     await depot.charger();
-    expect(sesPistes).toBe(bibliotheque.pistes);
+    expect(sesPistes).toBe(toutesLesPistes());
     expect(sesPistes).toHaveLength(2);
 
-    // Et la faute de V1 est désormais IMPOSSIBLE, pas seulement déconseillée : l'objet est
-    // gelé, donc en module ES (mode strict) l'affectation lève. C'est le détecteur mis à
-    // l'épreuve — une règle qu'on n'a jamais vue refuser quelque chose ne garantit rien.
-    expect(() => {
-      (bibliotheque as unknown as { pistes: unknown[] }).pistes = [];
-    }).toThrow(TypeError);
-    expect(bibliotheque.pistes).toBe(sesPistes);
+    // Et la faute de V1 n'est plus seulement impossible à commettre : elle est **hors de
+    // portée**. L'objet gelé n'est plus exporté du tout, donc aucun module ne peut en tenir
+    // une référence, ni tenter de la réassigner. Ce qui sort du module, ce sont deux
+    // accesseurs — et c'est ce qui a rendu la bibliothèque réactive, puisque personne ne
+    // peut plus lire les pistes sans s'abonner au même geste.
+    expect(Object.keys(etat).sort()).toEqual([
+      'estChargee',
+      'indexParChemin',
+      'majDesPistes',
+      'oublierLaPiste',
+      'reinitialiserPourTest',
+      'remplacerLesPistes',
+      'toutesLesPistes',
+    ]);
 
     expect(estChargee()).toBe(true);
   });
@@ -92,7 +126,7 @@ describe('bibliothèque', () => {
     const depot = creerDepot(backend);
     await depot.charger();
 
-    const artistes = grouperParArtiste(bibliotheque.pistes);
+    const artistes = grouperParArtiste(toutesLesPistes());
     // Les deux pistes partagent l'album, et l'album artist les réunit sous un seul artiste.
     expect(artistes).toHaveLength(1);
     const zoe = artistes[0];
@@ -122,7 +156,7 @@ describe('bibliothèque', () => {
     const apres = creerDepot(backend);
     await apres.charger();
 
-    const rechargee = bibliotheque.parChemin.get('/m/a.flac');
+    const rechargee = indexParChemin().get('/m/a.flac');
     expect(rechargee?.genre).toBe('Jazz Manouche');
     expect(rechargee?.annee).toBe(1954);
     // Les champs non édités n'ont pas bougé.
@@ -140,12 +174,12 @@ describe('bibliothèque', () => {
     await depot.charger();
 
     await depot.editer('/m/a.flac', { titre: perilleux });
-    expect(bibliotheque.parChemin.get('/m/a.flac')?.titre).toBe(perilleux);
+    expect(indexParChemin().get('/m/a.flac')?.titre).toBe(perilleux);
 
     reinitialiserPourTest();
     const apres = creerDepot(backend);
     await apres.charger();
-    const rechargee = bibliotheque.parChemin.get('/m/a.flac');
+    const rechargee = indexParChemin().get('/m/a.flac');
     expect(rechargee?.titre).toBe(perilleux);
     expect(rechargee?.titre).toContain('"');
     expect(rechargee?.titre?.length).toBe(perilleux.length);

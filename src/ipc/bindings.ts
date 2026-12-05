@@ -7,6 +7,21 @@ import type { InvokeOptions } from "@tauri-apps/api/core";
 export const commands = {
 	/**  Version de l'application, telle que déclarée dans `Cargo.toml`. */
 	appVersion: (options?: InvokeOptions) => __TAURI_INVOKE<string>("app_version", undefined, options),
+	/**
+	 *  Quitte l'application. La planche `PanSettings` pose ce bouton tout en bas, et il n'y avait
+	 *  aucun moyen de fermer Hean depuis l'application elle-même — seulement ⌘Q, ou la croix de
+	 *  la fenêtre, qui sur macOS ne quitte PAS le processus.
+	 * 
+	 *  `exit(0)` et non `AppHandle::exit` différé : le code de sortie zéro dit que c'est voulu,
+	 *  et c'est ce que le journal verra. Rien n'est à sauvegarder au passage — la bibliothèque est
+	 *  en SQLite avec le WAL activé, et les réglages d'interface sont écrits à chaque changement.
+	 */
+	quitApp: (options?: InvokeOptions) => __TAURI_INVOKE<void>("quit_app", undefined, options),
+	/**
+	 *  Envoie un retour de bêta. Rend `()` : il n'y a rien à rapporter d'une issue créée côté
+	 *  serveur, et renvoyer son numéro demanderait que le worker le relaie.
+	 */
+	sendFeedback: (retour: Retour_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("send_feedback", { retour }, options),
 	/**  Toutes les pistes de la bibliothèque, chemins exclus filtrés (INV-06). */
 	listTracks: (options?: InvokeOptions) => __TAURI_INVOKE<Track_Serialize[]>("list_tracks", undefined, options),
 	/**
@@ -15,8 +30,20 @@ export const commands = {
 	 *  Le rapport est **ce qui permet à l'interface de ne rien recharger pour rien** (V004) :
 	 *  en V1, `scan_complete` déclenchait un rechargement inconditionnel, qui entrait en course
 	 *  avec le premier rendu de la home.
+	 *  **`async`, et c'est ce qui garde la fenêtre vivante.** Un scan parcourt les dossiers et
+	 *  ouvre chaque fichier pour en lire les tags ; sur le NAS de Thomas ça se compte en minutes.
+	 *  Voir `super::hors_du_fil` pour le mécanisme exact.
 	 */
 	scanLibrary: (options?: InvokeOptions) => __TAURI_INVOKE<RapportDeScan>("scan_library", undefined, options),
+	/**
+	 *  Les clés d'album les plus récemment entrées dans la bibliothèque.
+	 * 
+	 *  Elle rend des CLÉS et non des pistes, donc elle ne traverse pas INV-06 : l'interface
+	 *  retrouve les albums dans la liste qu'elle a déjà, et rien d'autre ne construit de liste de
+	 *  pistes. C'est ce qui alimente « Recently Added » sur l'accueil, que la planche `Main` pose
+	 *  et que rien ne remplissait.
+	 */
+	recentlyAddedAlbums: (combien: number, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("recently_added_albums", { combien }, options),
 	/**  Ajoute un dossier de bibliothèque (B04) et rend la liste complète des racines. */
 	addLibraryRoot: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("add_library_root", { path }, options),
 	/**  Les dossiers de bibliothèque enregistrés. */
@@ -36,14 +63,55 @@ export const commands = {
 	 */
 	networkSources: (options?: InvokeOptions) => __TAURI_INVOKE<SourceReseau_Serialize[]>("network_sources", undefined, options),
 	/**
-	 *  Ajoute une source réseau, ou met à jour celle qui porte déjà le même identifiant.
+	 *  Cherche les machines qui offrent un partage SMB sur le réseau local.
+	 * 
+	 *  **`async`, et c'est délibéré** — mais `async` seul ne suffisait pas, et le commentaire qui
+	 *  était ici le disait de travers. Le macro de Tauri n'a pas d'`ExecutionContext::Blocking` :
+	 *  il développe une commande non-`async` en appel direct, sur le fil qui reçoit le message
+	 *  IPC. `async` sortait donc bien ces trois-ci de ce fil-là, mais leur corps bloquant — cinq
+	 *  secondes d'écoute mDNS ici, un aller-retour SMB pour les deux autres — restait posé sur un
+	 *  ouvrier du runtime asynchrone. D'où `hors_du_fil`, qui ferme l'autre moitié. C'est W005
+	 *  repris par l'autre bout.
+	 * 
+	 *  Elle **dure cinq secondes** par construction : c'est une écoute, pas une question. Une
+	 *  liste vide n'est pas une erreur — c'est « No device answered », et la modale propose de
+	 *  recommencer ou de taper une adresse.
+	 */
+	discoverNasDevices: (options?: InvokeOptions) => __TAURI_INVOKE<Appareil[]>("discover_nas_devices", undefined, options),
+	/**
+	 *  Se connecte à une machine et rend ses partages. L'étape « Sign in » du canevas.
+	 * 
+	 *  **Le mot de passe descend ici et nulle part ailleurs.** Il reste dans `network::exploration`
+	 *  le temps de la navigation, ne remonte jamais, et n'est écrit dans le trousseau qu'au moment
+	 *  où la source est confirmée — pas avant, sinon chaque essai annulé y laisserait une entrée.
+	 */
+	connectToHost: (hote: string, utilisateur: string, motDePasse: string, invite: boolean, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("connect_to_host", { hote, utilisateur, motDePasse, invite }, options),
+	/**
+	 *  Le contenu d'un dossier du partage, pour la session ouverte par `connect_to_host`.
+	 * 
+	 *  C'est la commande que `ReglagesReseau` déclarait manquante, et son absence est ce qui
+	 *  obligeait à saisir `/LOSSLESS/complete` de mémoire.
+	 */
+	listRemoteFolder: (partage: string, chemin: string, options?: InvokeOptions) => __TAURI_INVOKE<EntreeDistante[]>("list_remote_folder", { partage, chemin }, options),
+	/**
+	 *  Ferme la session d'exploration. Appelée à la fermeture de la modale, quelle qu'en soit
+	 *  l'issue : le mot de passe ne survit pas à l'écran qui l'a demandé.
+	 */
+	closeNetworkBrowser: (options?: InvokeOptions) => __TAURI_INVOKE<null>("close_network_browser", undefined, options),
+	/**
+	 *  Enregistre la source explorée, et **seulement maintenant** son mot de passe.
+	 * 
+	 *  Elle remplace l'ancien `add_network_source`, et la différence est de fond : on ne peut
+	 *  plus déclarer un partage sans s'y être connecté. V1 le permettait, et le résultat était
+	 *  une source qui échouait au premier scan sans qu'on sache si la faute était à l'adresse,
+	 *  au partage, au chemin ou au mot de passe.
 	 * 
 	 *  **L'identifiant est dérivé de l'hôte, du partage et du chemin** — il n'est pas tiré au
 	 *  hasard. Conséquence voulue : ajouter deux fois le même partage rend la **même** source,
 	 *  donc les pistes déjà scannées ne deviennent pas orphelines. Un UUID aurait l'effet
 	 *  inverse, et c'est un geste qu'on fait par erreur plus souvent qu'à son tour.
 	 */
-	addNetworkSource: (nom: string, hote: string, partage: string, cheminDistant: string, utilisateur: string, options?: InvokeOptions) => __TAURI_INVOKE<SourceReseau_Serialize[]>("add_network_source", { nom, hote, partage, cheminDistant, utilisateur }, options),
+	confirmNetworkSource: (nom: string, hote: string, partage: string, cheminDistant: string, options?: InvokeOptions) => __TAURI_INVOKE<SourceReseau_Serialize[]>("confirm_network_source", { nom, hote, partage, cheminDistant }, options),
 	/**
 	 *  Enregistre le mot de passe d'une source dans le trousseau macOS.
 	 * 
@@ -57,8 +125,10 @@ export const commands = {
 	 * 
 	 *  ⚠️ **Cette commande dure des minutes** au premier scan d'une grande source : elle lit
 	 *  l'en-tête de chaque fichier sur le NAS (ADR 0016 §3). Elle ne tient pas le verrou de la
-	 *  bibliothèque pendant ce temps — `network::scanner_une_source` le prend deux fois, court
-	 *  — donc l'affichage de la bibliothèque continue de répondre.
+	 *  bibliothèque pendant ce temps — `network::scanner_une_source` le prend deux fois, court —
+	 *  et depuis qu'elle passe par `hors_du_fil` elle ne tient plus non plus le fil qui porte la
+	 *  fenêtre. Les deux étaient nécessaires : le verrou relâché ne servait à rien tant que le
+	 *  fil, lui, restait pris.
 	 */
 	scanNetworkSource: (sourceId: string, options?: InvokeOptions) => __TAURI_INVOKE<RapportDeScan>("scan_network_source", { sourceId }, options),
 	/**  Remplace la file de lecture et démarre à `depart`. */
@@ -80,6 +150,18 @@ export const commands = {
 	 *  valeur fait multiplier chaque échantillon, donc arrondir.
 	 */
 	setVolume: (volume: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_volume", { volume }, options),
+	/**
+	 *  La courbe de l'égaliseur : huit gains en dB, dans l'ordre des bandes
+	 *  (`audio::egaliseur::FREQUENCES_HZ`), bornés à ±12 dB côté moteur.
+	 * 
+	 *  **Une courbe qui n'est pas plate retire le bit-perfect**, et l'écran le dit par le champ
+	 *  `traitement` de `playback_state` : c'est la quatrième condition, au même titre que le
+	 *  volume. `actif` à faux garde la courbe sans la jouer.
+	 * 
+	 *  Les gains arrivent en `Vec` et non en tableau de huit : `specta` rendrait un tuple
+	 *  TypeScript de huit nombres, que le panneau devrait construire case par case.
+	 */
+	setEq: (actif: boolean, gains: (number | null)[], options?: InvokeOptions) => __TAURI_INVOKE<null>("set_eq", { actif, gains }, options),
 	setAudioDevice: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_audio_device", { id }, options),
 	/**
 	 *  Le mode exclusif : Hean réserve le DAC, aucune autre application ne peut y mélanger du
@@ -93,9 +175,86 @@ export const commands = {
 	refreshAudioDevices: (options?: InvokeOptions) => __TAURI_INVOKE<null>("refresh_audio_devices", undefined, options),
 	/**  L'état de la lecture, interrogé par la fenêtre toutes les 100 ms. */
 	playbackState: (options?: InvokeOptions) => __TAURI_INVOKE<EtatLecture>("playback_state", undefined, options),
+	/**
+	 *  Toutes les playlists, avec leurs chemins dans l'ordre. C'est ce que la barre latérale
+	 *  affiche, mosaïque de pochettes comprise.
+	 */
+	playlists: (options?: InvokeOptions) => __TAURI_INVOKE<Playlist[]>("playlists", undefined, options),
+	createPlaylist: (nom: string, options?: InvokeOptions) => __TAURI_INVOKE<Playlist>("create_playlist", { nom }, options),
+	/**
+	 *  Renomme une playlist. `None` quand elle n'existe plus — deux fenêtres, ou un écran resté
+	 *  ouvert sur une playlist supprimée ailleurs.
+	 */
+	renamePlaylist: (id: number, nom: string, options?: InvokeOptions) => __TAURI_INVOKE<Playlist | null>("rename_playlist", { id, nom }, options),
+	deletePlaylist: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_playlist", { id }, options),
+	/**
+	 *  Ajoute des chemins à la fin d'une playlist. C'est ce que fait le glisser-déposer (V005)
+	 *  et l'entrée « Add to playlist » du menu contextuel.
+	 */
+	addToPlaylist: (id: number, chemins: string[], options?: InvokeOptions) => __TAURI_INVOKE<Playlist | null>("add_to_playlist", { id, chemins }, options),
+	removeFromPlaylist: (id: number, chemins: string[], options?: InvokeOptions) => __TAURI_INVOKE<Playlist | null>("remove_from_playlist", { id, chemins }, options),
+	/**
+	 *  Réécrit l'ordre d'une playlist. L'interface envoie la liste telle qu'elle doit être
+	 *  **après** le glissement, et non le déplacement lui-même : une liste complète ne peut pas
+	 *  être interprétée de deux façons, un « déplace l'index 3 en 7 » si.
+	 */
+	reorderPlaylist: (id: number, chemins: string[], options?: InvokeOptions) => __TAURI_INVOKE<Playlist | null>("reorder_playlist", { id, chemins }, options),
+	/**  Les chemins marqués comme favoris. */
+	favorites: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("favorites", undefined, options),
+	/**  Pose ou retire le favori d'une piste. Idempotent dans les deux sens. */
+	setFavorite: (path: string, favori: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_favorite", { path, favori }, options),
+	/**
+	 *  La pochette d'un album, extraite d'une de ses pistes.
+	 * 
+	 *  L'interface envoie la clé d'album — celle que le dépôt lui a donnée, jamais recalculée
+	 *  (INV-01) — et les chemins de ses pistes, qu'elle a déjà en mémoire. Le cache est indexé
+	 *  **par clé d'album** : un album de douze pistes ne coûte qu'une extraction, et c'est ce
+	 *  qui rend la grille des albums tenable sur un NAS.
+	 * 
+	 *  Rend `None` quand aucune piste de l'album ne porte d'image. Ce n'est pas une erreur :
+	 *  une partie de la bibliothèque de Thomas n'a pas de pochette intégrée, et l'interface
+	 *  affiche alors sa case vide, qui est la vérité.
+	 */
+	coverForAlbum: (cleAlbum: string, chemins: string[], options?: InvokeOptions) => __TAURI_INVOKE<string | null>("cover_for_album", { cleAlbum, chemins }, options),
+	/**
+	 *  La pochette d'une piste précise — ce que le lecteur et le plein écran affichent.
+	 * 
+	 *  Indexée par chemin et non par album : deux pistes d'une compilation peuvent porter deux
+	 *  images différentes, et c'est celle du morceau qui joue qui doit être montrée.
+	 */
+	coverForTrack: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("cover_for_track", { path }, options),
+	/**
+	 *  Oublie ce qu'on sait de cette clé — l'image rangée **et** le marqueur « rien trouvé ».
+	 * 
+	 *  Sans cette porte, le marqueur négatif serait définitif : un album dont l'utilisateur
+	 *  vient d'écrire la pochette dans ses fichiers resterait vide jusqu'à la fin des temps.
+	 */
+	forgetCover: (cle: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("forget_cover", { cle }, options),
+	/**
+	 *  Les paroles embarquées dans les tags d'une piste, ou `None`.
+	 * 
+	 *  Même discipline de verrou que les pochettes : la piste est validée sous un verrou court,
+	 *  qui est relâché avant la lecture. Et même raison de n'essayer que le fichier — aucun
+	 *  service en ligne n'est appelé, c'est une décision de produit écrite dans
+	 *  `library::paroles`.
+	 */
+	lyricsForTrack: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("lyrics_for_track", { path }, options),
 };
 
 /* Types */
+/**  Une machine vue sur le réseau. */
+export type Appareil = {
+	/**  Le nom d'hôte annoncé, sans le point final de la notation mDNS. */
+	hote: string,
+	/**
+	 *  L'adresse à employer pour se connecter. **IPv4 de préférence** : `libsmbclient` la
+	 *  gère mieux, et c'est une leçon de V1, pas une préférence de style.
+	 */
+	adresse: string,
+	/**  Le nom lisible, celui que le serveur se donne. */
+	nom: string,
+};
+
 /**
  *  Une édition de métadonnées. `None` = **ne pas toucher à ce champ**, ce qui est ce dont
  *  le bulk edit a besoin : la modale de V1 affichait « mixed values » pour les champs qui
@@ -135,6 +294,18 @@ export type Edition_Serialize = {
 };
 
 /**
+ *  Une entrée d'un dossier distant, telle que la modale l'affiche.
+ * 
+ *  Ni taille ni date : on choisit un dossier de musique, et une taille ne sert pas à ça.
+ *  C'est aussi ce qui garde ce type hors de la contrainte de `specta`, qui refuse les
+ *  entiers 64 bits sur le fil.
+ */
+export type EntreeDistante = {
+	nom: string,
+	dossier: boolean,
+};
+
+/**
  *  Tout ce que la fenêtre a besoin de savoir sur la lecture en cours.
  * 
  *  # Deux choses à savoir avant d'y toucher
@@ -162,6 +333,8 @@ export type EtatLecture = {
 	bit_perfect: boolean,
 	sans_reechantillonnage: boolean,
 	mode_exclusif: boolean,
+	traitement: boolean,
+	niveau: number | null,
 	source_hz: number,
 	source_bits: number,
 	sortie_hz: number,
@@ -197,6 +370,24 @@ export type PeripheriqueAudio = {
 };
 
 /**
+ *  Une playlist telle que l'interface la voit : son nom, et ses chemins **dans l'ordre**.
+ * 
+ *  `i32` et non `i64` : specta refuse d'exporter un entier 64 bits, parce qu'un nombre
+ *  JavaScript perdrait de la précision au-delà de 2^53. Le rowid de SQLite est un `i64`, mais
+ *  deux milliards de playlists n'est pas un cas.
+ * 
+ *  **Pas de date de création sur le fil.** Elle existe en base — c'est elle qui donne l'ordre
+ *  de la barre latérale — mais aucun écran ne l'affiche. Ce que l'IPC ne transporte pas ne
+ *  peut pas être affiché par erreur dans un format faux.
+ */
+export type Playlist = {
+	id: number,
+	nom: string,
+	/**  Les chemins, dans l'ordre choisi par l'utilisateur. Vide pour une playlist neuve. */
+	pistes: string[],
+};
+
+/**
  *  Ce qu'un scan a trouvé. V004 en dépend : **si tout est à zéro, l'interface ne recharge
  *  rien.** En V1, `scan_complete` rechargeait toujours la bibliothèque, ce qui créait une
  *  course avec le premier rendu de la home.
@@ -211,6 +402,55 @@ export type RapportDeScan = {
 	 *  interrompre le scan. Le détail part dans le journal, via `tracing` (INV-21).
 	 */
 	illisibles: number,
+};
+
+/**  Ce que la modale envoie. Elle ne **descend** que : rien de tout ça ne remonte. */
+export type Retour = Retour_Serialize | Retour_Deserialize;
+
+/**  Ce que la modale envoie. Elle ne **descend** que : rien de tout ça ne remonte. */
+export type Retour_Deserialize = {
+	/**  `Bug`, `Feature`, `UX` ou `Other`. Il devient une étiquette d'issue. */
+	genre: string,
+	titre: string,
+	description: string,
+	/**  Facultatif, pour qu'on puisse répondre. Il n'est écrit nulle part ailleurs. */
+	email?: string | null,
+	/**  `Blocker`, `High`, `Medium`, `Low` — seulement pour un bug. */
+	severite?: string | null,
+	/**
+	 *  Le bloc de diagnostic que la modale a MONTRÉ à l'utilisateur avant d'envoyer.
+	 * 
+	 *  C'est un écart assumé avec la planche, qui propose « Attach recent logs — last ~200 KB ».
+	 *  heanV2 journalise sur la sortie standard et n'écrit **aucun fichier de journal** : il n'y
+	 *  a littéralement rien à joindre. Plutôt qu'un interrupteur qui ne fait rien, la modale
+	 *  montre les quelques lignes qui aident vraiment — version, macOS, sortie audio, format en
+	 *  cours — et l'utilisateur voit exactement ce qu'il envoie. Un bloc opaque de 200 Ko qu'on
+	 *  accepte sans le lire est le contraire d'un consentement.
+	 */
+	diagnostics?: string | null,
+};
+
+/**  Ce que la modale envoie. Elle ne **descend** que : rien de tout ça ne remonte. */
+export type Retour_Serialize = {
+	/**  `Bug`, `Feature`, `UX` ou `Other`. Il devient une étiquette d'issue. */
+	genre: string,
+	titre: string,
+	description: string,
+	/**  Facultatif, pour qu'on puisse répondre. Il n'est écrit nulle part ailleurs. */
+	email: string | null,
+	/**  `Blocker`, `High`, `Medium`, `Low` — seulement pour un bug. */
+	severite: string | null,
+	/**
+	 *  Le bloc de diagnostic que la modale a MONTRÉ à l'utilisateur avant d'envoyer.
+	 * 
+	 *  C'est un écart assumé avec la planche, qui propose « Attach recent logs — last ~200 KB ».
+	 *  heanV2 journalise sur la sortie standard et n'écrit **aucun fichier de journal** : il n'y
+	 *  a littéralement rien à joindre. Plutôt qu'un interrupteur qui ne fait rien, la modale
+	 *  montre les quelques lignes qui aident vraiment — version, macOS, sortie audio, format en
+	 *  cours — et l'utilisateur voit exactement ce qu'il envoie. Un bloc opaque de 200 Ko qu'on
+	 *  accepte sans le lire est le contraire d'un consentement.
+	 */
+	diagnostics: string | null,
 };
 
 /**

@@ -14,7 +14,12 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2.7", features = [] }
 
 [dependencies]
-tauri = { version = "2.12", features = [] }
+# `protocol-asset` sert les pochettes extraites à la WebView depuis le dossier de données.
+# La portée est déclarée dans `tauri.conf.json` et limitée au seul sous-dossier `pochettes/` :
+# sans elle, cette feature ouvrirait la lecture de n'importe quel fichier du disque.
+# L'alternative — rendre les images en base64 dans les réponses IPC — coûtait un tiers de
+# plus par image et interdisait le chargement à la demande (voir `library/pochettes.rs`).
+tauri = { version = "2.12", features = ["protocol-asset"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
@@ -50,6 +55,26 @@ rusqlite = { version = "0.43", features = ["bundled"] }
 # au-delà de la `rust-version` du crate (ADR 0008 — la chaîne d'outils est épinglée).
 lofty = "0.22"
 
+# Le retour de bêta (planche `Main`, bouton « Give feedback »). Les deux secrets qui le
+# portent — `NOIR_WORKER_URL`, `NOIR_WORKER_SECRET` — existaient dans `secrets.rs` depuis le
+# socle sans que rien ne les lise : il manquait un client HTTP.
+#
+# `ureq` et non `reqwest` : reqwest tire `tokio`, soit un exécuteur asynchrone complet pour un
+# seul POST par retour de bêta. `ureq` est bloquant et synchrone, ce qui convient exactement —
+# la commande qui l'appelle est `async` et l'envoie sur le pool de Tauri, donc le fil de la
+# fenêtre ne le voit pas.
+#
+# ⚠️ `rustls` + `platform-verifier` ne retire PAS Security.framework du binaire : c'est au
+# contraire par le magasin de confiance de macOS que ce verificateur passe, et
+# `security-framework` est de toute façon déjà dans `Cargo.lock` (le trousseau l'emploie). Ce
+# qu'on y gagne est la pile TLS elle-même en Rust, auditable et sans OpenSSL — pas une
+# dépendance système de moins. La version précédente de ce commentaire disait le contraire.
+#
+# ⚠️ C'est une dépendance NOUVELLE, ajoutée le 2026-12-02 pour que le bouton des planches ne
+# soit pas un bouton mort. Si Thomas préfère `tauri-plugin-http`, le changement tient dans
+# `commands/retour.rs` : rien d'autre ne fait de requête HTTP.
+ureq = { version = "3.0", default-features = false, features = ["json", "rustls", "platform-verifier"] }
+
 # NAS/SMB (ADR 0016). `pavao` enveloppe `libsmbclient`, la bibliothèque C de Samba — donc
 # `brew install samba` est nécessaire pour COMPILER (son build.rs panique sinon, et la CI
 # l'installe). C'est le prix du seul chemin qui lit un partage SMB sans l'avoir monté :
@@ -57,6 +82,12 @@ lofty = "0.22"
 # piste à chaque montage, et des pistes « disparues » dès le volume démonté.
 # ⚠️ `libsmbclient` est un SINGLETON de process (PLAT-2, 🔴) : tout passe par un mutex unique.
 pavao = "0.2"
+
+# Découverte des NAS sur le réseau local, en mDNS/Bonjour (service `_smb._tcp`). C'est la
+# première étape de l'ajout d'une source : taper une adresse IP de tête est le geste que le
+# canevas range en second, derrière « Discover ». Même crate et même version qu'en V1, où
+# elle a trouvé le NAS de Thomas.
+mdns-sd = "0.11"
 
 # Keychain macOS pour les mots de passe SMB (ADR 0015). Le mot de passe ne touche jamais le
 # disque de l'app : ni dans la base, ni dans un JSON.
@@ -78,6 +109,16 @@ coreaudio-sys = "0.2"
 # `CFString`, pour lire le nom d'un périphérique : `kAudioObjectPropertyName` rend une
 # `CFStringRef` et rien d'autre ne la convertit en `String`.
 core-foundation = "0.10"
+
+# Filtres biquad pour l'égaliseur. Même caisse et même version qu'en V1, pour la même
+# raison que `mdns-sd` : les coefficients d'une cloche sont la seule chose qui décide du son
+# d'un égaliseur, et les réécrire à la main rouvrirait l'écart silencieux que ce portage
+# cherche à fermer. La caisse ne tire aucune dépendance et ne demande pas `std`.
+#
+# ⚠️ Elle attend un gain **en décibels** dans `Type::PeakingEQ` ; V1 lui passait un gain
+# linéaire, ce qui divisait ses boosts par trois et transformait ses coupes en bosses. Le
+# défaut, sa mesure et les tests qui l'attrapent sont dans `src/audio/egaliseur.rs`.
+biquad = "0.4"
 
 # Normalisation Unicode (ADR 0009). Le SEUL usage légitime est `AlbumKey::new` : trois bugs
 # de V1 venaient d'une normalisation (trim + NFC) réécrite à plusieurs endroits.

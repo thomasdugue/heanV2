@@ -34,7 +34,7 @@
 // c'est la même porte que le marqueur des fichiers générés (cf. SKILL.md) : elle se voit
 // dans un diff, là où un chiffre muet ne se voit nulle part.
 import { describe, expect, it } from 'vitest';
-import { lire, sources } from './_lecture';
+import { sources } from './_lecture';
 
 /** Les durées en chiffres (`36 min`) et en mots (`deux minutes`, `une demi-heure`). */
 const DUREE =
@@ -67,7 +67,20 @@ const ORIGINE = /mesur[ée]|estim[ée]/i;
  * plus de temps qu'il n'en fait gagner.
  */
 export function dureesAnnoncees(svelte: string): { ligne: number; texte: string; situee: boolean }[] {
-  const sansStyle = svelte.replace(/<style[^>]*>[\s\S]*?<\/style>/g, (b) => b.replace(/[^\n]/g, ' '));
+  const sansStyle = svelte
+    .replace(/<style[^>]*>[\s\S]*?<\/style>/g, (b) => b.replace(/[^\n]/g, ' '))
+    // Les DONNÉES D'UN TRACÉ SVG sont neutralisées comme les blocs `<style>`, et pour la même
+    // raison : elles ne s'adressent à personne. Mesuré le 2026-12-02, à l'arrivée des
+    // premières icônes en ligne du projet : sur 14 durées rapportées, **5 étaient des
+    // tracés** — `M12 16h.01` donne « 16h », `M3 12h18` donne « 12h », `M19 4h...` donne
+    // « 4h ». Le drapeau `i` de `DUREE` fait matcher le `h` de `horizontal-lineto`, qui est
+    // la commande la plus courante d'un chemin.
+    //
+    // Un faux rouge coûte la confiance qu'on met dans les vrais, et celui-ci est systématique :
+    // toute icône neuve en apporte un. La correction est donc du même ordre que la règle —
+    // remplacer par des espaces et non supprimer, pour que les numéros de ligne du message
+    // d'échec restent ceux du fichier.
+    .replace(/\sd="[^"]*"/g, (b) => b.replace(/[^\n]/g, ' '));
   return sansStyle
     .split('\n')
     .flatMap((l, i) =>
@@ -126,9 +139,13 @@ describe('chiffres annoncés à l’utilisateur (INV-28)', () => {
     // assertion se périme d'elle-même le jour où plus aucune constante de durée ne vit dans
     // un `.svelte` — et c'est sa qualité, elle rougira pour dire qu'il n'y a plus rien à
     // surveiller. Le dépôt n'en porte qu'une, d'où le seuil à 1.
-    const vues = dureesAnnoncees(lire('src/lib/ui/Lecture.svelte')).filter((d) =>
-      /^[A-Z][A-Z0-9_]*_/.test(d.texte),
-    );
+    // **Le corpus et non un fichier nommé**, et c'est la correction d'un piège de ce harnais :
+    // une assertion pointée sur `src/lib/ui/Lecture.svelte` est morte le jour où ce composant
+    // a été remplacé par la vraie interface (2026-12-02). Une liste d'un seul nom a la même
+    // faiblesse qu'une liste d'extensions — elle oublie. Le corpus, lui, suit.
+    const vues = sources('src', ['.svelte'])
+      .flatMap(([, c]) => dureesAnnoncees(c))
+      .filter((d) => /^[A-Z][A-Z0-9_]*_/.test(d.texte));
     expect(vues.length, 'plus aucune constante de durée dans un composant').toBeGreaterThan(0);
     expect(vues.every((d) => d.situee), 'une constante de durée ne dit pas son origine').toBe(true);
   });
@@ -158,6 +175,16 @@ describe('chiffres annoncés à l’utilisateur (INV-28)', () => {
     expect(dureesAnnoncees('<style>\n.a { color: red; }\n</style>\n<p>36 min</p>')[0]?.ligne).toBe(4);
   });
 
+  it('un tracé SVG n’est pas une annonce', () => {
+    // L'auto-test de la neutralisation ci-dessus, sur la forme exacte qui a fait rougir le
+    // détecteur : trois commandes `h` de chemin, sur trois icônes réelles du projet.
+    expect(dureesAnnoncees('<path d="M12 16h.01" />')).toEqual([]);
+    expect(dureesAnnoncees('<path d="M3 12h18M3 6h18" />')).toEqual([]);
+    // Et il voit toujours une durée écrite À CÔTÉ d'une icône : neutraliser le tracé ne doit
+    // pas neutraliser la ligne.
+    expect(dureesAnnoncees('<path d="M3 12h18" /> <span>36 min</span>').map((d) => d.texte)).toEqual(['36 min']);
+  });
+
   it('une transition CSS n’est pas une annonce', () => {
     expect(dureesAnnoncees('<style>\n.a { transition: 200ms ease; }\n</style>')).toEqual([]);
   });
@@ -170,7 +197,10 @@ describe('chiffres annoncés à l’utilisateur (INV-28)', () => {
     // `> 1` et non `> 0` : le fichier en porte deux, une par écriture — « 36 min » en
     // chiffres et « demi-heure » en mots. Un seuil à zéro restait vert si une seule des
     // deux grammaires était encore reconnue, ce qui est la faiblesse payée sur `tokens.css`.
-    const vues = dureesAnnoncees(lire('src/lib/ui/Reseau.svelte'));
+    // Même correction que ci-dessus : le corpus, pas un fichier nommé. Le seuil reste à plus
+    // d'une pour la même raison — il faut qu'au moins deux durées soient reconnues, sinon une
+    // seule grammaire encore vivante suffirait à garder l'assertion verte.
+    const vues = sources('src', ['.svelte']).flatMap(([, c]) => dureesAnnoncees(c));
     expect(vues.filter((d) => d.situee).length, 'une écriture de durée n’est plus vue').toBeGreaterThan(1);
   });
 });

@@ -1,15 +1,177 @@
 // Comportements de l'interface : listes, pages artiste, sidebar, mosaïques.
-// Rouges en phase 0 : les vues arrivent en phase 3.
-import { describe, it } from 'vitest';
+//
+// **Ce que ces tests peuvent prouver, et ce qu'ils ne peuvent pas.** Ils tournent en Node,
+// sans DOM : rien n'est rendu. Deux formes coexistent donc, et la frontière est écrite pour
+// qu'on ne la franchisse pas par confort.
+//
+//   - Une règle sortie dans un `.ts` pur se vérifie VRAIMENT : on l'appelle. C'est le cas de
+//     la mosaïque (W002, W003), dont le calcul vit dans `src/lib/ui/mosaique.ts` exprès.
+//   - Une règle qui vit dans du CSS ne s'observe qu'à l'écran. Elle est alors vérifiée sur la
+//     FORME du code — la même forme que `une-seule-source-de-pistes` emploie pour l'ordre de
+//     la reprise. C'est plus faible, et c'est dit : ça prouve que la déclaration est écrite,
+//     pas qu'elle produit l'effet voulu. Ce qui le prouverait est la régression visuelle, qui
+//     est gelée (ADR 0017).
+//
+// Deux comportements restent **à porter** ici, et chacun pour une raison nommée, pas par
+// oubli. V001 reste dans `home.test.ts`, où il est né.
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { aPorter } from './_contrat';
+import { piste } from './_faux-backend';
+import { albumsDeLaMosaique, casesDeLaMosaique } from '../../src/lib/ui/mosaique';
+import type { Track } from '../../src/ipc/client';
+
+const RACINE = resolve(import.meta.dirname, '../..');
+const lire = (p: string): string => readFileSync(join(RACINE, p), 'utf8');
+
+/** Les pistes d'une playlist, indexées comme l'état de la bibliothèque les indexe. */
+function parChemin(pistes: readonly Track[]): Map<string, Track> {
+  return new Map(pistes.map((p) => [p.path, p]));
+}
 
 describe('interface', () => {
-  it('V005 — on peut glisser une piste vers une playlist', () => aPorter('V005'));
-  it('V006 — la vue Pistes tient 60 fps avec 10 000+ pistes', () => aPorter('V006'));
-  it('V010 — les « loose tracks » d’une page artiste font toute la largeur', () => aPorter('V010'));
-  it('V016 — sous 900 px la sidebar se réduit à 48 px', () => aPorter('V016'));
-  it('W001 — les vignettes de playlist s’affichent au premier démarrage', () => aPorter('W001'));
-  it('W002 — la mosaïque 28×28 n’a pas de cellule noire fantôme', () => aPorter('W002'));
-  it('W003 — un album « feat. » n’apparaît qu’une fois dans une mosaïque', () => aPorter('W003'));
-  it('W004 — l’icône shuffle ne bouge pas quand on change de mode', () => aPorter('W004'));
+  it('V002 — Recently Played : 3 colonnes ≥ 768 px, 2 entre 480 et 768, 1 en dessous, max 6 items', () => {
+    const accueil = lire('src/lib/ui/vues/Accueil.svelte');
+    // Le plafond de six est du code, donc il se lit : c'est la partie dure de ce
+    // comportement, et la seule qui ne dépende pas d'un rendu.
+    expect(accueil, 'la reprise est plafonnée à six éléments').toMatch(/\.slice\(0,\s*6\)/);
+    // Les trois paliers, dans l'ordre décroissant où le CSS les applique. La classe s'appelle
+    // `.grille` depuis l'intégration des planches (2026-12-02), qui a rendu son nom à la
+    // section : la planche `Main` l'appelle « Recently Played », pas « Jump back in ».
+    expect(accueil).toMatch(/\.grille\s*\{[^}]*repeat\(3,/);
+    expect(accueil).toMatch(/max-width:\s*768px[\s\S]{0,200}repeat\(2,/);
+    expect(accueil).toMatch(/max-width:\s*480px[\s\S]{0,200}minmax\(0,\s*1fr\)/);
+    // `box-sizing: border-box` est la cause V1 : une largeur sans lui débordait sa colonne.
+    // Il est posé globalement, une fois, dans la feuille de socle.
+    expect(lire('src/styles/base.css')).toMatch(/\*\s*\{[^}]*box-sizing:\s*border-box/);
+  });
+
+  it('V003 — les carousels s’étendent jusqu’au bord droit, la grille ne gonfle pas', () => {
+    // La cause V1 tient en trois caractères : `min-width: 0` manquant sur le conteneur flex,
+    // et les colonnes de la grille passaient à 1 492 px. La déclaration est sur la zone de
+    // contenu de la coquille, et c'est la seule qui compte.
+    const app = lire('src/App.svelte');
+    expect(app, 'la zone de contenu doit porter min-width: 0').toMatch(
+      /\.contenu\s*\{[^}]*min-width:\s*0/,
+    );
+    // Et le carrousel défile horizontalement sans barre visible au repos. Il vit dans son
+    // propre composant depuis l'intégration des planches : les deux rangées de l'accueil le
+    // partagent, et c'est lui qui porte l'indicateur de la planche.
+    expect(lire('src/lib/ui/composants/Carrousel.svelte')).toMatch(
+      /\.piste\s*\{[^}]*overflow-x:\s*auto/,
+    );
+  });
+
+  it('V010 — la section « loose tracks » d’une page artiste fait toute la largeur', () => {
+    // En V1 elle héritait d'une grille et restait coincée dans une colonne. Ici elle est
+    // SŒUR de la grille, pas dedans, et elle prend toute la largeur.
+    const artiste = lire('src/lib/ui/vues/Artiste.svelte');
+    expect(artiste).toMatch(/\.liste\s*\{[^}]*width:\s*100%/);
+    // La preuve de structure : la liste n'est pas un enfant du conteneur de grille.
+    const grille = artiste.indexOf('class="grille"');
+    const liste = artiste.indexOf('class="liste"');
+    expect(grille, 'la grille des albums existe').toBeGreaterThan(-1);
+    expect(liste, 'la liste des pistes isolées existe').toBeGreaterThan(-1);
+    expect(artiste.slice(grille, liste)).toContain('</div>');
+  });
+
+  it('V016 — sous 900 px la sidebar se réduit à 48 px', () => {
+    // Deux moitiés, et les deux doivent être justes : le seuil, et la largeur repliée.
+    expect(lire('src/lib/ui/coquille/BarreLaterale.svelte')).toMatch(
+      /matchMedia\('\(max-width:\s*900px\)'\)/,
+    );
+    expect(lire('src/styles/base.css')).toMatch(/--l-sidebar-repliee:\s*48px/);
+  });
+
+  it('W001 — les vignettes de playlist de la sidebar s’affichent au premier démarrage', () => {
+    // LA CAUSE V1 EST UN ORDRE, donc c'est l'ordre qu'on vérifie — la même forme que l'ordre
+    // de la reprise de configuration. Là-bas, la sidebar se peignait avant que la
+    // bibliothèque soit chargée : les mosaïques n'avaient aucune piste à résoudre et
+    // restaient vides jusqu'au prochain rendu.
+    //
+    // Ici les vignettes résolvent leurs chemins dans `indexParChemin()`, donc la
+    // bibliothèque doit être chargée AVANT les playlists.
+    const app = lire('src/App.svelte');
+    const biblio = app.indexOf('await depot.charger()');
+    const collections = app.indexOf('await chargerLesCollections()');
+    expect(biblio, 'la bibliothèque est chargée au démarrage').toBeGreaterThan(-1);
+    expect(collections, 'les playlists sont chargées au démarrage').toBeGreaterThan(-1);
+    expect(biblio, 'la bibliothèque doit être chargée avant les playlists').toBeLessThan(collections);
+  });
+
+  it('W002 — la mosaïque 28×28 n’a pas de cellule noire fantôme', () => {
+    const trois = [
+      { cle: 'a', nom: 'A', chemins: ['/a'] },
+      { cle: 'b', nom: 'B', chemins: ['/b'] },
+      { cle: 'c', nom: 'C', chemins: ['/c'] },
+    ];
+    const cases = casesDeLaMosaique(trois);
+    expect(cases).toHaveLength(4);
+    expect(cases[3]?.cle, 'la quatrième case répète la première').toBe('a');
+    // Les autres comptes ne sont pas touchés : une, deux et quatre pochettes se rendent
+    // telles quelles.
+    expect(casesDeLaMosaique(trois.slice(0, 1))).toHaveLength(1);
+    expect(casesDeLaMosaique(trois.slice(0, 2))).toHaveLength(2);
+    expect(casesDeLaMosaique([...trois, { cle: 'd', nom: 'D', chemins: ['/d'] }])).toHaveLength(4);
+    // Et le positionnement reste ABSOLU : INV-13, bug WebKit. Une grille CSS de 28×28 px
+    // résout `height: 100%` contre le conteneur, pas contre l'aire de la cellule.
+    const mosaique = lire('src/lib/ui/composants/MosaiquePochettes.svelte');
+    expect(mosaique).toMatch(/\.case\s*\{[^}]*position:\s*absolute/);
+    expect(mosaique, 'ni grid ni flex sur la mosaïque (INV-13)').not.toMatch(
+      /\.mosaique\s*\{[^}]*display:\s*(grid|flex)/,
+    );
+  });
+
+  it('W003 — un album avec des artistes « feat. » différents n’apparaît qu’une fois dans une mosaïque', () => {
+    // Le cas exact de la régression : deux pistes du MÊME disque, créditées différemment.
+    // La clé d'album vient du backend et ignore l'artiste, donc elles tombent ensemble.
+    const pistes = [
+      piste({ path: '/1', album: 'Kind of Blue', artiste: 'Miles Davis', cle_album: 'kind of blue' }),
+      piste({ path: '/2', album: 'Kind of Blue', artiste: 'Miles Davis feat. Coltrane', cle_album: 'kind of blue' }),
+      piste({ path: '/3', album: 'Blue Train', artiste: 'John Coltrane', cle_album: 'blue train' }),
+    ];
+    const albums = albumsDeLaMosaique(['/1', '/2', '/3'], parChemin(pistes));
+    expect(albums.map((a) => a.cle)).toEqual(['kind of blue', 'blue train']);
+
+    // Et le frontend ne normalise RIEN pour y arriver (INV-01) : la clé arrive telle quelle.
+    expect(lire('src/lib/ui/mosaique.ts'), 'aucune normalisation côté frontend').not.toMatch(
+      /\.normalize\(/,
+    );
+    // Une piste inconnue de la bibliothèque — NAS muet — est sautée, pas affichée vide.
+    expect(albumsDeLaMosaique(['/inconnu'], parChemin(pistes))).toEqual([]);
+  });
+
+  it('W004 — l’icône shuffle ne bouge pas quand on change de mode', () => {
+    // En V1 l'icône elle-même changeait de dessin selon le mode, ce qui faisait sauter la
+    // rangée. Ici le tracé est une constante et le statut vit dans un badge à côté : on
+    // vérifie donc qu'aucun tracé de cette rangée ne dépend d'un état.
+    const controles = lire('src/lib/ui/coquille/ControlesTransport.svelte');
+    const traces = [...controles.matchAll(/<path d=("[^"]*"|\{[^}]*\})/g)].map((m) => m[1] as string);
+    expect(traces.length, 'la rangée de transport dessine des icônes').toBeGreaterThan(3);
+    expect(
+      traces.filter((d) => d.includes('aleatoire') || d.includes('repetition')),
+      'aucun tracé ne change avec le mode',
+    ).toEqual([]);
+    // Le statut de répétition, lui, s'affiche à côté — c'est le badge, pas l'icône.
+    expect(controles).toMatch(/class="badge"/);
+  });
+
+  // --- Ce qui reste à porter, et pourquoi -------------------------------------------------
+
+  it('V005 — on peut glisser une piste vers une playlist', () => {
+    // Pas implémenté, et c'est un choix : le drag & drop HTML5 ne fonctionne pas dans la
+    // WebView (PLAT-4), donc il faut une implémentation manuelle mousedown/mousemove/mouseup.
+    // En attendant, une piste rejoint une playlist par son menu contextuel, qui est un chemin
+    // complet — mais ce n'est pas le geste que ce comportement décrit.
+    aPorter('V005');
+  });
+
+  it('V006 — la vue Pistes tient 60 fps avec 10 000+ pistes', () => {
+    // Le mécanisme qui le permet est écrit : pool de nœuds borné par la hauteur de la vue,
+    // item de 48 px, clavage sur l'indice de slot, délégation des clics. Mais « 60 images par
+    // seconde » est une MESURE, et aucune mesure n'est faite ici. Le dire vert sur la foi du
+    // mécanisme serait précisément ce que ce contrat existe pour empêcher.
+    aPorter('V006');
+  });
 });

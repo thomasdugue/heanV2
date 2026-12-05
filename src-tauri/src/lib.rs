@@ -21,15 +21,22 @@ use tauri_specta::{collect_commands, Builder};
 pub fn ipc_builder() -> Builder<tauri::Wry> {
     Builder::<tauri::Wry>::new().commands(collect_commands![
         commands::app_version,
+        commands::quit_app,
+        commands::retour::send_feedback,
         commands::bibliotheque::list_tracks,
         commands::bibliotheque::scan_library,
+        commands::bibliotheque::recently_added_albums,
         commands::bibliotheque::add_library_root,
         commands::bibliotheque::library_roots,
         commands::bibliotheque::write_metadata,
         commands::bibliotheque::bulk_edit,
         commands::bibliotheque::exclude_track,
         commands::reseau::network_sources,
-        commands::reseau::add_network_source,
+        commands::reseau::discover_nas_devices,
+        commands::reseau::connect_to_host,
+        commands::reseau::list_remote_folder,
+        commands::reseau::close_network_browser,
+        commands::reseau::confirm_network_source,
         commands::reseau::save_network_password,
         commands::reseau::scan_network_source,
         commands::lecture::play_tracks,
@@ -38,10 +45,24 @@ pub fn ipc_builder() -> Builder<tauri::Wry> {
         commands::lecture::playback_seek,
         commands::lecture::playback_skip,
         commands::lecture::set_volume,
+        commands::lecture::set_eq,
         commands::lecture::set_audio_device,
         commands::lecture::set_exclusive_mode,
         commands::lecture::refresh_audio_devices,
         commands::lecture::playback_state,
+        commands::playlists::playlists,
+        commands::playlists::create_playlist,
+        commands::playlists::rename_playlist,
+        commands::playlists::delete_playlist,
+        commands::playlists::add_to_playlist,
+        commands::playlists::remove_from_playlist,
+        commands::playlists::reorder_playlist,
+        commands::playlists::favorites,
+        commands::playlists::set_favorite,
+        commands::pochettes::cover_for_album,
+        commands::pochettes::cover_for_track,
+        commands::pochettes::forget_cover,
+        commands::pochettes::lyrics_for_track,
     ])
 }
 
@@ -117,6 +138,10 @@ pub fn run() {
     tauri::Builder::default()
         .manage(depot as commands::bibliotheque::Bibliotheque)
         .manage(Mutex::new(lecteur) as commands::lecture::Lecture)
+        // Les clés de pochette qu'on n'a pas pu lire, pour cette session seulement. Vide au
+        // démarrage, et c'est exactement ce qu'on veut : un NAS endormi hier doit être
+        // redemandé aujourd'hui. Voir `commands::pochettes::HorsDePortee`.
+        .manage(commands::pochettes::HorsDePortee::default())
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             builder.mount_events(app);

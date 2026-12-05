@@ -64,6 +64,13 @@ impl Fil {
                 }
                 Ok(())
             }
+            Commande::Egaliseur { actif, gains } => {
+                self.etat.egaliseur.definir(actif, gains);
+                if let Some(b) = &self.backend {
+                    b.definir_egaliseur(actif, gains);
+                }
+                Ok(())
+            }
             Commande::Peripherique(id) => self.changer_de_peripherique(id),
             Commande::ModeExclusif(actif) => self.changer_le_mode_exclusif(actif),
             Commande::RafraichirPeripheriques => self.rafraichir_les_peripheriques(),
@@ -139,6 +146,10 @@ impl Fil {
             let volume = etat.volume();
             let en_pause = etat.en_pause.load(Ordering::Relaxed);
             backend.definir_volume(volume);
+            // Le flux est neuf, donc ses filtres aussi : la courbe réglée avant qu'il
+            // s'ouvre doit y être reposée, sinon changer de piste remettrait l'égaliseur à
+            // plat sans que rien ne le dise.
+            backend.definir_egaliseur(etat.egaliseur.actif(), etat.egaliseur.gains());
             backend.definir_pause(en_pause);
             etat.mode_exclusif.store(exclusif, Ordering::Relaxed);
             etat.peripherique_id.store(id_actif, Ordering::Relaxed);

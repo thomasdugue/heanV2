@@ -1850,3 +1850,96 @@ cd $HOME/Documents/Thomas/heanV2 && npm run tauri dev
   un confort. Le garde-fou `compile_error!()` des secrets a joué au premier essai.
   `package-lock.json` était désynchronisé de `package.json` ; le `npm ci || npm install` de
   `./check` masque cette dérive. **Reste en phase 6** : tarball updater, `latest.json`, endpoint.
+
+- **2026-12-02** (phase 4 — l'interface entière) : la coquille laide est remplacée par une
+  interface complète — ~~les **16 écrans** du canevas~~, **phrase fausse, voir l'entrée
+  suivante** : le canevas est la cible ([ADR 0023](adr/0023-la-cible-de-parite-visuelle-est-le-canevas.md)), ses planches n'ont pas été lues.
+  Trois manques bloquaient : **pochettes, playlists, favoris**, plus les paroles des tags. Les
+  pochettes marchent **sur le NAS**, en lisant le même mégaoctet d'en-tête que le scan — V1
+  n'en avait aucune pour 91 % de la bibliothèque — servies par `asset:`, indexées par clé
+  d'album, avec un **marqueur négatif** sans lequel chaque lancement rouvrirait 300 fichiers.
+  **Le harnais m'a arrêté trois fois et il avait raison** : un `#1a1a1a` en commentaire, un
+  `.normalize('NFC')` frontend (INV-01), un chemin de machine en placeholder. Deux corrections
+  en retour : INV-28 lisait `16h` dans un tracé SVG (**5 faux positifs sur 14**), et deux
+  assertions pointaient un fichier disparu.
+  ⚠️ **Ce que seul l'écran a dit** : bibliothèque illisible = accueil **noir et muet**, le
+  cul-de-sac que le design system interdit, reproduit sans le voir en relisant mon code.
+  **16 comportements portés sur 24** (contre 6). `bindings.ts` a franchi 400 lignes au
+  déclencheur annoncé : exception **nommée**, comme les locks.
+
+- **2026-12-02** (soir — l'écart avec le canevas, mesuré ; et le NAS) : Thomas lance l'app : elle
+  « ne ressemble pas du tout » au canevas. **Il a raison. Le système de design a été intégré, les
+  seize planches n'ont jamais été ouvertes** — zéro référence dans `src/`, dont les commentaires
+  citent V1, les ADR et les tokens, jamais une planche. L'entrée précédente est **barrée**.
+  Manques sur la seule planche d'accueil : logotype, recherche, cinq compteurs, « Add content »,
+  Favorites, **cinq carrousels contre deux**. ⚠️ Et un cul-de-sac : les cinq panneaux n'ont de
+  bouton que dans la barre de lecture, **qui n'existe que si un morceau joue** — donc aucun chemin
+  vers les réglages au lancement, donc aucun moyen d'ajouter un NAS. Trouvé en comptant les appels
+  à `ouvrirLePanneau` : deux, tous deux dans des branches d'erreur.
+  Portés : le pied de barre latérale (compteurs + « Add content »), le logotype, Favorites — dont
+  la vue existait sans aucun clic pour y mener — et **la modale NAS en cinq étapes** (`SourceNAS`).
+  `list_remote_folder` manquait, mais `Smb::lister` existait : **ce n'était pas une capacité, une
+  porte**. `add_network_source` cède à `confirm_network_source` — un partage ne se déclare plus
+  sans s'y être connecté. Vérifié contre **le vrai NAS** (`tests/partages_reels.rs`), seule épreuve
+  de la connexion au niveau serveur. **Non porté** : recherche, carrousels, « Now Playing », `Onboard`, égaliseur.
+
+- **2026-12-02** (nuit — les seize planches ouvertes) : « intègre-les au pixel près ». Les 16
+  `.dc.html` lus, mesure par mesure. Barre latérale : légende LIBRARY, `9px 12px` au rayon 4,
+  icônes de 14 dessinées comme les planches (grille de 14, « Tracks » pleine), bloc Indexing.
+  Accueil : recherche, engrenage, « Give feedback », bande Now Playing en `200px 1fr auto` avec la
+  **plaque de métal brossé** (dégradé à cinq arrêts, reflet qui suit la souris), Recently Added /
+  Played / Top Artists / Mixes. Barre de lecture en `auto 220px 1fr auto` + **choix de la sortie**,
+  qui n'existait que dans les réglages. Plein écran : **champ de particules** en CSS (54 + 16, graine
+  fixe — pas de canvas, PLAT). Albums/Artists : rail alphabétique, colonnes fixes, badges.
+  Pistes : colonnes triables, « N on the NAS ». Album : fiche technique. File : ce qui joue épinglé.
+  Infos : **compte des doublons** (21 % de la bibliothèque). Égaliseur : la courbe à huit points.
+  **`Onboard` porté comme une PORTE** : il pose la question, la modale `SourceNAS` reste la route.
+  Développé en passant : recherche, import M3U, retour de bêta (worker + `ureq`), trois mélanges
+  calculés, `recently_added_albums` qui lit enfin `ajoutee_le`, `quit_app`, volume de départ, avis.
+  Tokens des planches dans **un second fichier** : `tokens.css` reste le relevé de e12a200.
+  **Non porté, et dit** : les interrupteurs de `PanSettings` qui ne commanderaient rien.
+
+- **2026-12-04** (le son) : séance ouverte sur trois petites dettes — le §1 de l'**ADR 0023**
+  amendé pour couvrir les 23 tokens des planches, **W005** passé de « à porter » à porté (17
+  sur 24), et la file des pochettes **dédoublée** (4 jetons distants, 8 locaux : une pochette
+  locale ne fait plus la queue derrière un NAS muet, mesuré par trois tests d'exécution).
+  Puis l'audit des 16 planches contre le code, qui a d'abord été fait **sur les métadonnées du
+  canevas et non sur les planches** — Thomas l'a relevé, et la relecture des 16 fichiers a
+  renversé une de mes conclusions : le cœur à `#555`/20 px est **fidèle à la planche**, c'est
+  la revue de design qui s'en écarte. Décision : **on suit les planches.**
+  Premier chantier, **l'égaliseur atteint le son** : `audio/egaliseur.rs`, huit bandes aux
+  fréquences de V1, ±12 dB, biquads dans le callback, bande à 0 dB bypassée. Il est entré dans
+  les conditions du bit-perfect (`publication.rs`), la plaque reçoit `traitement`, et le champ
+  de particules **respire** sur la valeur efficace mesurée dans le callback. ⚠️ Deux défauts
+  attrapés : **V1 passait un gain linéaire** là où `PeakingEQ` attend des décibels — ses
+  coupes étaient des bosses — et le branchement a rendu l'état **rouge** de la plaque
+  inatteignable, d'où sa troisième entrée. Reste à juger à l'oreille : protocole, étapes 19-24.
+- **2026-12-04** (suite) : la porte de l'égaliseur, puis **le deuxième chantier : l'onboarding**.
+  La courbe atteignait le son, mais rien ne l'ouvrait — Thomas : « il n'y a aucune interface en
+  front pour afficher l'équaliser ». Porte posée au pied du menu des sorties, comme en V1. Le
+  glissement collait pour deux raisons, aucune n'étant le filtre : `poser()` réaffectait les gains
+  à chaque `mousemove` alors que le pas est le demi-décibel, et l'`$effect` écrivait
+  `localStorage` dans la foulée — deux `JSON.stringify` synchrones par mouvement. La garde attend
+  maintenant 250 ms d'immobilité ; l'ordre au moteur reste immédiat.
+  Puis **le premier lancement en entier** : six écrans dans la boîte (choix, machines, connexion,
+  dossier, indexation, fin) et **sept pannes**, là où V1 n'en avait aucune — un `showToast` qui
+  s'effaçait, identique pour un mot de passe faux et un serveur éteint. ⚠️ **Aucune panne ne
+  devine sa cause** : `network/erreur.rs` dit que `pavao` rend la même erreur pour un accès refusé
+  et un chemin absent, donc elles sont nommées par le geste qui a échoué. Écrans dupliqués, appels
+  SMB non : un seul parcours au backend. Écarts 15 à 19 fermés, 17 des deux côtés. ⚠️ **Rien n'a
+  encore été regardé dans l'app** — ça demande un NAS : `docs/PROTOCOLE-PREMIER-LANCEMENT.md`.
+- **2026-12-05** (le son) : Thomas demande le repli et l'indicateur de dégradation — et
+  **demande d'abord de vérifier l'état avant de refaire**. Bien vu : trois des quatre pièces
+  existaient déjà, vérifiées des deux bouts. Le repli est `meilleure_frequence_supportee`
+  (porté de V1), les deux chiffres sont `Negociation`, l'affichage est `PlaqueBitPerfect`
+  (`SRC → OUT`, plaque métal perdue), et l'**ADR 0018** porte la doctrine depuis le 26/11.
+  Rien à refaire. **Le quatrième cas manquait** : le périphérique qui annonce 88,2 kHz, à qui
+  le HAL dit oui, et qui reste à 44,1 — mesuré sur les écouteurs de Thomas. Cet écart levait
+  `FormatRefuse`, donc **le morceau ne partait pas**. Or annoncer faux, c'est ne pas en être
+  capable : `definir_frequence_du_peripherique` rend maintenant la fréquence **obtenue**, le
+  backend la prend comme sortie, et le repli ordinaire fait le reste. **ADR 0024.** Au
+  passage, le commentaire de `FormatRefuse` disait l'inverse et citait un ADR qui ne parle pas
+  de fréquence. ⚠️ **Aucun test automatique possible** sans refondre la frontière du HAL : il
+  faudrait du matériel qui mente. Vérification manuelle nommée, étape **11bis** du protocole
+  son. Et une question ouverte laissée à Thomas : la **règle de choix** du repli, où trois
+  règles donnent trois fréquences (la plus proche au-dessus, la plus haute, le multiple entier).

@@ -38,6 +38,7 @@ use std::sync::{mpsc, Arc, Mutex};
 use coreaudio_sys::AudioObjectID;
 
 use super::chain::Volume;
+use super::egaliseur::{EtatEgaliseur, Gains};
 
 /// Comment un chemin de la file devient un décodeur.
 pub type Ouvreur =
@@ -58,6 +59,9 @@ pub enum Commande {
     /// Change de piste de N rangs : `1` suivante, `-1` précédente.
     Changer(i64),
     Volume(Volume),
+    /// La courbe de l'égaliseur : huit gains en dB, dans l'ordre des bandes. `actif` à faux
+    /// conserve la courbe sans la jouer — c'est l'interrupteur du panneau, pas un reset.
+    Egaliseur { actif: bool, gains: Gains },
     Peripherique(AudioObjectID),
     ModeExclusif(bool),
     /// Relit la liste des périphériques.
@@ -89,6 +93,12 @@ pub struct EtatPartage {
     /// n'est rééchantillonné, ni par nous ni par macOS.
     pub sans_reechantillonnage: AtomicBool,
     pub mode_exclusif: AtomicBool,
+    /// L'égaliseur, et **la quatrième condition du bit-perfect** : plat, il ne touche à rien.
+    /// Reposé sur chaque flux ouvert, parce que les filtres naissent avec le flux.
+    pub egaliseur: EtatEgaliseur,
+    /// Le niveau de sortie, de 0 à 1, dans les bits d'un `f32`. Mesuré par le callback, recopié
+    /// ici à chaque publication.
+    niveau: AtomicU32,
     /// **Les deux chiffres de l'indicateur**, et c'est la pièce qui rend le repli honnête :
     /// ce qui entre (fréquence et profondeur du fichier) et ce qui sort (fréquence réelle du
     /// périphérique). Équivalent de l'`AudioSpecs` de V1, affiché par `playback.js:862`.
@@ -121,6 +131,15 @@ impl EtatPartage {
     pub fn definir_volume(&self, volume: Volume) {
         self.volume
             .store(volume.valeur().to_bits(), Ordering::Relaxed);
+    }
+
+    pub fn niveau(&self) -> f32 {
+        f32::from_bits(self.niveau.load(Ordering::Relaxed))
+    }
+
+    pub fn definir_niveau(&self, niveau: f32) {
+        self.niveau
+            .store(niveau.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
     }
 
     /// Remplace le message destiné à l'écran. Journalisé au passage : un message que

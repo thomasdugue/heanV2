@@ -51,6 +51,9 @@ export interface FauxBackend extends Backend {
   /** Les mots de passe reçus. Un faux trousseau, qui sert à prouver qu'un mot de passe
    *  DESCEND et ne remonte jamais : aucune méthode de ce faux n'en rend un. */
   readonly motsDePasse: Map<string, string>;
+  /** Les clés dont on a demandé d'oublier la pochette. Une invalidation de cache ne se voit
+   *  pas autrement : elle n'a aucun effet observable sur les pistes. */
+  readonly pochettesOubliees: string[];
 }
 
 const RIEN: RapportDeScan = { ajoutees: 0, modifiees: 0, disparues: 0, illisibles: 0 };
@@ -107,6 +110,11 @@ export function creerFauxBackend(initiales: readonly Track[] = []): FauxBackend 
       compter('bulkEdit');
       return Promise.resolve(paths.map((p) => appliquer(p, edition)));
     },
+    forgetCover: (cle) => {
+      compter('forgetCover');
+      faux.pochettesOubliees.push(cle);
+      return Promise.resolve();
+    },
     excludeTrack: (path) => {
       compter('excludeTrack');
       magasin.delete(path);
@@ -120,16 +128,27 @@ export function creerFauxBackend(initiales: readonly Track[] = []): FauxBackend 
       compter('libraryRoots');
       return Promise.resolve([]);
     },
+    /** Les clés d'album dans l'ordre où le faux dépôt les a reçues : la base, elle, trie par
+     *  `ajoutee_le`, mais un faux qui inventerait des dates ne prouverait rien de plus. */
+    recentlyAddedAlbums: (combien: number) => {
+      compter('recentlyAddedAlbums');
+      return Promise.resolve([...new Set([...magasin.values()].map((p) => p.cle_album))].slice(0, combien));
+    },
 
     sources: [],
     motsDePasse: new Map<string, string>(),
+    pochettesOubliees: [],
 
     networkSources: () => {
       compter('networkSources');
       return Promise.resolve([...faux.sources]);
     },
-    addNetworkSource: (nom, hote, partage, cheminDistant, utilisateur) => {
-      compter('addNetworkSource');
+    confirmNetworkSource: (nom, hote, partage, cheminDistant) => {
+      compter('confirmNetworkSource');
+      // Le faux joue le rôle de la session d'exploration : l'utilisateur vient d'elle côté
+      // Rust, donc il n'est pas un paramètre. Ici il est fixé, parce que ce que les tests
+      // vérifient est la dérivation de l'identifiant, jamais ce nom-là.
+      const utilisateur = 'admin';
       // L'identifiant est DÉRIVÉ côté Rust, pas tiré au hasard : ajouter deux fois le même
       // partage rend la même source (ADR 0016). Le faux reproduit la propriété — la même
       // entrée, pas une deuxième — sans recopier la fonction de dérivation, qui n'a qu'une

@@ -16,6 +16,7 @@
 //! | [`convert`] | la convention d'échelle de symphonia, mesurée et sous test |
 //! | [`decode`] | fichier → trames, en blocs |
 //! | [`chain`] | le volume, et surtout le chemin qui ne traite rien |
+//! | [`egaliseur`] | huit bandes de biquads, et la quatrième condition du bit-perfect |
 //! | [`wav`] | l'en-tête WAV, dans la forme exacte qu'écrit ffmpeg |
 //! | [`backend`] | le trait : le point de substitution |
 //! | [`wav_backend`] | un backend qui écrit un fichier au lieu de parler au HAL |
@@ -38,10 +39,17 @@
 //! fichier quand elle peut ; sinon on replie, et l'écran affiche la fréquence entrante, la
 //! fréquence sortante, et pas de badge bit-perfect. Voir [`coreaudio::negociation`].
 //!
+//! # L'égaliseur, porté le 2026-12-04
+//!
+//! [`egaliseur`] branche la courbe du panneau sur le son : huit bandes aux fréquences de V1,
+//! ±12 dB, filtres dans le callback, bande à 0 dB bypassée — et **le quatrième terme du
+//! bit-perfect**, qui était vrai par absence et se vérifie maintenant. Au passage, un défaut
+//! de V1 que seule la lecture de son code a révélé : elle passait un gain **linéaire** à
+//! `Type::PeakingEQ`, qui attend des décibels, donc ses coupes remontaient le son.
+//!
 //! # Ce que ce module ne contient toujours pas
 //!
-//! L'égaliseur (ses huit fréquences de bandes sont une donnée de parité que le bootstrap ne
-//! porte pas), les touches media (PLAT-3), et **la lecture d'un fichier du NAS** — celle-là
+//! Les touches media (PLAT-3), et **la lecture d'un fichier du NAS** — celle-là
 //! demande de toucher à `src-tauri/src/network/`, hors du périmètre de la session qui a
 //! porté la sortie (ADR 0013). Les pièges de plateforme sont dans
 //! `bootstrap/04-invariants/SAVOIR-AUDIO.md`, et PLAT-1 est appliqué dans
@@ -52,6 +60,7 @@ pub mod chain;
 pub mod convert;
 pub mod coreaudio;
 pub mod decode;
+pub mod egaliseur;
 pub mod error;
 pub mod source;
 pub mod format;
@@ -65,6 +74,7 @@ pub use coreaudio::{BackendCoreAudio, Negociation};
 pub use lecteur::{Commande, EtatPartage, Lecteur};
 pub use chain::{Chaine, Volume};
 pub use decode::{decoder_entierement, Decodeur};
+pub use egaliseur::{EtatEgaliseur, Gains, ProcesseurEq};
 pub use error::ErreurAudio;
 pub use format::{FormatAudio, Profondeur};
 pub use samples::Trames;

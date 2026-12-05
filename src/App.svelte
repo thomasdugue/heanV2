@@ -1,292 +1,395 @@
 <script lang="ts">
-  // LA COQUILLE VISIBLE. Son seul but : que Thomas ouvre une fenêtre et voie sa vraie
-  // bibliothèque, lue par le code de la phase 2. Rien d'autre.
+  // LA COQUILLE. Elle assemble, elle ne décide presque rien.
   //
-  // Elle est LAIDE EXPRÈS. Pas de tokens, pas de polices, pas de couleurs : le design est
-  // la phase 4, et la cible de parité est le redesign v3 (ADR 0004). Toute mise en forme
-  // écrite ici serait du travail à jeter — et pire, elle donnerait l'impression que le
-  // design est « commencé » alors qu'il ne l'est pas.
+  // Ce qui est décidé ici et nulle part ailleurs : le CÂBLAGE. Les vues ne connaissent ni
+  // l'IPC ni le dépôt — elles appellent des gestes (`ui/gestes.ts`), et c'est ce fichier qui
+  // les branche. C'est le motif du médiateur de V1, la seule partie de son architecture que
+  // le postmortem garde : neuf écrans qui recevraient huit propriétés chacun, à travers trois
+  // niveaux de composants, c'est la vue oubliée qui casse.
   //
-  // ELLE JOUE, depuis le 2026-11-26, et **les pistes du NAS aussi depuis le 2026-11-28**
-  // (ADR 0022 : lecture en direct, sans fichier temporaire). Un clic sur une piste lance
-  // l'album entier à partir d'elle, locale ou distante. Ce qui reste hors de portée est
-  // nommé, et ce n'est pas un oubli : l'égaliseur, les touches media et le plein écran ne
-  // sont pas portés.
-  import {
-    appVersion,
-    playbackSeek,
-    playbackSetPaused,
-    playbackSkip,
-    playbackState,
-    playbackStop,
-    playTracks,
-    refreshAudioDevices,
-    setAudioDevice,
-    setExclusiveMode,
-    setVolume,
-    type EtatLecture,
-    type RapportDeScan,
-    type SourceReseau,
-    type Track,
-  } from './ipc/client';
-  // `bibliotheque` vient du dépôt et pas de `etat.ts` : le dépôt est LE point d'entrée du
-  // frontend sur la bibliothèque, et il réexporte l'état pour ça.
-  import { bibliotheque, creerDepot } from './lib/library/repository';
-  import Dossiers from './lib/ui/Dossiers.svelte';
-  import Lecture from './lib/ui/Lecture.svelte';
-  import Pistes from './lib/ui/Pistes.svelte';
-  import Reseau from './lib/ui/Reseau.svelte';
-  import { compte, duree, qualite } from './lib/ui/affichage';
+  // La chaîne se lit en une page : la bibliothèque vient du dépôt (INV-06), l'état de la
+  // lecture est sondé (V013), les playlists et les favoris ont leur module, et la vue courante
+  // est un objet discriminé.
+  import { onMount } from 'svelte';
+
+  import BarreLaterale from './lib/ui/coquille/BarreLaterale.svelte';
+  import BarreLecture from './lib/ui/coquille/BarreLecture.svelte';
+  import ModalesPlaylist from './lib/ui/coquille/ModalesPlaylist.svelte';
+  import PanneauCourant from './lib/ui/coquille/PanneauCourant.svelte';
+  import Avis from './lib/ui/composants/Avis.svelte';
+  import MenuContextuel from './lib/ui/composants/MenuContextuel.svelte';
+  import ModaleRetour from './lib/ui/coquille/ModaleRetour.svelte';
+  import PremierLancement from './lib/ui/coquille/PremierLancement.svelte';
+  import ModaleSourceReseau from './lib/ui/coquille/ModaleSourceReseau.svelte';
+  import VueCourante from './lib/ui/coquille/VueCourante.svelte';
+  import PleinEcran from './lib/ui/vues/PleinEcran.svelte';
+
+  import { appVersion, type RapportDeScan, type SourceReseau, type Track } from './ipc/client';
+  import { toutesLesPistes, indexParChemin, creerDepot, estChargee } from './lib/library/repository';
+  import { basculerLeFavori, chargerLesCollections } from './lib/library/collections.svelte';
+  import * as col from './lib/library/collections.svelte';
+  import * as lecture from './lib/etat/lecture.svelte';
+  import { ouvrirLePanneau, panneauOuvert } from './lib/etat/panneau.svelte';
+  import { fermerLeRetour, retourOuvert } from './lib/etat/retour.svelte';
+  import { bienvenueAMontrer, nePlusMontrerLaBienvenue } from './lib/etat/premier-lancement.svelte';
+  import { preferences } from './lib/etat/preferences.svelte';
+  import { aller, oublierLaPlaylist } from './lib/etat/vue.svelte';
+  import { ajouterALaFile, file, retirerDeLaFile } from './lib/etat/file.svelte';
+  import { brancherLesGestes, type CibleDeMenu } from './lib/ui/gestes';
+  import { creerLesCapacites, executerLeMenu } from './lib/ui/coquille/capacites';
+  import { avisCourant, effacerLAvis, poserUnAvis } from './lib/ui/avis.svelte';
+  import { importerUnM3U } from './lib/ui/import-m3u';
+  import { demanderLesParoles, parolesCourantes } from './lib/ui/paroles.svelte';
+  import { entreesDePlaylist, entreesDuMenu, type EntreeDeMenu } from './lib/ui/menus';
+  import type { Demande } from './lib/ui/coquille/ModalesPlaylist.svelte';
 
   const depot = creerDepot();
 
-  // `$state.raw` et non `$state` : dix mille pistes enveloppées dans des signaux coûteraient
-  // de la mémoire et du temps à chaque mutation (docs/PERFORMANCE.md). La liste est
-  // remplacée en bloc, jamais modifiée piste par piste, donc la réactivité fine ne sert à
-  // rien ici.
-  let pistes = $state.raw<readonly Track[]>([]);
   let dossiers = $state.raw<readonly string[]>([]);
-  let choisie = $state<Track | null>(null);
-  let rapport = $state<RapportDeScan | null>(null);
-  // 91 % de la bibliothèque de Thomas est sur son NAS (docs/MESURES-V1.md §1) : ces trois
-  // états-ci ne sont pas une annexe de l'écran, ils en sont la plus grande part.
   let sources = $state.raw<readonly SourceReseau[]>([]);
+  let rapport = $state<RapportDeScan | null>(null);
   let rapportReseau = $state<RapportDeScan | null>(null);
+  let occupe = $state(false);
   let scanEnCours = $state<string | null>(null);
-  // L'état de la lecture est SONDÉ, pas poussé : toutes les 100 ms, cadence estimée. Voir
-  // `src-tauri/src/commands/lecture.rs` pour le pourquoi. Conséquence agréable : il n'y a
-  // aucun état de lecture local à garder en phase avec le backend, donc rien à désynchroniser.
-  let lecture = $state<EtatLecture | null>(null);
-  let version = $state<string | null>(null);
   let erreur = $state<string | null>(null);
-  let occupe = $state(true);
+  let version = $state<string | null>(null);
 
-  /** Lit l'état partagé du dépôt et le recopie dans l'état local de la vue. */
-  function relire(): void {
-    pistes = bibliotheque.pistes.slice();
+  let pleinEcran = $state(false);
+  // La modale d'ajout de source vit ICI et non dans le panneau des réglages : une surface en
+  // verre (`backdrop-filter`) devient le bloc conteneur de ses descendants en
+  // `position: fixed`, donc la modale s'y retrouvait centrée dans 360 px — vu à l'écran.
+  let ajoutDeSource = $state(false);
+  /** Les clés d'album les plus récemment entrées en bibliothèque. Elles viennent de la BASE
+   *  (`ajoutee_le`) : la date d'entrée n'est pas sur la piste, donc rien ne peut la deviner. */
+  let recemment = $state.raw<readonly string[]>([]);
+  let menu = $state<{ x: number; y: number; entrees: EntreeDeMenu[]; cible: CibleDeMenu | null; playlist?: number } | null>(null);
+  let demande = $state<Demande | null>(null);
+  let aAjouter = $state.raw<readonly Track[]>([]);
+  let pisteInfos = $state<Track | null>(null);
+
+  const etat = $derived(lecture.etat());
+  const pisteCourante = $derived(lecture.pisteCourante());
+  const ouvert = $derived(panneauOuvert());
+  const avis = $derived(avisCourant());
+  const bienvenue = $derived(
+    bienvenueAMontrer(estChargee(), toutesLesPistes().length, dossiers.length + sources.length),
+  );
+  const paroles = $derived(parolesCourantes());
+  /** Sans quelque chose à dire, pas de barre — et les panneaux descendent alors jusqu'en bas. */
+  const avecBarre = $derived(pisteCourante !== null || file().length > 0);
+
+  onMount(() => {
+    const arreterLeSondage = lecture.sonder();
+    // « Recently Added » vient de la BASE et pas des pistes : elle se redemande chaque fois
+    // que la bibliothèque change, d'où qu'elle vienne. C'est le dépôt qui prévient, et lui
+    // seul sait si le scan a trouvé quelque chose (V004).
+    // 500 et non 12 : l'accueil n'en montre que douze (il tranche lui-même), mais la vue
+    // Albums trie TOUTE sa grille là-dessus — avec douze clés, elle en ordonnait douze et
+    // laissait les 272 autres en ordre alphabétique sous un sous-titre qui annonçait
+    // « sorted by date added ». La requête est indexée et rend des chaînes.
+    const oublier = depot.surChangement(() => void depot.albumsRecemmentAjoutes(500).then((l) => (recemment = l)));
+    void demarrer();
+    return () => {
+      arreterLeSondage();
+      oublier();
+    };
+  });
+
+  async function demarrer(): Promise<void> {
+    try {
+      version = await appVersion();
+      // Le volume de départ, appliqué avant que quoi que ce soit joue.
+      void lecture.reglerLeVolume(preferences().volumeDeDepart);
+      // La courbe de l'égaliseur de même, et même si le panneau n'est jamais ouvert : un
+      // réglage gardé ne serait sinon gardé qu'à l'écran. Posée y compris plate.
+      void lecture.reglerLEgaliseur(preferences().egaliseurActif, preferences().egaliseurGains);
+      // ⚠️ Les SOURCES d'abord, la bibliothèque ensuite. `charger()` rend `estChargee()`
+      // vraie ; si les sources n'étaient pas encore lues, la condition « chargée, zéro
+      // piste, zéro source » devenait vraie une fraction de seconde chez quelqu'un dont le
+      // NAS est éteint, et l'écran de bienvenue clignotait — pire, un clic sur « I'll do
+      // this later » pendant ce flash l'écartait pour de bon. C'est la famille de V001.
+      dossiers = await depot.dossiers();
+      sources = await depot.sourcesReseau();
+      await depot.charger();
+      await chargerLesCollections();
+    } catch (e) {
+      erreur = String(e);
+    }
   }
 
-  /**
-   * Toute action passe par ici. Une seule écriture de `erreur` dans tout le composant :
-   * en V1, chaque appel avait son propre `catch`, et plusieurs n'en avaient aucun — une
-   * commande qui échouait ne laissait aucune trace à l'écran.
-   */
-  async function tenter(action: () => Promise<void>): Promise<void> {
+  // Les gestes sont branchés une fois. Une vue qui en appelle un avant ce branchement lève —
+  // fort et tôt — au lieu de ne rien faire en silence, qui est la façon dont V1 perdait des
+  // clics.
+  brancherLesGestes({
+    jouer: (pistes, index, origine) => {
+      void lecture.lancer(pistes.map((p) => p.path), index, origine);
+    },
+    ajouterALaFile: (pistes) => {
+      const nouvelle = ajouterALaFile(pistes);
+      // Rien ne joue : la file qu'on vient de remplir démarre. Quelque chose joue : elle
+      // attend son tour.
+      if (!etat.en_lecture) void lecture.lancer(nouvelle, 0, 'Queue');
+    },
+    basculerFavori: (chemin) => {
+      void basculerLeFavori(chemin).catch((e: unknown) => (erreur = String(e)));
+    },
+    ouvrirLeMenu: (cible, e) => {
+      menu = { x: e.clientX, y: e.clientY, entrees: entreesDuMenu(cible), cible };
+    },
+    ouvrirLesInfos: (piste) => {
+      pisteInfos = piste;
+      ouvrirLePanneau('infos');
+    },
+    ajouterAUnePlaylist: (pistes) => {
+      aAjouter = pistes;
+      demande = { genre: 'choisir', combien: pistes.length };
+    },
+  });
+
+  $effect(() => {
+    const piste = ouvert === 'paroles' ? (pisteInfos ?? pisteCourante) : null;
+    demanderLesParoles(piste?.path ?? null);
+  });
+
+  /** Occupé, erreur affichée, jamais d'exception perdue. V1 avalait les siennes. */
+  async function avec<T>(action: () => Promise<T>): Promise<T | null> {
     occupe = true;
     erreur = null;
     try {
-      await action();
-    } catch (e: unknown) {
+      return await action();
+    } catch (e) {
       erreur = String(e);
+      return null;
     } finally {
       occupe = false;
     }
   }
 
-  async function demarrer(): Promise<void> {
-    version = await appVersion();
-    await refreshAudioDevices();
-    await depot.charger();
-    dossiers = await depot.dossiers();
-    sources = await depot.sourcesReseau();
+  function retirerLaFile(index: number): void {
+    const nouvelle = retirerDeLaFile(index);
+    // On ne renvoie la file au moteur que si rien ne joue : `play_tracks` repart de la piste
+    // indiquée, donc renvoyer pendant la lecture ferait redémarrer le morceau en cours.
+    if (!etat.en_lecture && nouvelle.length > 0) void lecture.lancer(nouvelle, 0, 'Queue');
   }
 
-  // Un seul passage : ce bloc ne LIT aucun état réactif, donc il ne se redéclenche pas.
-  $effect(() => {
-    void tenter(demarrer);
+  /** Les capacités que `actions-de-menu` reçoit, assemblées à côté (`coquille/capacites`). */
+  const capacites = creerLesCapacites({
+    depot,
+    avec,
+    ouvrirSurLaPiste: (piste, lequel) => {
+      pisteInfos = piste;
+      ouvrirLePanneau(lequel);
+    },
+    renommer: (p) => (demande = { genre: 'renommer', id: p.id, nom: p.nom }),
+    supprimer: (p) => (demande = { genre: 'supprimer', id: p.id, nom: p.nom }),
+    choisirUnePlaylist: (pistes) => {
+      aAjouter = pistes;
+      demande = { genre: 'choisir', combien: pistes.length };
+    },
+    retirerDeLaFile: retirerLaFile,
   });
 
-  // Le sondage de l'état de lecture. 100 ms, estimé et jamais mesuré : assez pour que la
-  // position avance de façon lisible, assez peu pour ne rien coûter. Il ne passe PAS par
-  // `tenter` — une erreur de sondage ne doit pas effacer le message affiché ni allumer
-  // l'indicateur d'occupation dix fois par seconde. L'`$effect` rend la fonction d'arrêt,
-  // que Svelte appelle à la destruction du composant.
-  $effect(() => {
-    let tic = 0;
-    const relever = async (): Promise<void> => {
-      try {
-        // UN seul aller-retour : l'état porte la liste des sorties avec lui.
-        lecture = await playbackState();
-        // Toutes les 2 s, cadence estimée, on demande au moteur de RELIRE le matériel.
-        // Sans ça, brancher le DAC pendant que l'app tourne ne le ferait pas apparaître
-        // dans la liste — c'est l'étape 10 du protocole de test, et elle échouerait.
-        if (tic % 20 === 0) await refreshAudioDevices();
-        tic += 1;
-      } catch {
-        // Le backend n'a pas répondu : on garde le dernier état connu plutôt que de vider
-        // l'affichage. Une barre qui saute à zéro sur un sondage raté serait un faux signal.
-      }
-    };
-    void relever();
-    const minuteur = setInterval(() => void relever(), 100);
-    return () => clearInterval(minuteur);
-  });
-
-  // V012 vu d'ici : la vue s'abonne et se recopie, sans condition. L'`$effect` rend la
-  // fonction de désabonnement, que Svelte appelle à la destruction du composant.
-  $effect(() => depot.surChangement(relire));
-
-  /**
-   * Un ordre de lecture. Les commandes générées rendent `Promise<null>` et `tenter` attend
-   * `Promise<void>` : l'adaptation se fait ici une fois, et pas à chaque appel.
-   */
-  function ordre(action: () => Promise<unknown>): void {
-    void tenter(async () => {
-      await action();
-    });
+  async function choisirDansLeMenu(id: string): Promise<void> {
+    const ouvertSur = menu;
+    menu = null;
+    if (ouvertSur) await executerLeMenu(id, ouvertSur, capacites);
   }
 
-  /**
-   * Un clic sur une piste joue **l'album à partir d'elle**, et pas la piste seule : c'est
-   * l'enchaînement sans trou qui est le jalon de Thomas, et il ne se vérifie qu'avec une
-   * file. La file est la liste affichée, dans l'ordre affiché.
-   *
-   * **Plus aucun filtre sur la provenance.** Les pistes du NAS étaient écartées ici tant que
-   * le moteur ne savait ouvrir qu'un fichier local ; il sait maintenant lire un partage en
-   * direct (ADR 0022). Les filtrer encore laisserait 91 % de la bibliothèque injouable d'un
-   * clic, et surtout : la file mélangée est ce qui fait qu'un album à cheval sur le disque et
-   * le NAS s'enchaîne, au lieu de s'arrêter à la frontière.
-   */
-  function jouer(piste: Track): void {
-    choisie = piste;
-    const depart = pistes.findIndex((p) => p.path === piste.path);
-    // La piste cliquée vient de la liste affichée, donc elle y est : ce garde ne protège
-    // d'aucun cas réel, il évite un `playTracks(…, -1)` si cela changeait un jour.
-    if (depart < 0) return;
-    ordre(() => playTracks(pistes.map((p) => p.path), depart));
-  }
-
-  function lectureOuPause(): void {
-    ordre(() => playbackSetPaused(lecture?.en_pause !== true));
-  }
-
-  function ajouterUnDossier(chemin: string): void {
-    void tenter(async () => {
-      dossiers = await depot.ajouterUnDossier(chemin);
-    });
-  }
-
-  function scanner(): void {
-    void tenter(async () => {
-      rapport = await depot.scanner();
-    });
-  }
-
-  function ajouterUneSource(
-    nom: string,
-    hote: string,
-    partage: string,
-    cheminDistant: string,
-    utilisateur: string,
-  ): void {
-    void tenter(async () => {
-      sources = await depot.ajouterUneSourceReseau(nom, hote, partage, cheminDistant, utilisateur);
-    });
-  }
-
-  function enregistrerLeMotDePasse(sourceId: string, motDePasse: string): void {
-    void tenter(() => depot.enregistrerLeMotDePasse(sourceId, motDePasse));
-  }
-
-  /**
-   * Un scan réseau dure des minutes. `scanEnCours` existe pour que la fenêtre dise
-   * **laquelle** est en cours, et le `finally` pour que ce soit vrai même quand le scan
-   * échoue — un indicateur qui reste allumé après une panne est pire que pas d'indicateur.
-   */
-  function scannerUneSource(sourceId: string): void {
-    scanEnCours = sourceId;
-    void tenter(async () => {
-      try {
-        rapportReseau = await depot.scannerUneSourceReseau(sourceId);
-      } finally {
-        scanEnCours = null;
-      }
-    });
-  }
 </script>
 
-<main>
-  <h1>Hean — coquille de phase 3</h1>
+<div class="app">
+  <BarreLaterale
+    {scanEnCours}
+    onnouvellePlaylist={() => (demande = { genre: 'creer' })}
+    onmenuPlaylist={(id, e) => {
+      menu = { x: e.clientX, y: e.clientY, entrees: entreesDePlaylist(), cible: null, playlist: id };
+    }}
+    onajouterDuContenu={() => ouvrirLePanneau('reglages')}
+    onimporterM3U={(f) => void importerUnM3U(f)}
+    onreindexer={async () => {
+      const r = await avec(() => depot.scanner());
+      if (r) rapport = r;
+    }}
+  />
 
-  {#if erreur}
-    <!-- L'erreur est affichée telle quelle, sans traduction : c'est elle qu'on colle dans
-         un rapport de bug, et la reformuler ferait perdre ce qui sert à diagnostiquer. -->
-    <p>Erreur : {erreur}</p>
-  {/if}
+  <main class="contenu" class:avecBarre>
+    <VueCourante
+      {etat}
+      {erreur}
+      {recemment}
+      piste={pisteCourante}
+      onjouerPause={() => void lecture.jouerOuPause()}
+      onrenommerPlaylist={(id) => {
+        const p = col.playlistParId(id);
+        if (p) demande = { genre: 'renommer', id: p.id, nom: p.nom };
+      }}
+      onsupprimerPlaylist={(id) => {
+        const p = col.playlistParId(id);
+        if (p) demande = { genre: 'supprimer', id: p.id, nom: p.nom };
+      }}
+      onretirerDePlaylist={(id, chemin) => void avec(() => col.retirerDUnePlaylist(id, [chemin]))}
+    />
+  </main>
 
-  <Dossiers {dossiers} {rapport} {occupe} surAjout={ajouterUnDossier} surScan={scanner} />
-
-  <Reseau
+  <PanneauCourant
+    {etat}
+    {version}
+    {dossiers}
     {sources}
-    rapport={rapportReseau}
+    {rapport}
+    {rapportReseau}
     {occupe}
-    enCours={scanEnCours}
-    surAjout={ajouterUneSource}
-    surMotDePasse={enregistrerLeMotDePasse}
-    surScan={scannerUneSource}
+    {scanEnCours}
+    {erreur}
+    {paroles}
+    {avecBarre}
+    {depot}
+    piste={pisteInfos ?? pisteCourante}
+    ondossiers={(l) => (dossiers = l)}
+    onrapport={(r) => (rapport = r)}
+    onrapportReseau={(r) => (rapportReseau = r)}
+    onscanEnCours={(id) => (scanEnCours = id)}
+    onerreur={(m) => (erreur = m)}
+    onoccupe={(o) => (occupe = o)}
+    onajouterSource={() => (ajoutDeSource = true)}
   />
 
-  <Lecture
-    etat={lecture}
-    surLectureOuPause={lectureOuPause}
-    surArret={() => ordre(() => playbackStop())}
-    surPrecedente={() => ordre(() => playbackSkip(-1))}
-    surSuivante={() => ordre(() => playbackSkip(1))}
-    surDeplacement={(ms) => ordre(() => playbackSeek(ms))}
-    surVolume={(v) => ordre(() => setVolume(v))}
-    surPeripherique={(id) => ordre(() => setAudioDevice(id))}
-    surModeExclusif={(actif) => ordre(() => setExclusiveMode(actif))}
-  />
-
-  {#if choisie}
-    <section>
-      <h2>Piste choisie</h2>
-      <p>
-        <strong>{choisie.titre}</strong> — {choisie.artiste} · {choisie.album} ·
-        {duree(choisie.duree_ms)} · {choisie.format}{qualite(choisie.bits, choisie.echantillonnage) === ''
-          ? ''
-          : ` · ${qualite(choisie.bits, choisie.echantillonnage)}`}
-      </p>
-      <p>{choisie.path}</p>
-    </section>
+  {#if avecBarre}
+    <BarreLecture
+      {etat}
+      piste={pisteCourante}
+      aleatoire={lecture.aleatoire()}
+      repetition={lecture.repetition()}
+      onjouerPause={() => void lecture.jouerOuPause()}
+      onprecedent={() => void lecture.precedent()}
+      onsuivant={() => void lecture.suivant()}
+      onviser={(ms) => void lecture.viser(ms)}
+      onvolume={(v) => void lecture.reglerLeVolume(v)}
+      onaleatoire={() => lecture.basculerAleatoire()}
+      onrepetition={() => lecture.cyclerRepetition()}
+      onpleinEcran={() => (pleinEcran = true)}
+      onperipherique={(id) => void lecture.choisirLaSortie(id)}
+      onexclusif={(actif) => void lecture.reglerLExclusif(actif)}
+    />
   {/if}
+</div>
 
-  <section>
-    <h2>Bibliothèque</h2>
-    {#if occupe && pistes.length === 0}
-      <p>Lecture de la bibliothèque…</p>
-    {:else if pistes.length === 0}
-      <p>La bibliothèque est vide. Ajoute un dossier ci-dessus, puis scanne.</p>
-    {:else}
-      <p>{compte(pistes.length, 'piste')}.</p>
-      <Pistes {pistes} choisie={choisie?.path ?? null} surChoix={jouer} />
-    {/if}
-  </section>
+{#if avis}
+  <Avis texte={avis.texte} genre={avis.genre} onfermer={effacerLAvis} />
+{/if}
 
-  <footer><p>socle v{version ?? '…'}</p></footer>
-</main>
+{#if menu}
+  <MenuContextuel
+    x={menu.x}
+    y={menu.y}
+    entrees={menu.entrees}
+    onchoisir={(id) => void choisirDansLeMenu(id)}
+    onfermer={() => (menu = null)}
+  />
+{/if}
+
+{#if demande}
+  <ModalesPlaylist
+    {demande}
+    onfermer={() => (demande = null)}
+    oncreer={async (nom) => {
+      const neuve = await avec(() => col.creerUnePlaylist(nom));
+      demande = null;
+      if (neuve) aller({ nom: 'playlist', id: neuve.id });
+    }}
+    onrenommer={async (id, nom) => {
+      await avec(() => col.renommerUnePlaylist(id, nom));
+      demande = null;
+    }}
+    onsupprimer={async (id) => {
+      await avec(() => col.supprimerUnePlaylist(id));
+      demande = null;
+      // Supprimer quitte la page, parce que la page qu'on regardait n'existe plus — et un
+      // retour ne doit pas y ramener.
+      oublierLaPlaylist(id);
+    }}
+    onchoisir={async (id) => {
+      await avec(() => col.ajouterAUnePlaylist(id, aAjouter.map((p) => p.path)));
+      demande = null;
+      aAjouter = [];
+    }}
+  />
+{/if}
+
+{#if bienvenue}
+  <PremierLancement
+    {depot}
+    onlocal={() => ouvrirLePanneau('reglages')}
+    onfini={(liste) => {
+      nePlusMontrerLaBienvenue();
+      sources = liste;
+    }}
+    onplusTard={nePlusMontrerLaBienvenue}
+  />
+{/if}
+
+{#if retourOuvert()}
+  <ModaleRetour
+    {etat}
+    {version}
+    pistes={toutesLesPistes().length}
+    onfermer={fermerLeRetour}
+    onenvoye={(m) => poserUnAvis(m)}
+  />
+{/if}
+
+{#if ajoutDeSource}
+  <ModaleSourceReseau
+    onfermer={() => (ajoutDeSource = false)}
+    onconfirmer={async (nom, hote, partage, chemin) => {
+      const liste = await avec(() => depot.confirmerUneSourceReseau(nom, hote, partage, chemin));
+      if (liste) sources = liste;
+    }}
+  />
+{/if}
+
+{#if pleinEcran && pisteCourante}
+  <PleinEcran
+    piste={pisteCourante}
+    {etat}
+    aleatoire={lecture.aleatoire()}
+    repetition={lecture.repetition()}
+    onjouerPause={() => void lecture.jouerOuPause()}
+    onprecedent={() => void lecture.precedent()}
+    onsuivant={() => void lecture.suivant()}
+    onviser={(ms) => void lecture.viser(ms)}
+    onaleatoire={() => lecture.basculerAleatoire()}
+    onrepetition={() => lecture.cyclerRepetition()}
+    onquitter={() => (pleinEcran = false)}
+    {paroles}
+    suivante={indexParChemin().get(file()[etat.index + 1] ?? '') ?? null}
+  />
+{/if}
 
 <style>
-  /* LE MINIMUM VITAL, et rien de plus. Deux variables et une police système : pas un
-     espacement choisi, pas une couleur inventée, aucune valeur à jeter en phase 4.
+  .app {
+    position: relative;
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+  }
 
-     Pourquoi passer par les variables du socle plutôt que de ne rien déclarer du tout : la
-     fenêtre est `transparent` avec barre de titre en surimpression (tauri.conf.json), donc
-     sans fond opaque on voit le bureau au travers — et une couleur écrite en dur est
-     refusée par `tests/architecture/css-couleurs-en-dur.test.ts`. Les couleurs système
-     (`Canvas`/`CanvasText`) feraient l'affaire, mais elles videraient le corpus d'INV-20 :
-     ce sont aujourd'hui les seules lectures de variable CSS de tout le projet, et le
-     détecteur qui tient la règle « la plus rentable de la liste » cesserait de surveiller
-     quoi que ce soit, en silence. On ne désarme pas un garde-fou pour une coquille
-     jetable.
+  /* `min-width: 0` EST CRITIQUE, et ce n'est pas une précaution de style : sans lui, un
+     carrousel large de `calc(100% + marge)` gonfle l'élément flex au-delà de la fenêtre, les
+     colonnes de la grille de l'accueil passent à 1 492 px au lieu de 268, et le défilement
+     horizontal du carrousel disparaît. C'est le défaut V003, et sa cause tient en trois
+     caractères. */
+  .contenu {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    /* La réserve des boutons de fenêtre macOS. Le contenu défile SOUS la barre de lecture,
+       donc son rembourrage du bas lui permet d'atteindre son propre bas. */
+    padding-top: var(--l-titre);
+  }
 
-     Le retrait du haut existe pour que les premières lignes ne passent pas sous les boutons
-     de fenêtre. */
-  main {
-    min-height: 100vh;
-    padding: 2.5rem 1rem 1rem;
-    background: var(--color-bg);
-    color: var(--color-text);
-    font-family: system-ui;
+  .contenu.avecBarre {
+    padding-bottom: var(--l-player);
   }
 </style>

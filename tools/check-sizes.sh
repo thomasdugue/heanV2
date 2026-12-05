@@ -50,7 +50,17 @@ limit=400
 #      il n'en reste plus. Le prochain ajout ici DOIT sortir quelque chose du fichier ; la
 #      frontière la plus nette est l'inventaire des étapes (`copier`, `inventorier`, `descendre`),
 #      qui ne décide rien et pourrait vivre à côté de `inventaire.rs`.
-#   1. `src-tauri/src/library/repository.rs` — **398 lignes, 2 de marge.** C'est LUI le
+#   1. `src/App.svelte` — **399 lignes, 1 de marge**, et trois autres fichiers du frontend
+#      juste derrière, mesurés le 2026-12-03 : `vues/PleinEcran.svelte` 396,
+#      `coquille/ModaleRetour.svelte` 394, `coquille/BarreLaterale.svelte` 390. Ce bloc ne
+#      listait que du Rust, et l'intégration des planches a rempli le haut du classement avec
+#      du Svelte. Pour `App.svelte` les deux coupes sont déjà nommées dans le fichier : l'objet
+#      `capacites` et `choisirDansLeMenu` d'un côté, le bloc des superpositions de l'autre.
+#      ⚠️ Le prix de la marge se paie en RAISONS : la passe du 2026-12-03 a fait entrer
+#      `albums_recents` dans `repository.rs` en supprimant du « pourquoi » dans huit
+#      doc-comments. Quand ce bloc dit « découper avant d'écrire », c'est précisément ça qu'il
+#      veut empêcher.
+#   2. `src-tauri/src/library/repository.rs` — **399 lignes, 1 de marge.** C'est LUI le
 #      prochain, et il n'a rien à voir avec l'élargissement ci-dessus : il est dans
 #      `src-tauri/src`, donc couvert depuis toujours. Deux raisons de le savoir avant d'ouvrir le
 #      fichier. D'abord la phase 3 y touchera forcément — playlists, favoris et historique
@@ -101,6 +111,18 @@ ZONES=(src src-tauri/src tests src-tauri/tests src-tauri/examples tools check)
 #     couverts de la même façon : `src-tauri/Cargo.lock` (5 265 lignes),
 #     `tools/passe-de-verite/Cargo.lock` (5 109) et `package-lock.json` (2 180). Pas
 #     seulement celui qui rougissait.
+#   - `src/ipc/bindings.ts` : **le déclencheur annoncé s'est produit le 2026-12-02.** L'index
+#     des ADR avait chiffré d'avance quand la question se reposerait — « 19 lignes par
+#     commande, il franchira 400 vers la vingtaine de commandes » — et le passage de 22 à 34
+#     commandes (pochettes, playlists, favoris) l'a fait passer à 426 lignes. L'exception est
+#     NOMMÉE, comme celle des locks, et pour la même propriété vérifiable : ce fichier est
+#     écrit par `tauri-specta`, régénéré par `npm run gen`, et personne ne le relit — la leçon
+#     de V1 porte sur ce qu'on RELIT. La forme générale (« l'exception reconnaît les fichiers
+#     qui s'annoncent générés ») reste la décision ouverte de Thomas : elle demande d'abord un
+#     marqueur canonique émis par `npm run gen`, parce que les cinq fichiers générés du dépôt
+#     l'annoncent aujourd'hui en trois phrasés et deux langues. Une exception nommée ne
+#     préjuge pas de ce choix ; elle évite seulement que `./check` rougisse sur un fichier que
+#     personne n'a écrit.
 #
 # ⚠️ ET UN TROU QUI RESTE, écrit ici pour qu'il ne se redécouvre pas : deux de ces trois
 # locks échappent AUSSI à la mesure pour une raison **différente** — ils sont hors des zones
@@ -109,7 +131,7 @@ ZONES=(src src-tauri/src tests src-tauri/tests src-tauri/examples tools check)
 # rien ne change pour eux ; mais **les ZONES sont elles aussi une liste**, avec la même
 # faiblesse que celle des extensions qu'on vient de supprimer. Voir la liste « reste à
 # brancher » en tête de `check` : c'est sa propre tâche, et elle n'est pas gratuite.
-EXCEPTIONS='\.(woff2?|ttf|otf|png|jpe?g|gif|webp|icns|ico|flac|wav|mp3|m4a|aiff?|pdf)$|^tools/zones-interdites\.txt$|(^|/)(Cargo\.lock|package-lock\.json)$'
+EXCEPTIONS='\.(woff2?|ttf|otf|png|jpe?g|gif|webp|icns|ico|flac|wav|mp3|m4a|aiff?|pdf)$|^tools/zones-interdites\.txt$|^src/ipc/bindings\.ts$|(^|/)(Cargo\.lock|package-lock\.json)$'
 
 mesures=$(git ls-files -- "${ZONES[@]}" | grep -vE "$EXCEPTIONS")
 n=$(printf '%s' "$mesures" | grep -c . || true)
