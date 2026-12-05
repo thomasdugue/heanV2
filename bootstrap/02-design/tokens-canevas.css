@@ -49,6 +49,17 @@
      gauche, la pochette reste visible à droite là où aucun mot ne passe. */
   --voile-carte: linear-gradient(90deg, rgba(10, 10, 10, 0.88) 0%, rgba(10, 10, 10, 0.35) 55%, transparent 100%);
 
+  /* --- Les cinq panneaux (planches `PanQueue`, `PanEQ`, `PanInfo`, `PanLyrics`, `PanSet`) ---
+     Plus noir et plus opaque que `--glass-bg` (rgba(17,17,17,0.78)), que les panneaux
+     portaient. Aucun token existant ne nomme cette valeur : `--surface-flottante` vaut
+     rgba(25,25,25,0.92) et `--surface-modale` rgba(20,20,20,0.95). Les deux sont relevées sur
+     les cinq planches, et c'est à ce titre que l'ADR 0023 les autorise — un token nouveau doit
+     nommer une valeur qui EXISTE, pas en inventer une.
+     L'ombre porte la même géométrie que `--shadow-panel` et une alpha de 0,45 au lieu de 0,5 :
+     `--shadow-panel` reste ce que dit `ds/hean/tokens.json`, les planches dessinent ceci. */
+  --surface-panneau: rgba(10, 10, 10, 0.92);
+  --ombre-panneau: -8px 0 40px rgba(0, 0, 0, 0.45);
+
   /* --- Les carrousels (planche `Main`) ------------------------------------------------------
      Le ruban qui dit la part visible. Il n'apparaît qu'au survol : la barre de défilement
      horizontale est cachée, parce qu'elle coupe la rangée suivante. */

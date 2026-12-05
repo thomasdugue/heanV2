@@ -43,7 +43,7 @@
   style:--pa-bas={def.pleineHauteur || sansBarre ? '0px' : 'var(--l-player)'}
   aria-label={def.titre}
 >
-  <header>
+  <header class:reglages={lequel === 'reglages'}>
     <!-- Deux registres de titre, et c'est une divergence de V1 que PERSONNE n'a décidée :
          quatre panneaux titrent en 14 px poids 400, `Lyrics` en 12 px capitales espacées.
          Ce n'est pas un écart assumé, c'est à trancher. Les deux sont reproduits. -->
@@ -68,10 +68,10 @@
     z-index: 30;
     display: flex;
     flex-direction: column;
-    background: var(--glass-bg);
+    background: var(--surface-panneau);
     backdrop-filter: blur(20px) saturate(1.2);
     border-left: 1px solid var(--glass-border);
-    box-shadow: var(--shadow-panel);
+    box-shadow: var(--ombre-panneau);
     animation: glisse 0.35s var(--ease-out-expo);
   }
 
@@ -80,15 +80,25 @@
     to { transform: translateX(0); }
   }
 
+  /* La hauteur est ÉCRITE et non déduite du contenu. Déduite, elle valait 57 px — 16 px de
+     marge en haut, le bouton de fermeture de 24 px, 16 px en bas, 1 px de filet — et elle
+     aurait rebougé au premier titre dont la boîte de ligne dépasse 24 px. Les planches en
+     posent 60, et 64 pour `Settings`, dont le titre est d'un cran au-dessus.
+     La réserve des boutons de fenêtre ne concerne pas les panneaux : ils sont ancrés à
+     droite, et les boutons macOS sont à gauche. */
   header {
     flex: 0 0 auto;
     display: flex;
     align-items: center;
-    gap: var(--sp-md);
-    padding: var(--sp-base) var(--sp-lg);
+    gap: 10px;
+    height: 60px;
+    box-sizing: border-box;
+    padding: 0 var(--sp-lg);
     border-bottom: 1px solid var(--glass-border);
-    /* La réserve des boutons de fenêtre ne concerne pas les panneaux : ils sont ancrés à
-       droite, et les boutons macOS sont à gauche. */
+  }
+
+  header.reglages {
+    height: 64px;
   }
 
   h2 {
