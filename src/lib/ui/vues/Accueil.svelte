@@ -9,7 +9,7 @@
   // **Les quatre sections sont des questions différentes posées à la même bibliothèque**, et
   // c'est ce qui justifie qu'il y en ait quatre plutôt qu'une grille :
   //   Recently Added  — ce que le dernier scan a trouvé. Vient de la base (`ajoutee_le`).
-  //   Recently Played — ce qu'on a lancé ici. Vient du relevé local (`ui/ecoutes`).
+  //   Recently Played — les PISTES lancées ici, une par album. Relevé local (`ui/ecoutes`).
   //   Top Artists     — qui occupe le plus de place. Vient du regroupement.
   //   Mixes           — trois sélections calculées (`library/melanges`).
   //
@@ -26,10 +26,10 @@
   import EnteteAccueil from '../coquille/EnteteAccueil.svelte';
   import EtatVide from '../composants/EtatVide.svelte';
   import Pochette from '../composants/Pochette.svelte';
-  import { toutesLesPistes, estChargee } from '../../library/etat.svelte';
+  import { toutesLesPistes, estChargee, indexParChemin } from '../../library/etat.svelte';
   import { grouperEnAlbums, grouperParArtiste, type Album, type Artiste } from '../../library/groupement';
   import { melangesDe } from '../../library/melanges';
-  import { albumsRecents } from '../ecoutes.svelte';
+  import { albumsRecents, pistesRecentes } from '../ecoutes.svelte';
   import { aller, allerALAlbum } from '../../etat/vue.svelte';
   import { ouvrirLePanneau } from '../../etat/panneau.svelte';
   import { ouvrirLeRetour } from '../../etat/retour.svelte';
@@ -51,6 +51,7 @@
 
   const albums = $derived(grouperEnAlbums(toutesLesPistes()));
   const parCle = $derived(new Map(albums.map((a) => [a.cle, a])));
+  const parChemin = $derived(indexParChemin());
 
   /** Ce que le dernier scan a trouvé. L'ordre vient de la base (`ajoutee_le DESC`) : le
    *  frontend ne le recalcule pas, il ne pourrait pas — la date n'est pas sur la piste. */
@@ -58,10 +59,21 @@
     recemment.map((cle) => parCle.get(cle)).filter((a) => a !== undefined).slice(0, 12),
   );
 
-  /** Ce qu'on a lancé sur cette machine, le plus récent d'abord. Six au plus : la planche en
-   *  met six dans sa grille de trois colonnes. */
+  /**
+   * Ce qu'on a lancé ici : des PISTES — titre et artiste, comme V1 —, la plus récente d'abord,
+   * six au plus (la planche en met six sur trois colonnes).
+   *
+   * Une seule par album, et **la dédup n'est pas faite ici** : elle est tenue par le relevé,
+   * qui ne garde qu'une entrée par clé d'album (INV-02 🟡, `ui/ecoutes`). La refaire à
+   * l'affichage donnerait deux endroits à tenir d'accord. Une piste disparue de la
+   * bibliothèque se saute — `filter` après résolution, pas avant le `slice`, donc six entrées
+   * affichées restent six.
+   */
   const joues = $derived(
-    albumsRecents().map((cle) => parCle.get(cle)).filter((a) => a !== undefined).slice(0, 6),
+    pistesRecentes()
+      .map((chemin) => parChemin.get(chemin))
+      .filter((p) => p !== undefined)
+      .slice(0, 6),
   );
 
   /** Les artistes qui occupent le plus de place, mesurée en albums puis en pistes. Dix : de
@@ -83,25 +95,36 @@
     if (album) allerALAlbum(album);
   }
 
+  /** La piste de la ligne cliquée, et l'album dans lequel elle s'écoute. */
+  function viseeDansLaReprise(e: MouseEvent): { piste: Track; album: Album } | undefined {
+    const ligne = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
+    const piste = ligne ? joues[Number(ligne.dataset.index)] : undefined;
+    const album = piste ? parCle.get(piste.cle_album) : undefined;
+    return piste && album ? { piste, album } : undefined;
+  }
+
   /**
-   * **« Recently Played » LANCE, elle ne navigue pas.** C'est le comportement de V1, au commit
-   * de parité `e12a200` : la section y créait un `.recent-track-item` par PISTE
-   * (`noir-tauri/src/views.js:1752`) et son délégué de clic appelait `app.playTrack(...)`
-   * (`views.js:2286`). L'ouverture de la page album était un défaut d'ici, pas un choix repris.
-   *
-   * **Écart assumé** : l'entrée est ici un ALBUM, donc « lancer » = sa première piste, là où V1
-   * avait une piste sous le curseur et démarrait à celle-là. L'ordre est celui que le backend
-   * sert (`ORDER BY cle_album, disque, piste, path`, `library/repository.rs:217`), que
-   * `grouperEnAlbums` ne retouche pas — la liste même que joue « Play album »
-   * (`Album.svelte:183`). L'origine est le nom du disque, comme partout ailleurs.
-   *
-   * Le clic ne mène plus à la page de l'album : c'est le clic droit qui l'ouvre, par le
-   * « Go to album » entré au menu d'album pour ça (`menus.ts`).
+   * **La reprise lance la piste DANS SON ALBUM**, comme V1 au commit de parité `e12a200` :
+   * `app.playTrack(trackIndex, { type: 'album', id: albumKey, tracks: albumTrackPaths })`
+   * (`noir-tauri/src/views.js:2286`, grille bâtie par piste en `:1752`). Jouer la piste seule
+   * serait plus simple et faux — la file dirait « 1 track » et le silence tomberait à la fin du
+   * morceau. L'ordre du disque est celui que le backend sert (`library/repository.rs:217`),
+   * que `grouperEnAlbums` ne retouche pas, et l'origine est le nom du disque.
    */
   function auClicJoue(e: MouseEvent): void {
-    const carte = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
-    const album = carte ? joues[Number(carte.dataset.index)] : undefined;
-    if (album) gestes.jouer(album.pistes, 0, album.nom);
+    const vise = viseeDansLaReprise(e);
+    if (!vise) return;
+    const depart = vise.album.pistes.indexOf(vise.piste);
+    gestes.jouer(vise.album.pistes, Math.max(0, depart), vise.album.nom);
+  }
+
+  /** Le clic droit ouvre le menu d'une PISTE, puisque c'en est une. Il porte « Go to album » :
+   *  l'écart ouvert quand le clic gauche a cessé de naviguer se referme là. */
+  function auMenuDeLaReprise(e: MouseEvent): void {
+    const vise = viseeDansLaReprise(e);
+    if (!vise) return;
+    e.preventDefault();
+    gestes.ouvrirLeMenu({ genre: 'piste', pistes: [vise.piste] }, e);
   }
 
   /** Les deux rangées d'albums de l'accueil ouvrent le même menu que la grille des albums. */
@@ -176,22 +199,21 @@
 
     {#if joues.length > 0}
       <h2>Recently Played</h2>
-      <div class="grille" onclick={auClicJoue} oncontextmenu={(e) => auMenuAlbum(joues, e)} role="presentation">
-        {#each joues as album, i (album.cle)}
+      <div class="grille" onclick={auClicJoue} oncontextmenu={auMenuDeLaReprise} role="presentation">
+        {#each joues as piste, i (piste.path)}
           <button type="button" class="ligne" data-index={i}>
             <span class="vignette">
               <Pochette
-                cle={album.cle}
-                genre="album"
-                chemins={album.pistes.map((p) => p.path)}
+                cle={piste.path}
+                genre="piste"
                 taille={48}
-                nom={album.nom}
+                nom={piste.album}
                 rayon="var(--radius-sm)"
               />
             </span>
             <span class="deux">
-              <span class="l1">{album.nom}</span>
-              <span class="l2">{album.pistes[0]?.album_artiste?.trim() || album.pistes[0]?.artiste || ''}</span>
+              <span class="l1">{piste.titre}</span>
+              <span class="l2">{piste.artiste}</span>
             </span>
           </button>
         {/each}

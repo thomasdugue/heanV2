@@ -63,66 +63,82 @@ describe('home', () => {
     );
   });
 
-  it('la reprise de l’accueil LANCE l’album, elle n’ouvre pas sa page', () => {
+  it('la reprise de l’accueil montre des PISTES et les lance dans leur album', () => {
     // Un comportement HORS du contrat des 24, donc sans identifiant : un test ordinaire, que
     // `check-comportements.mjs` §3 lit comme tel — il doit passer.
     //
-    // La référence est V1, au commit de parité `e12a200` : sa section « Recently Played »
-    // créait un `.recent-track-item` PAR PISTE (`noir-tauri/src/views.js:1752`) et son
-    // délégué de clic appelait `app.playTrack(...)` (`views.js:2286`). Ouvrir la page album
-    // était un défaut d'ici. La nuance : l'entrée est un album, donc on démarre à sa première
-    // piste — là où V1, qui avait une piste sous le curseur, démarrait à celle-là.
+    // La référence est V1, au commit de parité `e12a200` : la section y créait un
+    // `.recent-track-item` PAR PISTE (`noir-tauri/src/views.js:1752`) et son délégué de clic
+    // appelait `app.playTrack(trackIndex, { type: 'album', id: albumKey, tracks:
+    // albumTrackPaths })` (`views.js:2286`) — le disque entier dans la file, départ au morceau
+    // cliqué. Deux défauts d'ici successifs : la grille ouvrait la page de l'album au lieu de
+    // jouer, puis elle a joué mais listait des ALBUMS.
     //
     // **Ce que ce test prouve, et ce qu'il ne prouve pas.** Le câblage vit dans un composant,
-    // et la suite tourne en Node sans DOM (`vitest.ux.config.ts`) : le clic n'est donc pas
-    // joué, c'est la FORME qui est lue — la même frontière que V002 et V010, et elle est
-    // écrite pour qu'on ne la franchisse pas par confort. Ce qui EST vraiment éprouvé, en
-    // l'appelant, c'est l'autre moitié : que « première piste » soit bien la première du
-    // disque et non une piste arbitraire.
+    // et la suite tourne en Node sans DOM (`vitest.ux.config.ts`) : le clic n'est pas joué,
+    // c'est la FORME qui est lue — la même frontière que V002 et V010, écrite pour qu'on ne la
+    // franchisse pas par confort. La dédup par album, elle, est éprouvée pour de vrai sur son
+    // mécanisme, dans `tests/unit/ecoutes.test.ts` : c'est là qu'elle vit (INV-02).
     const accueil = lire('src/lib/ui/vues/Accueil.svelte');
 
-    // 1. La grille de la reprise lance, et elle ne passe plus par le gestionnaire du
-    //    carrousel — c'était tout le défaut : un seul `auClic` pour les deux sections.
-    //
-    //    ⚠️ La borne de cette capture est `role="presentation">` et NON `[^>]*>`, et c'est le
-    //    cœur de l'assertion d'interdiction qui suit. Du balisage Svelte porte des flèches
-    //    dans ses attributs (`oncontextmenu={(e) => …}`) : `[^>]*` s'arrête donc au `>` du
-    //    `=>` et tronque la balise avant le nom interdit, ce qui rendait l'interdiction verte
-    //    **dans les deux états** — sur l'état correct comme sur le défaut. Rejoué sur les deux
-    //    plutôt que supposé : avec cette borne-ci, le retour au défaut fait rougir les deux
-    //    assertions. C'est la doctrine « éprouver un détecteur plutôt que le supposer »,
-    //    appliquée à une interdiction : elle se prouve sur l'état FAUTIF, où seule elle peut
-    //    échouer. Relevé par `invariant-guardian` sur le commit précédent.
-    const grille = /<div class="grille"[\s\S]*?role="presentation">/.exec(accueil)?.[0] ?? '';
-    expect(grille, 'la grille « Recently Played » existe').not.toBe('');
-    expect(grille, 'son clic va au gestionnaire de lecture').toContain('onclick={auClicJoue}');
-    expect(grille, 'et plus au gestionnaire de navigation').not.toContain('auClic(');
-    expect(accueil, 'qui lance l’album à sa première piste, origine = le nom du disque').toMatch(
-      /function auClicJoue[\s\S]{0,400}gestes\.jouer\(album\.pistes,\s*0,\s*album\.nom\)/,
+    // 1. Ce que la grille LIT : le relevé des pistes, pas celui des albums. C'est la première
+    //    moitié du changement, et la plus facile à perdre d'un refactor.
+    expect(accueil, 'la grille vient des pistes récentes').toMatch(
+      /const joues = \$derived\(\s*pistesRecentes\(\)/,
+    );
+    // Une piste disparue de la bibliothèque se saute APRÈS résolution, sinon six entrées
+    // affichées n'en font plus six.
+    expect(accueil).toMatch(/pistesRecentes\(\)[\s\S]{0,200}filter\([\s\S]{0,40}!== undefined\)/);
+    expect(accueil, 'le plafond de six de la planche (V002) tient toujours').toMatch(
+      /\.slice\(0,\s*6\)/,
     );
 
-    // 2. Le clavier suit le clic sans rien de plus : les entrées sont de vrais boutons, donc
+    // 2. Ce que la grille MONTRE : titre puis artiste, et la pochette de la PISTE — le même
+    //    rendu que la file (`PanneauFile.svelte`), qui affiche aussi des pistes.
+    //
+    //    ⚠️ La borne de cette capture est `role="presentation">` et NON `[^>]*>`. Du balisage
+    //    Svelte porte des flèches dans ses attributs (`oncontextmenu={(e) => …}`) : `[^>]*`
+    //    s'arrête au `>` du `=>` et tronque la balise avant le nom cherché, ce qui rendait une
+    //    assertion d'interdiction verte DANS LES DEUX ÉTATS. Rejoué sur les deux plutôt que
+    //    supposé. Relevé par `invariant-guardian` ; c'est la doctrine « éprouver un détecteur
+    //    plutôt que le supposer », appliquée à une interdiction, qui ne se prouve que sur
+    //    l'état fautif.
+    const grille = /<div class="grille"[\s\S]*?role="presentation">/.exec(accueil)?.[0] ?? '';
+    expect(grille, 'la grille « Recently Played » existe').not.toBe('');
+    expect(grille, 'son clic lance').toContain('onclick={auClicJoue}');
+    expect(grille, 'son clic droit ouvre le menu d’une piste').toContain(
+      'oncontextmenu={auMenuDeLaReprise}',
+    );
+    const lignes = /<div class="grille"[\s\S]*?<\/div>/.exec(accueil)?.[0] ?? '';
+    expect(lignes, 'chaque entrée est une piste').toMatch(/#each joues as piste/);
+    expect(lignes, 'la pochette est celle de la piste').toMatch(
+      /cle=\{piste\.path\}[\s\S]{0,60}genre="piste"/,
+    );
+    expect(lignes, 'le titre en première ligne, l’artiste en seconde').toMatch(
+      /class="l1">\{piste\.titre\}[\s\S]{0,120}class="l2">\{piste\.artiste\}/,
+    );
+
+    // 3. Ce que le clic FAIT : la piste dans la file de son album, en partant d'elle. Jouer la
+    //    piste seule dirait « 1 track » dans la file et le silence tomberait à la fin du
+    //    morceau — c'est précisément ce que le contexte d'album de V1 évitait.
+    expect(accueil, 'le disque entier entre dans la file, départ au morceau cliqué').toMatch(
+      /function auClicJoue[\s\S]{0,400}gestes\.jouer\(\s*vise\.album\.pistes,[^;]*?vise\.album\.nom\s*\)/,
+    );
+    expect(accueil, 'et le départ est l’index de la piste dans son album').toMatch(
+      /indexOf\(vise\.piste\)/,
+    );
+    expect(accueil, 'le menu est celui d’une piste — il porte « Go to album »').toMatch(
+      /function auMenuDeLaReprise[\s\S]{0,300}genre: 'piste'/,
+    );
+
+    // 4. Le clavier suit le clic sans rien de plus : les entrées sont de vrais boutons, donc
     //    Entrée et Espace émettent le `click` que la grille délègue. Un `<div>` cliquable
     //    aurait demandé un `onkeydown`, et c'est l'accessibilité que V1 perdait.
-    expect(accueil).toMatch(/<div class="grille"[\s\S]{0,200}<button type="button" class="ligne"/);
+    expect(lignes).toMatch(/<button type="button" class="ligne"/);
 
-    // 3. « Recently Added » n'a pas bougé : là, le clic OUVRE l'album.
+    // 5. « Recently Added » n'a pas bougé : là, le clic OUVRE l'album.
     expect(accueil).toMatch(/<div onclick=\{\(e\) => auClic\(ajoutes, e\)\}/);
     expect(accueil).toMatch(/function auClic\([\s\S]{0,300}allerALAlbum\(album\)/);
-
-    // 4. La partie vraiment exécutée : « démarrer à la première piste » n'a de sens que si
-    //    `album.pistes` est dans l'ordre du disque. Le backend le sert ainsi
-    //    (`ORDER BY cle_album, disque, piste, path`) et `grouperEnAlbums` ne retouche pas
-    //    l'ordre des pistes d'un album — s'il le faisait un jour, la reprise démarrerait sur
-    //    une piste arbitraire et c'est ici que ça se verrait.
-    const disque = [
-      piste({ path: '/m/01.flac', album: 'Kind of Blue', cle_album: 'kob', piste: 1, disque: 1 }),
-      piste({ path: '/m/02.flac', album: 'Kind of Blue', cle_album: 'kob', piste: 2, disque: 1 }),
-      piste({ path: '/m/03.flac', album: 'Kind of Blue', cle_album: 'kob', piste: 3, disque: 1 }),
-    ];
-    const album = grouperEnAlbums(disque)[0];
-    expect(album?.pistes.map((p) => p.piste)).toEqual([1, 2, 3]);
-    expect(album?.pistes[0]?.path, 'c’est la piste 1 qui partirait').toBe('/m/01.flac');
   });
 
   it('W007 — une bibliothèque uniquement NAS s’affiche sur la home', () => {
