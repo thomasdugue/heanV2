@@ -55,16 +55,21 @@ export async function surUnePlaylist(id: string, p: SurUnePlaylist, c: Capacites
 }
 
 /**
- * Les trois verbes du menu d'un album.
+ * Les quatre verbes du menu d'un album.
  *
  * Le nom de la playlist créée est `artiste - album`, celui de V1. Il est construit ici et non
  * dans la coquille parce que c'est une décision de produit, pas de câblage : un album sans
  * artiste tagué ne doit pas donner une playlist nommée « - Album ».
+ *
+ * « Go to album » passe par la MÊME capacité que le « Go to album » du menu d'une piste, et
+ * avec la clé que la cible porte — jamais une clé recalculée (INV-01). Un second chemin de
+ * navigation serait la façon dont les deux finissent par diverger.
  */
 export async function surUnAlbum(id: string, a: CibleDAlbum, c: Capacites): Promise<void> {
   const chemins = a.pistes.map((p) => p.path);
   if (id === 'jouerAlbum') c.jouer(chemins, 0, a.nom);
   else if (id === 'fileAlbum') c.ajouterALaFile(a.pistes);
+  else if (id === 'allerALAlbum') c.allerALAlbum(a.cle);
   else if (id === 'playlistDepuisAlbum') {
     const nom = a.artiste.trim() === '' ? a.nom : `${a.artiste} - ${a.nom}`;
     await c.creerDepuis(nom, chemins);

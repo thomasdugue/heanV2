@@ -105,7 +105,7 @@ export async function lancer(chemins: readonly string[], depart: number, origine
   remplacerLaFile(liste, index, origine);
   await playTracks(liste, index);
   const piste = choisie === undefined ? undefined : indexParChemin().get(choisie);
-  if (piste) noterUneEcoute(piste.cle_album);
+  if (piste) noterUneEcoute(piste.cle_album, piste.path);
 }
 
 /** Fisher-Yates sur tout sauf la piste choisie, qui passe en tête. */
@@ -195,7 +195,7 @@ export function sonder(periodeMs = 100): () => void {
       if (lu.piste !== '' && lu.piste !== derniere) {
         derniere = lu.piste;
         const piste = indexParChemin().get(lu.piste);
-        if (piste) noterUneEcoute(piste.cle_album);
+        if (piste) noterUneEcoute(piste.cle_album, piste.path);
       }
 
       // La fin d'une lecture : on jouait, on ne joue plus, et aucune pause n'a été demandée.

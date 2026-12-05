@@ -85,16 +85,31 @@ function fausseSouris(): {
 
 describe('interface', () => {
   it('V002 — Recently Played : 3 colonnes ≥ 768 px, 2 entre 480 et 768, 1 en dessous, max 6 items', () => {
+    // **Ce comportement se lit maintenant dans DEUX fichiers**, depuis que la grille a son
+    // composant (2026-12-05, `Accueil.svelte` était à 400/400 lignes). La frontière suit celle
+    // du code et non l'inverse : l'accueil décide COMBIEN d'éléments entrent, la grille dit
+    // comment ils se rangent. Chercher les deux moitiés dans le même fichier aurait fait
+    // passer ce test sur du vide le jour de l'extraction — c'est le mode de défaut d'un test
+    // de forme, et il est vérifié par injection (voir `home.test.ts`).
     const accueil = lire('src/lib/ui/vues/Accueil.svelte');
+    const grille = lire('src/lib/ui/composants/GrilleReprise.svelte');
+
     // Le plafond de six est du code, donc il se lit : c'est la partie dure de ce
-    // comportement, et la seule qui ne dépende pas d'un rendu.
-    expect(accueil, 'la reprise est plafonnée à six éléments').toMatch(/\.slice\(0,\s*6\)/);
+    // comportement, et la seule qui ne dépende pas d'un rendu. Ancré sur `joues`, sinon
+    // n'importe quel autre `.slice(0, 6)` de l'accueil le rendrait vrai sans la tenir.
+    expect(accueil, 'la reprise est plafonnée à six éléments').toMatch(
+      /const joues = \$derived\([\s\S]{0,300}\.slice\(0,\s*6\)/,
+    );
+
     // Les trois paliers, dans l'ordre décroissant où le CSS les applique. La classe s'appelle
     // `.grille` depuis l'intégration des planches (2026-12-02), qui a rendu son nom à la
     // section : la planche `Main` l'appelle « Recently Played », pas « Jump back in ».
-    expect(accueil).toMatch(/\.grille\s*\{[^}]*repeat\(3,/);
-    expect(accueil).toMatch(/max-width:\s*768px[\s\S]{0,200}repeat\(2,/);
-    expect(accueil).toMatch(/max-width:\s*480px[\s\S]{0,200}minmax\(0,\s*1fr\)/);
+    expect(grille).toMatch(/\.grille\s*\{[^}]*repeat\(3,/);
+    expect(grille).toMatch(/max-width:\s*768px[\s\S]{0,200}repeat\(2,/);
+    expect(grille).toMatch(/max-width:\s*480px[\s\S]{0,200}minmax\(0,\s*1fr\)/);
+    // Et les règles ne sont pas restées en double derrière : une copie orpheline dans
+    // l'accueil gagnerait la cascade au hasard de l'ordre des feuilles.
+    expect(accueil, 'la grille n’a plus de CSS dans l’accueil').not.toMatch(/\.grille\s*\{/);
     // `box-sizing: border-box` est la cause V1 : une largeur sans lui débordait sa colonne.
     // Il est posé globalement, une fois, dans la feuille de socle.
     expect(lire('src/styles/base.css')).toMatch(/\*\s*\{[^}]*box-sizing:\s*border-box/);

@@ -107,9 +107,13 @@ dette **visible**, que `./check` recompte à chaque passage.
 ### INV-02 — Pas de duplication visuelle sur la home
 - pile : test
 - gravité : 🟡 AVERTISSEMENT
-- couverture : planifiée (phase 3) — test de comportement sur « Recently Played »
+- couverture : test ecoutes.test.ts
 - pourquoi : la section dédupliquait par chemin de fichier, donc un même album écouté par
-  plusieurs pistes apparaissait plusieurs fois.
+  plusieurs pistes apparaissait plusieurs fois. La dette s'est refermée le 2026-12-05, quand
+  « Recently Played » est passée des albums aux PISTES : la règle vit dans le relevé local
+  (`ui/ecoutes`), qui ne garde qu'une entrée par clé d'album, et non à l'affichage — un seul
+  endroit à tenir. La clé est celle du backend (INV-01) et non `artiste|||album` comme en V1,
+  sans quoi un disque à « feat. » réapparaît N fois, qui est la faute d'INV-11.
 
 ### INV-03 — SMB : connexion périmée = retry automatique
 - pile : test
