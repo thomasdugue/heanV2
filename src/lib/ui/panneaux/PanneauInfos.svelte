@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Track info : ce que l'application sait du fichier, dit en clair et sans emphase.
+  // Info : ce que l'application sait du fichier, dit en clair et sans emphase.
   //
   // **Une donnée absente retire sa ligne.** Jamais un tiret à la place d'une valeur
   // manquante : un MP3 n'a pas de profondeur de bits, et écrire « — » en face de « Bit
@@ -29,18 +29,23 @@
 
   let { piste, bitPerfect, onediter }: Props = $props();
 
-  /** Les lignes du tableau, celles qui ont une valeur et elles seules. */
+  /** Les lignes du tableau, celles qui ont une valeur et elles seules.
+   *
+   *  `etroit` marque les trois champs que la planche pose CÔTE À CÔTE sur une seule ligne —
+   *  Year, Track, Genre, aux abscisses 921, 1037 et 1152. Les autres prennent la largeur.
+   *  L'ordre de la liste est celui de la planche, pas celui des métadonnées du fichier :
+   *  c'est lui qui place les trois dans leurs colonnes, sans qu'aucun calcul s'en mêle. */
   const lignes = $derived.by(() => {
-    const out: { cle: string; valeur: string; mono?: boolean }[] = [];
+    const out: { cle: string; valeur: string; etroit?: boolean }[] = [];
     out.push({ cle: 'Title', valeur: piste.titre });
     out.push({ cle: 'Artist', valeur: piste.artiste });
     if (piste.album.trim() !== '') out.push({ cle: 'Album', valeur: piste.album });
     if (piste.album_artiste?.trim()) out.push({ cle: 'Album artist', valeur: piste.album_artiste });
-    if (piste.annee !== null) out.push({ cle: 'Year', valeur: String(piste.annee), mono: true });
-    if (piste.genre?.trim()) out.push({ cle: 'Genre', valeur: piste.genre });
-    if (piste.piste !== null) out.push({ cle: 'Track', valeur: String(piste.piste), mono: true });
-    if (piste.disque !== null) out.push({ cle: 'Disc', valeur: String(piste.disque), mono: true });
-    out.push({ cle: 'Duration', valeur: duree(piste.duree_ms), mono: true });
+    if (piste.annee !== null) out.push({ cle: 'Year', valeur: String(piste.annee), etroit: true });
+    if (piste.piste !== null) out.push({ cle: 'Track', valeur: String(piste.piste), etroit: true });
+    if (piste.genre?.trim()) out.push({ cle: 'Genre', valeur: piste.genre, etroit: true });
+    if (piste.disque !== null) out.push({ cle: 'Disc', valeur: String(piste.disque) });
+    out.push({ cle: 'Duration', valeur: duree(piste.duree_ms) });
     return out;
   });
 
@@ -105,8 +110,10 @@
 
 <dl>
   {#each lignes as l (l.cle)}
-    <dt>{l.cle}</dt>
-    <dd class:mono={l.mono}>{l.valeur}</dd>
+    <div class="champ" class:etroit={l.etroit}>
+      <dt class="lab">{l.cle}</dt>
+      <dd>{l.valeur}</dd>
+    </div>
   {/each}
 </dl>
 
@@ -190,6 +197,10 @@
     background: var(--glass-xs);
   }
 
+  /* Le registre des libellés du panneau, et il n'y en a qu'un : mono, capitales, interlettré,
+     gris. Les cellules de mesure le tenaient déjà ; les métadonnées étaient en DM Sans sans
+     capitales, soit deux registres dans le même panneau. La règle est commune pour que le
+     prochain champ ajouté n'ait pas à le redécouvrir. */
   .lab {
     font-family: var(--font-mono);
     font-size: var(--fs-caption);
@@ -205,28 +216,37 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Trois colonnes, parce que la planche en pose trois : un champ ordinaire les enjambe, les
+     trois champs étroits en prennent une chacun. Le placement automatique de la grille suffit,
+     donc un champ absent ne laisse pas de trou — c'est la règle « une donnée absente retire
+     sa ligne », tenue par la grille et non par un calcul. */
   dl {
     margin: 0;
     padding: 0 var(--sp-lg) var(--sp-base);
     display: grid;
-    grid-template-columns: 110px minmax(0, 1fr);
-    gap: var(--sp-sm) var(--sp-md);
-    font-size: var(--fs-body);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--sp-md);
   }
 
-  dt {
-    color: var(--color-text-muted);
+  .champ {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    grid-column: 1 / -1;
+  }
+
+  .champ.etroit {
+    grid-column: auto;
   }
 
   dd {
     margin: 0;
-    color: var(--color-text);
-    overflow-wrap: anywhere;
-  }
-
-  dd.mono {
     font-family: var(--font-mono);
+    font-size: var(--fs-body);
+    color: var(--color-text);
     font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
   }
 
   .chemin {

@@ -122,6 +122,7 @@
     align-items: center;
     gap: 14px;
     padding: 0 var(--sp-base);
+    border-radius: var(--radius-sm);
     /* 48 px, et ce n'est pas négociable : la vue Pistes calcule ses positions dessus. */
     height: 48px;
     box-sizing: border-box;
@@ -164,6 +165,12 @@
        contraste — le texte le plus lu de l'application était le moins lisible. */
     color: var(--color-text-muted);
     text-align: right;
+  }
+
+  /* Un cran au-dessus de la durée, et c'est la planche qui le dit. La revue a mesuré le
+     numéro, pas la durée : elle reste où elle est plutôt que de suivre par symétrie. */
+  .num {
+    font-size: var(--fs-label);
   }
 
   .titre {

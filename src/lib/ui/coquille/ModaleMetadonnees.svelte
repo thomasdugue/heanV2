@@ -2,7 +2,7 @@
   // L'édition des métadonnées. **Une modale, deux modes** — une piste, ou un lot.
   //
   // L'écran n'existait pas : les commandes (`write_metadata`, `bulk_edit`) étaient écrites et
-  // testées depuis la phase 2, le panneau « Track info » portait son bouton « Edit metadata »,
+  // testées depuis la phase 2, le panneau « Info » portait son bouton « Edit metadata »,
   // et il ne menait nulle part (`onerreur('… is not wired to this panel yet')`). C'était une
   // des décisions ouvertes de l'index des ADR.
   //
