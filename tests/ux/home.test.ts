@@ -67,10 +67,11 @@ describe('home', () => {
     // Un comportement HORS du contrat des 24, donc sans identifiant : un test ordinaire, que
     // `check-comportements.mjs` §3 lit comme tel — il doit passer.
     //
-    // La référence est V1 : sa section « Recently Played » listait des pistes et son délégué
-    // de clic appelait `app.playTrack(...)` (`noir-tauri/src/views.js`, `.recent-track-item`).
-    // Ouvrir la page album était un défaut d'ici. La nuance : l'entrée est un album, donc on
-    // démarre à sa première piste.
+    // La référence est V1, au commit de parité `e12a200` : sa section « Recently Played »
+    // créait un `.recent-track-item` PAR PISTE (`noir-tauri/src/views.js:1752`) et son
+    // délégué de clic appelait `app.playTrack(...)` (`views.js:2286`). Ouvrir la page album
+    // était un défaut d'ici. La nuance : l'entrée est un album, donc on démarre à sa première
+    // piste — là où V1, qui avait une piste sous le curseur, démarrait à celle-là.
     //
     // **Ce que ce test prouve, et ce qu'il ne prouve pas.** Le câblage vit dans un composant,
     // et la suite tourne en Node sans DOM (`vitest.ux.config.ts`) : le clic n'est donc pas
@@ -82,7 +83,17 @@ describe('home', () => {
 
     // 1. La grille de la reprise lance, et elle ne passe plus par le gestionnaire du
     //    carrousel — c'était tout le défaut : un seul `auClic` pour les deux sections.
-    const grille = /<div class="grille"[^>]*>/.exec(accueil)?.[0] ?? '';
+    //
+    //    ⚠️ La borne de cette capture est `role="presentation">` et NON `[^>]*>`, et c'est le
+    //    cœur de l'assertion d'interdiction qui suit. Du balisage Svelte porte des flèches
+    //    dans ses attributs (`oncontextmenu={(e) => …}`) : `[^>]*` s'arrête donc au `>` du
+    //    `=>` et tronque la balise avant le nom interdit, ce qui rendait l'interdiction verte
+    //    **dans les deux états** — sur l'état correct comme sur le défaut. Rejoué sur les deux
+    //    plutôt que supposé : avec cette borne-ci, le retour au défaut fait rougir les deux
+    //    assertions. C'est la doctrine « éprouver un détecteur plutôt que le supposer »,
+    //    appliquée à une interdiction : elle se prouve sur l'état FAUTIF, où seule elle peut
+    //    échouer. Relevé par `invariant-guardian` sur le commit précédent.
+    const grille = /<div class="grille"[\s\S]*?role="presentation">/.exec(accueil)?.[0] ?? '';
     expect(grille, 'la grille « Recently Played » existe').not.toBe('');
     expect(grille, 'son clic va au gestionnaire de lecture').toContain('onclick={auClicJoue}');
     expect(grille, 'et plus au gestionnaire de navigation').not.toContain('auClic(');

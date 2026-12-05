@@ -1947,16 +1947,16 @@ cd $HOME/Documents/Thomas/heanV2 && npm run tauri dev
 
 - **2026-12-05** (la reprise se lance) : un clic sur « Recently Played » **ouvrait la page de
   l'album** au lieu de jouer. Chaîne V1 lue d'abord : là-bas la section liste des PISTES et son
-  délégué appelle `app.playTrack` (`noir-tauri/src/views.js`, `.recent-track-item`) — donc **pas un
-  défaut de V1, un défaut d'ici**, où les deux rangées de l'accueil partageaient un seul `auClic`
-  qui naviguait. La grille a son gestionnaire : `gestes.jouer(album.pistes, 0, album.nom)`. Nuance
-  assumée : l'entrée est un **album**, donc « lancer » = sa première piste — l'ordre vient du
-  backend (`ORDER BY cle_album, disque, piste, path`), `grouperEnAlbums` ne le retouche pas, c'est
-  la liste même que joue « Play album ». Le clavier suit sans rien de plus (vrais `<button>`).
-  « Recently Added » **ouvre toujours**. ⚠️ Ce clic n'ouvre plus la page : le menu d'album n'a
-  **aucun verbe de navigation**, écart laissé à Thomas. Test ordinaire (hors les 24) dans
-  `home.test.ts`. `./check` VERT, branche basée sur `claude/parite-v1-ui` (seule à porter cette UI,
-  pas dans `main`). ⚠️ Vu en chemin, **pas corrigé** : `exploration::tests::fermer_efface_ce_qui_a
-  _ete_saisi` est **intermittent** — mot de passe de session global au process, tests `network::`
-  en parallèle ; rouge une fois, vert sur trois passes. `CLAUDE.md` est à 148/150 : la ligne
-  « Bugs connus » qu'il mériterait n'y tient pas.
+  délégué appelle `app.playTrack` (`noir-tauri/src/views.js:1752` et `:2286`) — donc **pas un défaut
+  de V1, un défaut d'ici**, où les deux rangées de l'accueil partageaient le gestionnaire du
+  carrousel, qui navigue. La grille a le sien : `gestes.jouer(album.pistes, 0, album.nom)`. Écart
+  assumé : l'entrée est un **album**, donc « lancer » = sa première piste, là où V1 démarrait à la
+  piste cliquée ; l'ordre vient du backend (`ORDER BY cle_album, disque, piste, path`) et
+  `grouperEnAlbums` ne le retouche pas. Le clavier suit sans rien (vrais `<button>`), « Recently
+  Added » **ouvre toujours**. Ce clic n'ouvrant plus la page, Thomas a validé la suite : **« Go to
+  album » entre au menu d'album**, après les verbes d'action et dans son groupe, comme celui du menu
+  d'une piste — et masqué sur la page de l'album, seul de ses quatre points d'appel où aller n'a pas
+  de sens. ⚠️ Vu en chemin, **pas corrigé** : `exploration::tests::fermer_efface_ce_qui_a_ete_saisi`
+  est **intermittent** (mot de passe de session global, tests `network::` en parallèle) ; et
+  `invariant-guardian` a relevé une assertion d'**interdiction** indéfectible dans mon test de
+  forme — `[^>]*` tronque sur le `>` d'un `=>`. Corrigée. `./check` VERT.
