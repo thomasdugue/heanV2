@@ -18,7 +18,9 @@
     /** `cadre` : le libellé dans un cadre de 23 px (`Reset`, `Quit Hean`).
      *  `nu` : le libellé seul, haut de 13 px, sans cadre ni fond (`Check`). */
     variante?: 'cadre' | 'nu';
-    /** Une action irréversible : la seule teinte rouge de l'application. */
+    /** Une action irréversible. Le rouge atténué a DEUX emplois depuis la vague 1 de
+     *  conformité, et celui-ci n'est que le premier : « Not sent » du panneau Confidentialité
+     *  le porte aussi, pour dire non pas une action mais ce que Hean NE fait pas. */
     danger?: boolean;
     desactive?: boolean;
     onclick?: (e: MouseEvent) => void;
