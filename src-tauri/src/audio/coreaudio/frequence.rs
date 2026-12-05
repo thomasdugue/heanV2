@@ -104,15 +104,25 @@ pub fn meilleure_frequence_supportee(source_hz: u32, supportees: &[u32]) -> u32 
     supportees.iter().copied().max().unwrap_or(44_100)
 }
 
-/// Règle la fréquence du périphérique, **puis la relit pour vérifier**.
+/// Règle la fréquence du périphérique, **puis la relit** — et rend celle qu'il sert vraiment.
 ///
 /// La relecture n'est pas de la prudence décorative : `AudioObjectSetPropertyData` peut
 /// rendre `0` sans que le matériel ait suivi, et la différence entre « réglé » et « demandé »
 /// est exactement celle entre bit-perfect et rééchantillonnage silencieux.
+///
+/// **Un périphérique qui n'a pas pris l'ordre n'est pas une panne** — décidé par Thomas le
+/// 2026-12-05 ([ADR 0024](../../../../docs/adr/0024-un-dac-qui-annonce-faux-se-replie.md)) :
+/// annoncer une fréquence puis ne pas la tenir, c'est ne pas en être capable, et un DAC
+/// incapable se replie comme les autres. Cette fonction rend donc la fréquence **obtenue**
+/// et ne lève plus `FormatRefuse` : le faire rendait le fichier muet alors que le matériel
+/// était prêt à le jouer converti.
+///
+/// L'appelant doit traiter ce retour comme la fréquence de sortie — c'est lui qui l'affiche
+/// (voir [`super::negociation::Negociation`]).
 pub fn definir_frequence_du_peripherique(
     id: AudioObjectID,
     hz: u32,
-) -> Result<(), ErreurAudio> {
+) -> Result<u32, ErreurAudio> {
     let adr = hal::globale(kAudioDevicePropertyNominalSampleRate);
     let demande = f64::from(hz);
     hal::ecrire(id, &adr, &demande, "régler la fréquence du périphérique")?;
@@ -121,19 +131,18 @@ pub fn definir_frequence_du_peripherique(
 
     let obtenue = frequence_du_peripherique(id)?;
     if obtenue != hz {
+        // `warn!` et non `error!` : la lecture continue, convertie, et l'écran le dit. C'est
+        // la seule trace qui distingue « le DAC a menti » de « le fichier était en 44,1 ».
         tracing::warn!(
             peripherique = id,
             demandee = hz,
             obtenue,
-            "le périphérique n'a pas pris la fréquence demandée"
+            "le périphérique n'a pas pris la fréquence demandée : repli sur ce qu'il sert"
         );
-        return Err(ErreurAudio::FormatRefuse {
-            demande: format!("{hz} Hz"),
-            obtenu: format!("{obtenue} Hz"),
-        });
+    } else {
+        tracing::info!(peripherique = id, hz, "fréquence du périphérique réglée");
     }
-    tracing::info!(peripherique = id, hz, "fréquence du périphérique réglée");
-    Ok(())
+    Ok(obtenue)
 }
 
 #[cfg(test)]
@@ -198,6 +207,28 @@ mod tests {
     fn un_24_192_sur_les_haut_parleurs_du_mac_mini_se_replie_a_96() {
         let haut_parleurs = [44_100, 48_000, 88_200, 96_000];
         assert_eq!(meilleure_frequence_supportee(192_000, &haut_parleurs), 96_000);
+    }
+
+    /// **La décision de Thomas du 2026-12-05 : jamais au-dessus de la fréquence du fichier
+    /// quand le périphérique sait la servir.** Dans ses mots : « si j'ai un fichier en 96
+    /// alors que mon DAC supporte du 192, je veux que le port s'ouvre en 96 ». C'est déjà le
+    /// comportement, puisque la correspondance exacte passe avant tout — ce test existe pour
+    /// que personne ne l'« améliore » en ouvrant à la plus haute fréquence disponible.
+    ///
+    /// Le raffinement écarté le même jour, avec sa mesure : descendre en **changeant de
+    /// famille** (176,4 → 96 au lieu de 176,4 → 88,2, qui serait un rapport entier) ne
+    /// concerne que **4 pistes sur 3 421** dans la bibliothèque de Thomas — relevé dans
+    /// `docs/MESURES-V1.md` §1bis. Et aucune piste n'est sous 44,1 kHz, donc le repli vers le
+    /// haut testé juste au-dessus est théorique sur ce matériel.
+    #[test]
+    fn un_dac_qui_depasse_le_fichier_souvre_a_la_frequence_du_fichier() {
+        let dac = [44_100, 48_000, 88_200, 96_000, 176_400, 192_000];
+        assert_eq!(meilleure_frequence_supportee(96_000, &dac), 96_000);
+        assert_eq!(meilleure_frequence_supportee(88_200, &dac), 88_200);
+        assert_eq!(meilleure_frequence_supportee(44_100, &dac), 44_100);
+        // Et l'inverse ne bouge pas : au-dessus du plafond du matériel, on descend.
+        let plafonne = [44_100, 48_000, 88_200, 96_000];
+        assert_eq!(meilleure_frequence_supportee(352_800, &plafonne), 96_000);
     }
 
     /// Liste vide : 44 100, qui échouera au réglage. Un choix inventé qui « marche » serait

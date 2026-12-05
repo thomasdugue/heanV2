@@ -44,41 +44,60 @@ impl Default for Volume {
     }
 }
 
-/// La chaîne appliquée aux échantillons avant la sortie.
+/// La chaîne appliquée aux échantillons avant la sortie : l'égaliseur, puis le volume.
 ///
-/// Elle ne porte que le volume pour l'instant. L'égaliseur s'y ajoutera avec le moteur :
-/// ses fréquences de bandes sont une donnée de parité avec V1, et les inventer créerait
-/// exactement l'écart silencieux que la reconstruction cherche à éviter. Quand il arrivera,
-/// `est_transparente` devra exiger **aussi** qu'il soit plat.
+/// Elle ne porte pas les filtres eux-mêmes — ils ont une mémoire du signal, donc ils vivent
+/// dans le callback (voir [`super::egaliseur`]) — mais le **fait** qu'ils traitent, parce que
+/// c'est la quatrième condition du bit-perfect et que `est_transparente` doit en répondre.
+/// C'est ce que la version précédente de ce commentaire annonçait pour « quand l'égaliseur
+/// arrivera » : il est arrivé le 2026-12-04.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Chaine {
     pub volume: Volume,
+    /// Vrai quand l'égaliseur modifie au moins un échantillon. Nommé par ce qu'il **ajoute**
+    /// plutôt que par « plat », pour que le défaut d'un `bool` — faux — soit le chemin
+    /// transparent : une chaîne construite sans y penser ne peut pas se déclarer traitante.
+    pub egaliseur_traite: bool,
 }
 
 impl Chaine {
     /// La chaîne qui ne fait rien : le chemin bit-perfect.
     pub const TRANSPARENTE: Self = Self {
         volume: Volume::UNITE,
+        egaliseur_traite: false,
     };
 
+    /// Le volume seul, égaliseur plat.
     pub fn avec_volume(volume: Volume) -> Self {
-        Self { volume }
+        Self {
+            volume,
+            egaliseur_traite: false,
+        }
+    }
+
+    pub fn avec(volume: Volume, egaliseur_traite: bool) -> Self {
+        Self {
+            volume,
+            egaliseur_traite,
+        }
     }
 
     /// Vrai si la chaîne ne modifie aucun échantillon. Un appelant qui lit `true` a le
     /// droit de transmettre la tranche d'entrée **sans la copier**.
     pub fn est_transparente(&self) -> bool {
-        self.volume.est_unite()
+        self.volume.est_unite() && !self.egaliseur_traite
     }
 
-    /// Applique la chaîne en place.
+    /// Applique la part de la chaîne qui vit ici — le volume — en place.
     ///
-    /// Sort immédiatement si la chaîne est transparente : la multiplication par 1,0 est
-    /// certes neutre en virgule flottante, mais s'en remettre à cette propriété pour
-    /// garantir le bit-perfect serait reposer une promesse sur un raisonnement numérique
-    /// plutôt que sur une absence d'opération.
+    /// Sort immédiatement à 100 % : la multiplication par 1,0 est certes neutre en virgule
+    /// flottante, mais s'en remettre à cette propriété pour garantir le bit-perfect serait
+    /// reposer une promesse sur un raisonnement numérique plutôt que sur une absence
+    /// d'opération. La condition porte sur le **volume** et non sur `est_transparente` :
+    /// quand l'égaliseur traite, la chaîne n'est plus transparente, mais il n'y a toujours
+    /// aucune raison de multiplier par un.
     pub fn appliquer(&self, echantillons: &mut [i32]) {
-        if self.est_transparente() {
+        if self.volume.est_unite() {
             return;
         }
         let v = f64::from(self.volume.valeur());
@@ -106,6 +125,24 @@ mod tests {
         assert!(!Chaine::avec_volume(Volume::nouveau(0.999_999)).est_transparente());
         assert!(!Chaine::avec_volume(Volume::nouveau(0.0)).est_transparente());
         assert!(Chaine::avec_volume(Volume::nouveau(1.0)).est_transparente());
+    }
+
+    #[test]
+    fn un_egaliseur_qui_traite_rend_la_chaine_non_transparente() {
+        // LA QUATRIÈME CONDITION. Le volume est à 100 %, et pourtant on traite.
+        let c = Chaine::avec(Volume::UNITE, true);
+        assert!(!c.est_transparente());
+        assert!(Chaine::avec(Volume::UNITE, false).est_transparente());
+    }
+
+    #[test]
+    fn la_part_volume_ne_multiplie_pas_par_un_quand_legaliseur_traite() {
+        // L'égaliseur a déjà filtré ces échantillons ailleurs ; `appliquer` n'a rien à y
+        // ajouter à 100 %, et surtout pas un aller-retour par `f64`.
+        let depart = vec![i32::MIN, -1, 0, 1, i32::MAX];
+        let mut e = depart.clone();
+        Chaine::avec(Volume::UNITE, true).appliquer(&mut e);
+        assert_eq!(e, depart);
     }
 
     #[test]

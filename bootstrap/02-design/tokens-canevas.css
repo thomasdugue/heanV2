@@ -1,0 +1,87 @@
+/* Les tokens qui viennent des PLANCHES, et non de la cible de parité V1.
+ *
+ * Pourquoi un second fichier. `tokens.css`, à côté, est un DOCUMENT : les deux blocs `:root`
+ * du commit e12a200, c'est-à-dire ce que V1 avait. Y ajouter des valeurs que V1 n'a jamais
+ * eues le ferait mentir sur ce qu'il est, et c'est lui qui sert de preuve que V2 ne dérive
+ * pas. Les planches sont une SECONDE source, postérieure (ADR 0023 : le canevas est la cible
+ * de parité visuelle), donc elles ont leur fichier.
+ *
+ * Pourquoi des tokens COMPOSITES et pas une variable par rgba(). Un détecteur
+ * (`tests/architecture/css-couleurs-en-dur.test.ts`) refuse toute couleur écrite hors d'ici,
+ * et il a raison : V1 avait 10 654 lignes de CSS et 5 couleurs qui divergeaient de sa propre
+ * documentation. Mais découper `inset 0 1px 0 rgba(255,255,255,.45)` en une variable de
+ * couleur et quatre longueurs ne nomme rien de réel — ce qu'on nomme ici, c'est « le relief
+ * d'une plaque de métal », qui est une décision de design, pas une liste de nombres. Le
+ * fichier des tokens de V1 le fait déjà pour `--relief-audio` et `--glass-blur`.
+ *
+ * Chaque valeur est relevée sur une planche. Aucune n'est inventée ici.
+ */
+
+:root {
+  /* --- La plaque de métal brossé (planches `Main`, `Plein`) --------------------------------
+     Les trois arrêts du dégradé. Le central EXISTE déjà sous le nom `--metal-platine`
+     (#c0c5ce) ; il est répété en clair ici parce qu'un dégradé qui lirait une autre variable
+     deviendrait illisible, et parce que les trois arrêts sont UNE décision. */
+  --plaque-metal: linear-gradient(135deg, #5c6168 0%, #9ba1a9 28%, #c0c5ce 50%, #9ba1a9 72%, #5c6168 100%);
+  /* Le lustre de la variante de la barre de lecture : il traverse la plaque en boucle. */
+  --plaque-lustre: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, 0.05) 24%, rgba(255, 255, 255, 0.55) 44%, rgba(255, 255, 255, 0.85) 50%, rgba(255, 255, 255, 0.55) 56%, rgba(255, 255, 255, 0.05) 76%, transparent 100%);
+  /* Le reflet qui suit la souris dans la bande d'accueil. */
+  --plaque-reflet: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.55) 50%, transparent 62%);
+  /* Le balayage clair au moment de la bascule specs ↔ mot. */
+  --plaque-balai: linear-gradient(100deg, transparent 40%, rgba(255, 255, 255, 0.85) 50%, transparent 60%);
+  /* Arête claire en haut, arête sombre en bas, ombre portée d'un pixel. */
+  --plaque-relief: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --plaque-relief-barre: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -1px 0 rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.35);
+  --plaque-bord: #8f949b;
+  /* L'encre gravée dans le métal, et la lumière sous le lettrage. */
+  --plaque-encre: #14171a;
+  --plaque-encre-lumiere: 0 1px 0 rgba(255, 255, 255, 0.4);
+  --plaque-vis-lumiere: inset 0 1px 1px rgba(255, 255, 255, 0.35);
+
+  /* --- La bande « Now Playing » (planche `Main`) -------------------------------------------
+     L'arête claire en haut de la pochette et son ombre interne : c'est ce qui détache une
+     pochette sombre d'un fond sombre sans lui ajouter de bordure. */
+  --pochette-relief: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 30px rgba(0, 0, 0, 0.4);
+  --ombre-bouton-rond: 0 2px 12px rgba(0, 0, 0, 0.4);
+
+  /* --- Les cartes « Mixes » (planche `Main`) -----------------------------------------------
+     Un voile DÉGRADÉ et non un assombrissement général : le texte se lit sur du noir à
+     gauche, la pochette reste visible à droite là où aucun mot ne passe. */
+  --voile-carte: linear-gradient(90deg, rgba(10, 10, 10, 0.88) 0%, rgba(10, 10, 10, 0.35) 55%, transparent 100%);
+
+  /* --- Les carrousels (planche `Main`) ------------------------------------------------------
+     Le ruban qui dit la part visible. Il n'apparaît qu'au survol : la barre de défilement
+     horizontale est cachée, parce qu'elle coupe la rangée suivante. */
+  --ruban-carrousel: rgba(255, 255, 255, 0.28);
+}
+
+/* --- Le champ de particules du plein écran (planche `Plein`) -----------------------------
+ * Les deux lignes qui convergent, le courant qui en repart, et la lueur au point de
+ * convergence. Les trois valeurs sont relevées sur la planche ; elles viennent de V1, dont
+ * `fullscreen-player.js` dessinait le même champ dans un canvas.
+ */
+:root {
+  /* Les quatre teintes de la poussière. Elles portent les MÊMES triplets que les deux traits
+     ci-dessous à une autre alpha : écrites en double, une retouche du canevas en changerait
+     une et pas l'autre — c'est le défaut de V1 que le détecteur de couleurs existe pour
+     fermer, et il ne voit pas un bloc `<script>`. */
+  --particule-blanc: rgba(255, 255, 255, 0.9);
+  --particule-clair: rgba(198, 219, 235, 0.9);
+  --particule-moyen: rgba(120, 170, 210, 0.9);
+  --particule-sombre: rgba(86, 134, 176, 0.9);
+  --trait-convergence: rgba(198, 219, 235, 0.05);
+  --trait-courant: rgba(120, 170, 210, 0.1);
+  --lueur-convergence: radial-gradient(circle, rgba(198, 219, 235, 0.07) 0%, rgba(198, 219, 235, 0) 70%);
+}
+
+/* --- Le premier lancement (planche `Onboard`) ---------------------------------------------
+ * L'arête claire en haut de la boîte, et le balayage qui descend une carte au survol. La
+ * même valeur sert aux deux : c'est la même lumière.
+ */
+:root {
+  --arete-boite: rgba(255, 255, 255, 0.14);
+  /* 80 % de noir et non 70 comme `--voile-modale` : c'est la valeur de V1 que la planche
+     reprend, et l'écart tient à ce que cache chaque voile. Une modale laisse voir la page
+     qu'on retrouvera ; celui-ci cache une application vide, qui n'a rien à montrer. */
+  --voile-bienvenue: rgba(0, 0, 0, 0.8);
+}

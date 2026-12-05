@@ -17,6 +17,7 @@ use coreaudio_sys::{AudioBufferList, AudioTimeStamp, AudioUnitRenderActionFlags}
 
 use super::tampon::Consommateur;
 use crate::audio::chain::{Chaine, Volume};
+use crate::audio::egaliseur::{EtatEgaliseur, ProcesseurEq};
 
 /// Octets d'un échantillon sur le flux : on sort en entier 32 bits (ADR 0007).
 pub(super) const OCTETS_PAR_ECHANTILLON: u32 = 4;
@@ -75,6 +76,13 @@ pub struct EtatDuFlux {
     /// [`TRAMES_MAX_PAR_CALLBACK`]). Doit rester à zéro ; s'il ne l'est pas, la constante est
     /// à relever, et ce n'est pas une famine ordinaire.
     pub demandes_trop_grandes: AtomicU64,
+    /// La courbe de l'égaliseur, que le callback relit à chaque passage : un curseur déplacé
+    /// s'entend tout de suite, et non après les secondes déjà dans le tampon.
+    pub egaliseur: EtatEgaliseur,
+    /// Le niveau de sortie, de 0 à 1, dans les bits d'un `f32`. **Mesuré ici et nulle part
+    /// ailleurs** : c'est le seul endroit qui voie les échantillons qui partent vraiment,
+    /// égaliseur et volume compris. L'écran s'en sert pour faire respirer les particules.
+    niveau: AtomicU32,
 }
 
 impl EtatDuFlux {
@@ -87,6 +95,8 @@ impl EtatDuFlux {
             tampons_inattendus: AtomicU64::new(0),
             famines: AtomicU64::new(0),
             demandes_trop_grandes: AtomicU64::new(0),
+            egaliseur: EtatEgaliseur::default(),
+            niveau: AtomicU32::new(0),
         }
     }
 
@@ -96,6 +106,43 @@ impl EtatDuFlux {
 
     pub fn volume(&self) -> Volume {
         Volume::nouveau(f32::from_bits(self.volume.load(Ordering::Relaxed)))
+    }
+
+    pub fn niveau(&self) -> f32 {
+        f32::from_bits(self.niveau.load(Ordering::Relaxed))
+    }
+
+    /// Range le niveau de sortie, **attaque immédiate et retombée lente**.
+    ///
+    /// Un indicateur qui suivrait la valeur efficace brute d'un callback (~10 ms) sauterait
+    /// d'un sondage d'écran à l'autre (100 ms) : l'écran n'en verrait qu'un sur dix, pris au
+    /// hasard. La montée est donc instantanée — une attaque de caisse claire ne se rate pas —
+    /// et la descente glisse. Fait ici parce que c'est le seul code qui tourne à la bonne
+    /// cadence ; aucune allocation, une multiplication par échantillon.
+    fn mesurer_le_niveau(&self, echantillons: &[i32]) {
+        if echantillons.is_empty() {
+            return;
+        }
+        const PLEINE_ECHELLE: f64 = 2_147_483_648.0;
+        let somme: f64 = echantillons
+            .iter()
+            .map(|e| {
+                let x = f64::from(*e) / PLEINE_ECHELLE;
+                x * x
+            })
+            .sum();
+        let efficace = (somme / echantillons.len() as f64).sqrt() as f32;
+        let precedent = self.niveau();
+        let niveau = if efficace > precedent {
+            efficace
+        } else {
+            precedent * 0.85 + efficace * 0.15
+        };
+        self.niveau.store(niveau.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
+    }
+
+    fn faire_taire_le_niveau(&self) {
+        self.niveau.store(0.0f32.to_bits(), Ordering::Relaxed);
     }
 }
 
@@ -107,6 +154,9 @@ pub(super) struct DonneesDuCallback {
     pub(super) etat: Arc<EtatDuFlux>,
     /// Pré-alloué une fois pour toutes : le callback ne doit jamais allouer.
     pub(super) travail: Vec<i32>,
+    /// Les huit filtres de l'égaliseur. Construits à l'ouverture du flux, parce qu'ils
+    /// dépendent de la fréquence d'échantillonnage et qu'on ne les alloue pas ici.
+    pub(super) eq: ProcesseurEq,
     /// Callbacks d'amortissement restants après une purge : le tampon a été vidé exprès,
     /// donc les callbacks à vide qui suivent sont attendus et non comptés. **Borné** (voir
     /// [`CALLBACKS_DAMORTISSEMENT`]) : un amortissement illimité cacherait un vrai trou.
@@ -158,7 +208,9 @@ pub(super) unsafe extern "C" fn rendre(
 
     if donnees.etat.en_pause.load(Ordering::Relaxed) {
         // En pause, on ne consomme rien : le tampon reste tel quel et la reprise est
-        // instantanée.
+        // instantanée. Le niveau tombe à zéro, sinon les particules resteraient figées sur
+        // la dernière mesure — un écran qui bouge alors que rien ne joue.
+        donnees.etat.faire_taire_le_niveau();
         faire_silence(tampons);
         return 0;
     }
@@ -189,10 +241,19 @@ pub(super) unsafe extern "C" fn rendre(
         donnees.etat.famines.fetch_add(1, Ordering::Relaxed);
     }
 
-    // LE CHEMIN BIT-PERFECT : à volume exactement 100 %, `appliquer` sort immédiatement et
-    // les échantillons partent tels quels (voir `chain.rs`).
-    Chaine::avec_volume(donnees.etat.volume()).appliquer(&mut donnees.travail[..lus]);
+    // L'ÉGALISEUR, PUIS LE VOLUME — l'ordre de V1, et le seul qui laisse le curseur de
+    // volume atténuer la courbe plutôt que l'inverse. `gains_a_appliquer` rend `None` quand
+    // l'égaliseur est éteint ou plat, et alors rien n'est touché.
+    let gains = donnees.etat.egaliseur.gains_a_appliquer();
+    if let Some(courbe) = gains {
+        donnees.eq.appliquer(&courbe, &mut donnees.travail[..lus]);
+    }
 
+    // LE CHEMIN BIT-PERFECT : à volume exactement 100 % et égaliseur plat, `appliquer` sort
+    // immédiatement et les échantillons partent tels quels (voir `chain.rs`).
+    Chaine::avec(donnees.etat.volume(), gains.is_some()).appliquer(&mut donnees.travail[..lus]);
+
+    donnees.etat.mesurer_le_niveau(&donnees.travail[..lus]);
     ecrire_vers_coreaudio(tampons, &donnees.travail[..lus]);
     0
 }

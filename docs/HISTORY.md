@@ -1837,15 +1837,171 @@ cd $HOME/Documents/Thomas/heanV2 && npm run tauri dev
 - **2026-11-28** (les trois trous d'une rétrospective des sept premiers jours) : **(1)** les quatre
   contrôles du « dernier balayage » de [`PROTOCOLE-DEPOT-NEUF.md`](PROTOCOLE-DEPOT-NEUF.md) §3
   deviennent un test d'architecture, **INV-29 🔴**, et les aiguilles nommées vivent **hachées** (ADR
-  [0023](adr/0023-les-aiguilles-nommees-vivent-hachees.md)) — quatre données sensibles sont entrées
+  [0027](adr/0027-les-aiguilles-nommees-vivent-hachees.md)) — quatre données sensibles sont entrées
   dans un dépôt **public depuis sa création** en une semaine, et les quatre sont sorties par une
   relecture, jamais par une vérification. **(2)** `./check` pose `core.hooksPath` (`--worktree`) : le
   pre-commit attendait depuis le 21 une commande jamais tapée, donc **81 commits sont passés sans
   lui**. La régénération reste hors de `--fast` : **1 min 43 à froid** contre 1,4 s à chaud. **(3)** le
-  journal va sur le disque (ADR [0024](adr/0024-le-journal-va-sur-le-disque.md)) : il coûtait un
+  journal va sur le disque (ADR [0028](adr/0028-le-journal-va-sur-le-disque.md)) : il coûtait un
   aller-retour humain par test matériel. ⚠️ **Cinq verts imméritée, dont quatre dans mon propre
   diff.** Côté protocole : `\b` en **ERE POSIX** ne matche jamais (zéro sans rien lire depuis le 27),
   et la casse. Les miens, relevés par `invariant-guardian` : un **registre d'empreintes vide** est un
   détecteur muet (6ᵉ variante d'« éprouver un détecteur »), l'exception « chemin » avalait un secret
   base64 sur deux, le garde du journal n'était **jamais** lâché (`App::run` ne rend pas la main, et
   `panic = "abort"`) d'où l'écriture **synchrone**, et mon `hooksPath` s'imposait à cinq chantiers.
+
+- **2026-11-28** (phase 6 — un Hean installable) : `./scripts/release.sh [--test]` fabrique un
+  DMG signé. Le piège de V1 était intact et **mesuré** : le binaire liait `/opt/homebrew`, donc
+  l'app n'aurait pas démarré ailleurs. **92** dylibs embarquées, **66** `LC_RPATH` en double —
+  les chiffres de V1 étaient exacts à l'unité. INV-18 garde sa couverture **manuelle** (seul un
+  Mac sans Homebrew prouve la règle) mais ses passes et le refus du DMG sont dans le script.
+  ⚠️ **Deux versions de l'inspection anti-fuite ont été fausses avant d'être justes** — `xargs`
+  qui renonce en silence, puis un code de retour dépendant de l'ordre de `find`, donc un échec
+  un jour sur deux. Le détail et la forme retenue sont dans INV-18 et dans le script. La leçon
+  tient en une ligne : **le verdict d'un contrôle est sa sortie, jamais son code de retour**, et
+  une inspection qui n'a rien lu doit le dire. Mise en défaut exprès avant d'être crue.
+  ⚠️ **Gatekeeper refuse une app non notarisée** (`spctl` : *rejected, Unnotarized Developer ID*)
+  — elle ne démarre qu'au double-clic contourné depuis les Réglages : la notarisation n'est pas
+  un confort. Le garde-fou `compile_error!()` des secrets a joué au premier essai.
+  `package-lock.json` était désynchronisé de `package.json` ; le `npm ci || npm install` de
+  `./check` masque cette dérive. **Reste en phase 6** : tarball updater, `latest.json`, endpoint.
+
+- **2026-12-02** (phase 4 — l'interface entière) : la coquille laide est remplacée par une
+  interface complète — ~~les **16 écrans** du canevas~~, **phrase fausse, voir l'entrée
+  suivante** : le canevas est la cible ([ADR 0023](adr/0023-la-cible-de-parite-visuelle-est-le-canevas.md)), ses planches n'ont pas été lues.
+  Trois manques bloquaient : **pochettes, playlists, favoris**, plus les paroles des tags. Les
+  pochettes marchent **sur le NAS**, en lisant le même mégaoctet d'en-tête que le scan — V1
+  n'en avait aucune pour 91 % de la bibliothèque — servies par `asset:`, indexées par clé
+  d'album, avec un **marqueur négatif** sans lequel chaque lancement rouvrirait 300 fichiers.
+  **Le harnais m'a arrêté trois fois et il avait raison** : un `#1a1a1a` en commentaire, un
+  `.normalize('NFC')` frontend (INV-01), un chemin de machine en placeholder. Deux corrections
+  en retour : INV-28 lisait `16h` dans un tracé SVG (**5 faux positifs sur 14**), et deux
+  assertions pointaient un fichier disparu.
+  ⚠️ **Ce que seul l'écran a dit** : bibliothèque illisible = accueil **noir et muet**, le
+  cul-de-sac que le design system interdit, reproduit sans le voir en relisant mon code.
+  **16 comportements portés sur 24** (contre 6). `bindings.ts` a franchi 400 lignes au
+  déclencheur annoncé : exception **nommée**, comme les locks.
+
+- **2026-12-02** (soir — l'écart avec le canevas, mesuré ; et le NAS) : Thomas lance l'app : elle
+  « ne ressemble pas du tout » au canevas. **Il a raison. Le système de design a été intégré, les
+  seize planches n'ont jamais été ouvertes** — zéro référence dans `src/`, dont les commentaires
+  citent V1, les ADR et les tokens, jamais une planche. L'entrée précédente est **barrée**.
+  Manques sur la seule planche d'accueil : logotype, recherche, cinq compteurs, « Add content »,
+  Favorites, **cinq carrousels contre deux**. ⚠️ Et un cul-de-sac : les cinq panneaux n'ont de
+  bouton que dans la barre de lecture, **qui n'existe que si un morceau joue** — donc aucun chemin
+  vers les réglages au lancement, donc aucun moyen d'ajouter un NAS. Trouvé en comptant les appels
+  à `ouvrirLePanneau` : deux, tous deux dans des branches d'erreur.
+  Portés : le pied de barre latérale (compteurs + « Add content »), le logotype, Favorites — dont
+  la vue existait sans aucun clic pour y mener — et **la modale NAS en cinq étapes** (`SourceNAS`).
+  `list_remote_folder` manquait, mais `Smb::lister` existait : **ce n'était pas une capacité, une
+  porte**. `add_network_source` cède à `confirm_network_source` — un partage ne se déclare plus
+  sans s'y être connecté. Vérifié contre **le vrai NAS** (`tests/partages_reels.rs`), seule épreuve
+  de la connexion au niveau serveur. **Non porté** : recherche, carrousels, « Now Playing », `Onboard`, égaliseur.
+
+- **2026-12-02** (nuit — les seize planches ouvertes) : « intègre-les au pixel près ». Les 16
+  `.dc.html` lus, mesure par mesure. Barre latérale : légende LIBRARY, `9px 12px` au rayon 4,
+  icônes de 14 dessinées comme les planches (grille de 14, « Tracks » pleine), bloc Indexing.
+  Accueil : recherche, engrenage, « Give feedback », bande Now Playing en `200px 1fr auto` avec la
+  **plaque de métal brossé** (dégradé à cinq arrêts, reflet qui suit la souris), Recently Added /
+  Played / Top Artists / Mixes. Barre de lecture en `auto 220px 1fr auto` + **choix de la sortie**,
+  qui n'existait que dans les réglages. Plein écran : **champ de particules** en CSS (54 + 16, graine
+  fixe — pas de canvas, PLAT). Albums/Artists : rail alphabétique, colonnes fixes, badges.
+  Pistes : colonnes triables, « N on the NAS ». Album : fiche technique. File : ce qui joue épinglé.
+  Infos : **compte des doublons** (21 % de la bibliothèque). Égaliseur : la courbe à huit points.
+  **`Onboard` porté comme une PORTE** : il pose la question, la modale `SourceNAS` reste la route.
+  Développé en passant : recherche, import M3U, retour de bêta (worker + `ureq`), trois mélanges
+  calculés, `recently_added_albums` qui lit enfin `ajoutee_le`, `quit_app`, volume de départ, avis.
+  Tokens des planches dans **un second fichier** : `tokens.css` reste le relevé de e12a200.
+  **Non porté, et dit** : les interrupteurs de `PanSettings` qui ne commanderaient rien.
+
+- **2026-12-04** (le son) : séance ouverte sur trois petites dettes — le §1 de l'**ADR 0023**
+  amendé pour couvrir les 23 tokens des planches, **W005** passé de « à porter » à porté (17
+  sur 24), et la file des pochettes **dédoublée** (4 jetons distants, 8 locaux : une pochette
+  locale ne fait plus la queue derrière un NAS muet, mesuré par trois tests d'exécution).
+  Puis l'audit des 16 planches contre le code, qui a d'abord été fait **sur les métadonnées du
+  canevas et non sur les planches** — Thomas l'a relevé, et la relecture des 16 fichiers a
+  renversé une de mes conclusions : le cœur à `#555`/20 px est **fidèle à la planche**, c'est
+  la revue de design qui s'en écarte. Décision : **on suit les planches.**
+  Premier chantier, **l'égaliseur atteint le son** : `audio/egaliseur.rs`, huit bandes aux
+  fréquences de V1, ±12 dB, biquads dans le callback, bande à 0 dB bypassée. Il est entré dans
+  les conditions du bit-perfect (`publication.rs`), la plaque reçoit `traitement`, et le champ
+  de particules **respire** sur la valeur efficace mesurée dans le callback. ⚠️ Deux défauts
+  attrapés : **V1 passait un gain linéaire** là où `PeakingEQ` attend des décibels — ses
+  coupes étaient des bosses — et le branchement a rendu l'état **rouge** de la plaque
+  inatteignable, d'où sa troisième entrée. Reste à juger à l'oreille : protocole, étapes 19-24.
+- **2026-12-04** (suite) : la porte de l'égaliseur, puis **le deuxième chantier : l'onboarding**.
+  La courbe atteignait le son, mais rien ne l'ouvrait — Thomas : « il n'y a aucune interface en
+  front pour afficher l'équaliser ». Porte posée au pied du menu des sorties, comme en V1. Le
+  glissement collait pour deux raisons, aucune n'étant le filtre : `poser()` réaffectait les gains
+  à chaque `mousemove` alors que le pas est le demi-décibel, et l'`$effect` écrivait
+  `localStorage` dans la foulée — deux `JSON.stringify` synchrones par mouvement. La garde attend
+  maintenant 250 ms d'immobilité ; l'ordre au moteur reste immédiat.
+  Puis **le premier lancement en entier** : six écrans dans la boîte (choix, machines, connexion,
+  dossier, indexation, fin) et **sept pannes**, là où V1 n'en avait aucune — un `showToast` qui
+  s'effaçait, identique pour un mot de passe faux et un serveur éteint. ⚠️ **Aucune panne ne
+  devine sa cause** : `network/erreur.rs` dit que `pavao` rend la même erreur pour un accès refusé
+  et un chemin absent, donc elles sont nommées par le geste qui a échoué. Écrans dupliqués, appels
+  SMB non : un seul parcours au backend. Écarts 15 à 19 fermés, 17 des deux côtés. ⚠️ **Rien n'a
+  encore été regardé dans l'app** — ça demande un NAS : `docs/PROTOCOLE-PREMIER-LANCEMENT.md`.
+- **2026-12-05** (le son) : Thomas demande le repli et l'indicateur de dégradation — et
+  **demande d'abord de vérifier l'état avant de refaire**. Bien vu : trois des quatre pièces
+  existaient déjà, vérifiées des deux bouts. Le repli est `meilleure_frequence_supportee`
+  (porté de V1), les deux chiffres sont `Negociation`, l'affichage est `PlaqueBitPerfect`
+  (`SRC → OUT`, plaque métal perdue), et l'**ADR 0018** porte la doctrine depuis le 26/11.
+  Rien à refaire. **Le quatrième cas manquait** : le périphérique qui annonce 88,2 kHz, à qui
+  le HAL dit oui, et qui reste à 44,1 — mesuré sur les écouteurs de Thomas. Cet écart levait
+  `FormatRefuse`, donc **le morceau ne partait pas**. Or annoncer faux, c'est ne pas en être
+  capable : `definir_frequence_du_peripherique` rend maintenant la fréquence **obtenue**, le
+  backend la prend comme sortie, et le repli ordinaire fait le reste. **ADR 0024.** Au
+  passage, le commentaire de `FormatRefuse` disait l'inverse et citait un ADR qui ne parle pas
+  de fréquence. ⚠️ **Aucun test automatique possible** sans refondre la frontière du HAL : il
+  faudrait du matériel qui mente. Vérification manuelle nommée, étape **11bis** du protocole
+  son. Et une question ouverte laissée à Thomas : la **règle de choix** du repli, où trois
+  règles donnent trois fréquences (la plus proche au-dessus, la plus haute, le multiple entier).
+- **2026-12-04** (la parité d'interface) : les quatre features demandées. **Menus contextuels** sur
+  tous les items de V1, verbe pour verbe (20 tests de parité, et une boucle qui refuse toute entrée
+  muette). **Playlists** : créer, renommer, supprimer, et le **glisser-déposer** en manuel —
+  mousedown / mousemove / mouseup, parce que HTML5 ne glisse pas dans la WebView (PLAT-4) — vers la
+  barre latérale comme à l'intérieur d'une playlist, où le dépôt réécrit l'ordre entier. **V005
+  passe au vert : 18 portés sur 24.** La mosaïque était déjà faite et conforme à INV-13. ⚠️ Un **parcours de premier lancement** en trois étapes
+  avait été écrit ici — il a été **abandonné à la fusion du 5 décembre** : les six écrans de
+  l'entrée du 4 décembre ci-dessus sont ceux que Thomas a demandés (« je veux une intégration
+  fidèle »), et deux implémentations du même parcours ne cohabitent pas. `Parcours.svelte`,
+  `ParcoursIndexation`, `ParcoursFini`, `BoiteParcours`, `premiers-pas.ts` et
+  `etat/parcours.svelte.ts` sont retirés ; le reste de ce commit est intact. Et les **7 sections des réglages, câblées** : trois mécanismes écrits pour
+  l'occasion (reprise, treize raccourcis réassignables, `check_for_update`). **Deux lignes restent
+  des états et non des interrupteurs** — l'enchaînement est acquis par construction, la télémétrie
+  n'existe pas — écarts 25 et 26. **ADR 0025** : la mise à jour s'annonce, elle ne s'installe pas
+  (l'endpoint de V1 a renvoyé 404 pendant toute la bêta). Trois décisions ouvertes se ferment.
+
+- **2026-12-05** (une adresse qui ne routait plus) : la découverte proposait
+  `2a01:e0a:ee5:…` et l'écran demandait un mot de passe — alors que **rien n'était jamais
+  parti**. La box avait renouvelé son préfixe IPv6 (`ee5` → `ee6`, partie basse EUI-64
+  intacte, donc l'adresse avait l'air juste) ; `ping6` rendait 100 % de perte. Deux défauts,
+  tous deux dans `network/`. **(1)** `decouverte.rs` préférait l'IPv4 — la leçon de V1 — mais
+  repliait sur « la première adresse venue » quand l'annonce n'en portait pas encore :
+  mesuré au `dns-sd`, les AAAA arrivent ~370 ms avant le A sur ce réseau. V1 rattrapait ce
+  cas **en JS** (`network.js:487-490`) et seule sa moitié Rust avait été portée ; le nom mDNS
+  prend donc le deuxième rang, l'IPv6 littérale le dernier. **(2)** SMB rend le même échec
+  pour « refusé » et pour « personne au bout », alors `accessibilite.rs` pose la question à un
+  socket TCP sur 445 — **avant** le formulaire, et de nouveau si la connexion échoue.
+  Commande `check_host_reachable`, cinquième origine d'erreur `injoignable`, qui dit que rien
+  n'est parti. `ModaleSourceReseau.svelte` touchait son plafond : ses mots
+  (`dits-source-reseau.ts`) et ses chemins (`chemins-distants.ts`) en sortent, éprouvés.
+  392 lignes, et c'est encore tendu. `./check` vert.
+
+- **2026-12-05** (la reprise, quatre fois) : « Recently Played » reprise de bout en bout, sur
+  capture d'écran puis retours de Thomas. **1.** Le clic ouvrait la page de l'album au lieu de
+  jouer. Chaîne V1 lue d'abord : la grille y est bâtie PAR PISTE (`noir-tauri/src/views.js:1752`)
+  et le clic appelle `app.playTrack` (`:2286`) — pas un défaut de V1, un défaut d'ici, où les
+  deux rangées de l'accueil partageaient le gestionnaire du carrousel. **2.** Le menu d'album
+  n'ayant aucun verbe de navigation, **« Go to album »** y entre — après les verbes d'action,
+  masqué sur la page de l'album (seul de ses quatre points d'appel où aller n'a pas de sens).
+  **3.** La grille montre des **PISTES** qui se lancent **dans la file de leur album**, départ au
+  morceau cliqué — sans quoi la file dirait « 1 track ». Le relevé garde **une entrée par album
+  portant sa dernière piste** : un seul plafond pour les deux lectures, donc **douze veut toujours
+  dire douze albums** pour « Discover ». **INV-02 passe de « planifiée » à tenue** (13 actives, 9
+  planifiées) — dédup par clé du backend, jamais `artiste|||album` comme V1, la faute d'INV-11.
+  **4.** Et la grille sort dans **`GrilleReprise.svelte`**, à comportement constant :
+  `Accueil.svelte` tombe de **400/400 à 302**. V002 se lit maintenant dans deux fichiers, la
+  frontière du test suivant celle du code. Quatre défauts injectés, quatre rouges. `./check` VERT.

@@ -8,7 +8,7 @@ En V1, **3 sur 20** étaient couvertes par un test.
 | # | Règle | Pile | Gravité | Ce qui la protège |
 |---|---|---|---|---|
 | INV-13 | Mosaïque 28×28 : positionnement absolu, jamais CSS Grid | 🪨 irréductible | 🟡 AVERTISSEMENT | manuelle — piège PLAT-5, détecté a posteriori par la régression visuelle |
-| INV-18 | dylibbundler doit être suivi du fix des LC_RPATH dupliqués | 🪨 irréductible | 🔴 BLOQUANT | manuelle — piège PLAT-6, vérifiable dans le pipeline de release (phase 6) |
+| INV-18 | dylibbundler doit être suivi du fix des LC_RPATH dupliqués | 🪨 irréductible | 🔴 BLOQUANT | manuelle — la règle n'est tenue pour vraie qu'une fois l'app lancée sur un Mac |
 | INV-06 | Suppression de pistes = PERMANENTE | ✂️ rayé | 🔴 BLOQUANT | sans objet — architecture `une-seule-source-de-pistes.test.ts` |
 | INV-08 | METADATA_CACHE : UPDATE, jamais REMOVE | ✂️ rayé | 🔴 BLOQUANT | sans objet — SQLite, un seul écrivain, transactions (ADR 0002) |
 | INV-09 | start_background_scan() : re-application du cache de métadonnées | ✂️ rayé | 🔴 BLOQUANT | sans objet — SQLite, un seul écrivain, transactions (ADR 0002) |
@@ -16,7 +16,7 @@ En V1, **3 sur 20** étaient couvertes par un test.
 | INV-14 | Mosaïque de playlist : rebuild automatique après chargement async des covers | ✂️ rayé | 🟡 AVERTISSEMENT | sans objet — Svelte 5 : le DOM découle de l'état (ADR 0002) |
 | INV-17 | option_env!() pour TOUS les secrets compile-time | ✂️ rayé | 🔴 BLOQUANT | sans objet — `src-tauri/build.rs` + `compile_error!()`, et architecture |
 | INV-01 | Un album = une seule entrée | 🧪 test | 🔴 BLOQUANT | test `cle.rs` — type `AlbumKey` à constructeur unique + proptests, et |
-| INV-02 | Pas de duplication visuelle sur la home | 🧪 test | 🟡 AVERTISSEMENT | planifiée (phase 3) — test de comportement sur « Recently Played » |
+| INV-02 | Pas de duplication visuelle sur la home | 🧪 test | 🟡 AVERTISSEMENT | test ecoutes.test.ts |
 | INV-03 | SMB : connexion périmée = retry automatique | 🧪 test | 🔴 BLOQUANT | test reprise.rs |
 | INV-04 | SMB : un échec Keychain remonte une erreur, jamais un mot de passe vide | 🧪 test | 🔴 BLOQUANT | architecture `backend.test.ts` |
 | INV-05 | SMB : l'erreur du thread de download remonte à l'utilisateur | 🧪 test | 🟡 AVERTISSEMENT | planifiée (phase 5) — conteneur Samba |
@@ -37,3 +37,4 @@ En V1, **3 sur 20** étaient couvertes par un test.
 | INV-28 | Un chiffre montré à l'utilisateur dit sur place s'il est mesuré ou estimé | 🧪 test | 🟡 AVERTISSEMENT | architecture `chiffres-annonces.test.ts` |
 | INV-29 | Aucune donnée sensible dans un fichier suivi par git | 🧪 test | 🔴 BLOQUANT | architecture `aucune-donnee-sensible.test.ts` |
 | INV-30 | Un contrôle dont la valeur est sondée ne se relit pas pendant qu'on le manipule | 🧪 test | 🟡 AVERTISSEMENT | planifiée (phase 4) — **et la matière existe déjà**, les deux curseurs de |
+| INV-31 | Une modale ne vit jamais à l'intérieur d'une surface en verre | 🧪 test | 🟡 AVERTISSEMENT | planifiée (phase 4) — le détecteur doit remonter le graphe des composants |

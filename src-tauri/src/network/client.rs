@@ -25,6 +25,10 @@
 // 400 lignes — et la frontière est réelle : ici la connexion et le parcours, là-bas les
 // octets d'un fichier.
 mod octets;
+// Même raisonnement pour l'énumération des partages, sortie ici le 2026-12-02 : elle parle à
+// `libsmbclient`, donc elle reste sous ce module ; et elle se connecte au niveau du serveur
+// et non d'un partage, ce qui est une frontière réelle et non un découpage de confort.
+mod partages;
 pub use octets::Tranche;
 
 use std::sync::{LazyLock, Mutex};
@@ -220,6 +224,12 @@ impl ClientSmb {
             let _ = self.oublier_la_connexion();
         }
         resultat
+    }
+
+    /// Les partages exposés par la machine. **N'a de sens que sur un client dont le partage
+    /// est vide** : voir `client::partages`.
+    pub fn partages(&self) -> Result<Vec<String>, Erreur> {
+        partages::lister(self)
     }
 }
 

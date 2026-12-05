@@ -62,13 +62,19 @@ impl Fil {
         if let Some(backend) = self.backend.as_ref() {
             let total = self.famines_des_flux_fermes + backend.famines();
             self.etat.famines.store(total, Ordering::Relaxed);
+            self.etat.definir_niveau(backend.niveau());
+        } else {
+            // Pas de flux : rien ne sort, donc le niveau n'est pas « le dernier connu ».
+            self.etat.definir_niveau(0.0);
         }
         // Les quatre conditions du bit-perfect, et elles sont toutes nécessaires : pas de
-        // rééchantillonnage, volume exactement à 100 %, mode exclusif, et l'égaliseur plat
-        // — ce dernier est vrai par construction tant qu'il n'existe pas (ADR 0007).
+        // rééchantillonnage, volume exactement à 100 %, mode exclusif, et l'égaliseur plat.
+        // La quatrième était vraie par construction tant que l'égaliseur n'existait pas ;
+        // depuis le 2026-12-04 elle se vérifie.
         let bit_perfect = self.etat.sans_reechantillonnage.load(Ordering::Relaxed)
             && self.etat.volume().est_unite()
-            && self.etat.mode_exclusif.load(Ordering::Relaxed);
+            && self.etat.mode_exclusif.load(Ordering::Relaxed)
+            && self.etat.egaliseur.est_plat();
         self.etat.bit_perfect.store(bit_perfect, Ordering::Relaxed);
     }
 }

@@ -3,7 +3,7 @@
 - [Vérifier le garde-fou des secrets](verifier-le-garde-fou-des-secrets.md) — un `secrets_guard.rs` vide dans `target/` ne prouve rien ; les deux commandes qui prouvent.
 - [Vérifier INV-21 complètement](verifier-inv-21-completement.md) — le test d'architecture ne scanne pas `src-tauri/tests/` : grep manuel obligatoire.
 - [Vérifier les comptes d'invariants](verifier-les-comptes-dinvariants.md) — `README.md` n'est vérifié par rien : le grep à faire à chaque ajout de règle.
-- [Périmètre du verdict de ./check](perimetre-du-verdict-de-check.md) — tests/ux hors verdict — et un test ux qui ne cite aucun Vxxx n'est nulle part.
+- [Périmètre du verdict de ./check](perimetre-du-verdict-de-check.md) — hors de `npm run test`, mais check-comportements.mjs §3 exige vert tout test ux sans Vxxx.
 - [Assertions de matière réelle](verifier-les-assertions-de-matiere-reelle.md) — les marges mesurées des cinq seuils, et le piège `sources(d, exts, RACINE)` qui désarme la garde de corpus vide.
 - [Dérogation examples/ à INV-21](derogation-examples-inv-21.md) — réglée (ADR 0011, note « muet » retirée) ; ce qu'il reste à vérifier sur HORS_SCAN.
 - [Périmètre de check-sizes](perimetre-de-check-sizes.md) — un fichier non commité n'est pas mesuré (corpus git) ; migration/mod.rs à 400/400
@@ -14,3 +14,4 @@
 - [Repli de fréquence et interdit de resampling](repli-de-frequence-et-interdit-de-resampling.md) — le code replie, le skill et l'ADR 0007 §5 disent « refuser » : vérifier avant de juger
 - [Mesurer commits et branches](mesurer-commits-et-branches.md) — mesurer sur `origin/main`, jamais sur le `main` local ni `--all` ; `git branch -r` compte les refs mortes ; le squash décale main de +1 ; les `refs/pull/*` de GitHub ne sont pas supprimables ; et un nombre d'historique se périme au prochain push.
 - [Ce que le masquage a laissé](ce-que-le-masquage-a-laisse.md) — le NAS a été masqué ; `admin`, `LOSSLESS` et `com.tdugue.*` restent par choix écrit : ne pas les re-signaler.
+- [Capture regex sur du Svelte](capture-regex-sur-du-svelte.md) — `[^>]*` se coupe au `=>` d'un gestionnaire : l'interdiction devient verte quoi qu'il arrive.

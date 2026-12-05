@@ -28,8 +28,8 @@ avant qu'elle soit arrêtée — Ctrl-C dans son terminal. Pour savoir lequel :
 lsof -nP -iTCP:1420 -sTCP:LISTEN
 ```
 
-La fenêtre s'ouvre sur « Hean — coquille de phase 3 ». Elle est laide : c'est voulu, le
-design est pour plus tard. La section **Lecture** est en haut, sous les dossiers et le NAS.
+La fenêtre s'ouvre sur l'interface du canevas. *(Cette ligne décrivait « Hean — coquille de
+phase 3 » et sa section Lecture en haut : c'était vrai jusqu'au portage du canevas.)*
 
 **Échec** : la fenêtre ne s'ouvre pas, ou la section Lecture est absente.
 
@@ -195,9 +195,20 @@ jamais piloté ton DAC** : c'est la partie qui reste entièrement à éprouver.
     **Échec** : le son sort mais le DAC affiche une autre fréquence → c'est un
     rééchantillonnage silencieux, le défaut que tout ce travail existe pour fermer.
 
+11bis. **Un DAC qui annonce une fréquence sans la tenir joue quand même, converti.** C'est le
+    cas mesuré sur **tes écouteurs** : ils annoncent 88,2 kHz, Hean le règle, le HAL accepte,
+    et la relecture rend 44,1. Avant le 2026-12-05 la piste ne partait pas du tout. Joue un
+    FLAC en **88,2 kHz** sur eux. Tu dois **entendre le son**, et lire
+    `SRC 24/88 → OUT 44,1 kHz ↓` **sans** le badge bit-perfect. Dans le terminal :
+    `le périphérique n'a pas pris la fréquence demandée : repli sur ce qu'il sert`.
+    **Échec** : le silence, ou un message d'erreur, ou — le pire — la plaque métal
+    « Bit perfect » alors que la sortie tourne à 44,1. ⚠️ **Cette étape est la seule preuve
+    qui existera** : le repli du DAC menteur n'a aucun test automatique, et l'ADR 0024 dit
+    pourquoi il ne peut pas en avoir.
+
 12. **Le mode exclusif s'active, et l'indicateur passe à « Bit-perfect ».** Coche la case.
     Il faut les quatre conditions réunies : pas de rééchantillonnage, volume à 100 %, mode
-    exclusif, égaliseur plat (il n'existe pas encore, donc il est plat).
+    exclusif, égaliseur plat — les quatre se vérifient depuis le 2026-12-04.
     **Échec** : « Pas bit-perfect » alors que les trois conditions sont visiblement remplies
     — la phrase dit alors laquelle manque, note-la.
 
@@ -231,6 +242,49 @@ que V1 se cassait.
    **Échec** : la lecture reste figée indéfiniment, barre immobile, sans message. Tu dois
    voir « La sortie audio ne répond plus — la fin de la piste est perdue. »
 
+## L'égaliseur, branché le 2026-12-04
+
+Il n'atteignait pas le son jusque-là, et le panneau le disait en toutes lettres. Ces cinq
+étapes sont les seules qui jugent le portage des filtres : **aucun test ne peut dire si ça
+sonne juste**, et les tests qui existent ne prouvent que les décibels, pas le plaisir.
+
+Pour ouvrir le panneau : clique la plaque de la barre de lecture quand elle montre la chaîne,
+sinon par le pied du menu de sortie audio (le bouton en forme de courbe).
+
+19. **Un boost s'entend, et il s'entend tout de suite.** Bascule « Enabled », puis tire la
+    bande 250 Hz à +6 dB **pendant** que ça joue.
+    **Échec** : rien ne change ; le son ne change qu'au relâchement ; ou il faut attendre
+    plusieurs secondes — la courbe est relue à chaque callback, donc c'est immédiat ou c'est
+    un défaut.
+
+20. **Une coupe coupe.** Tire 250 Hz à −12 dB. ⚠️ **C'est l'étape qui compte le plus.** En
+    V1, cette même courbe faisait *monter* le grave d'environ 0,25 dB au lieu de le baisser
+    de 12 : un gain linéaire était passé là où des décibels étaient attendus (le défaut, sa
+    mesure et les tests qui l'attrapent sont en tête de `src-tauri/src/audio/egaliseur.rs`).
+    Si tu entends le grave remonter, ou ne pas bouger, le défaut a été reporté avec le reste.
+    **Échec** : le grave ne descend pas franchement.
+
+21. **Reset rend le bit-perfect.** Courbe active, la plaque doit montrer la chaîne avec son
+    segment `EQ` et la phrase rouge. Clique Reset : la plaque métal revient.
+    **Échec** : la plaque reste rouge avec une courbe plate ; ou — et c'est le défaut le plus
+    grave que cette application puisse avoir — elle annonce BIT PERFECT avec une bande tirée.
+
+22. **Éteindre l'interrupteur rend exactement le son d'avant.** Sur une courbe marquée,
+    bascule « Enabled » en pleine lecture.
+    **Échec** : un clic audible, un silence d'une fraction de seconde, ou le traitement qui
+    continue.
+
+23. **La courbe survit à un redémarrage.** Règle une courbe, quitte, relance, rejoue sans
+    ouvrir le panneau.
+    **Échec** : les curseurs sont revenus à plat ; ou ils montrent la courbe sans que le son
+    la porte — la plaque tranche, elle doit dire qu'un traitement tourne.
+
+24. **Le plein écran respire avec le son.** Ouvre-le sur une piste qui joue : la lueur au
+    point de convergence et le trait du courant doivent suivre le niveau, et retomber au
+    calme en pause.
+    **Échec** : rien ne bouge ; ou ça clignote comme un gyrophare — c'est alors trop, et
+    l'amplitude est à réduire dans `ChampParticules.svelte`.
+
 ## Si tu as un AirPlay sous la main
 
 15. **Choisir un AirPlay joue, et annonce que ce n'est pas bit-perfect.** macOS
@@ -260,6 +314,6 @@ cd $HOME/Documents/Thomas/heanV2 && cargo test --manifest-path src-tauri/Cargo.t
 
 | | |
 |---|---|
-| L'égaliseur | ses huit fréquences de bandes sont une donnée de parité que le bootstrap ne contient pas |
-| Les touches media, le plein écran, les paroles | hors périmètre, explicitement |
+| Les touches media | hors périmètre à ce jour (PLAT-3, comportement V007) |
+| Le réglage fin de la courbe | les étapes 19 à 23 disent si l'égaliseur marche, pas si ses onze préréglages sonnent bien — ça, c'est du goût, et c'est le tien |
 | Le délai de démarrage mesuré | il demande un marqueur dans l'app (MESURES-V1.md §3) |

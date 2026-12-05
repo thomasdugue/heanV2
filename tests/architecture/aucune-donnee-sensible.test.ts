@@ -6,7 +6,7 @@
 // qu'il est censé voir — il ne prouve que ce qu'on lui a inventé — et la **matière réelle**
 // passe les détecteurs sur les fichiers suivis. Ils ont aussi été passés une fois sur l'arbre
 // d'avant le masquage (`4af1343`) : 13 correspondances dans 4 fichiers, exactement les fuites
-// que la relecture avait trouvées à la main (ADR 0023).
+// que la relecture avait trouvées à la main (ADR 0027).
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

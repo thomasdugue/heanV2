@@ -14,11 +14,13 @@
 
 import {
   addLibraryRoot,
-  addNetworkSource,
+  confirmNetworkSource,
   bulkEdit,
   excludeTrack,
+  forgetCover,
   libraryRoots,
   listTracks,
+  recentlyAddedAlbums,
   networkSources,
   saveNetworkPassword,
   scanLibrary,
@@ -29,7 +31,14 @@ import {
   type SourceReseau,
   type Track,
 } from '../../ipc/client';
-import { bibliotheque, estChargee, majDesPistes, oublierLaPiste, remplacerLesPistes } from './etat';
+import {
+  estChargee,
+  indexParChemin,
+  majDesPistes,
+  oublierLaPiste,
+  remplacerLesPistes,
+  toutesLesPistes,
+} from './etat.svelte';
 
 /**
  * La surface IPC dont le dépôt a besoin. Le type est **dérivé des signatures générées** :
@@ -42,19 +51,27 @@ export interface Backend {
   writeMetadata: (path: string, edition: Edition) => Promise<Track>;
   bulkEdit: (paths: string[], edition: Edition) => Promise<Track[]>;
   excludeTrack: (path: string) => Promise<null>;
+  /** Oublie l'image rangée pour cette clé **et** le marqueur « rien trouvé ». Appelée après
+   *  une édition : renommer un album change sa clé, et la nouvelle peut porter un marqueur
+   *  négatif écrit avant l'édition. */
+  forgetCover: (cle: string) => Promise<void>;
   addLibraryRoot: (path: string) => Promise<string[]>;
   libraryRoots: () => Promise<string[]>;
+  /** Les clés d'album les plus récemment entrées en bibliothèque. Des clés, pas des
+   *  pistes : « Recently Added » retrouve les albums dans la liste déjà chargée. */
+  recentlyAddedAlbums: (combien: number) => Promise<string[]>;
   // Les sources réseau (ADR 0016). Elles passent par ce dépôt-ci et pas par un second :
   // 91 % de la bibliothèque de Thomas vient de là, donc un scan réseau change la même
   // liste de pistes qu'un scan de disque, et c'est le même rechargement conditionnel qui
   // doit s'appliquer (V004).
   networkSources: () => Promise<SourceReseau[]>;
-  addNetworkSource: (
+  /** L'utilisateur et le mot de passe ne sont PAS ici : ils viennent de la session
+   *  d'exploration ouverte côté backend, qui est la seule à les avoir vus (ADR 0015). */
+  confirmNetworkSource: (
     nom: string,
     hote: string,
     partage: string,
     cheminDistant: string,
-    utilisateur: string,
   ) => Promise<SourceReseau[]>;
   saveNetworkPassword: (sourceId: string, motDePasse: string) => Promise<null>;
   scanNetworkSource: (sourceId: string) => Promise<RapportDeScan>;
@@ -67,11 +84,13 @@ export const IPC_REELLE: Backend = {
   writeMetadata: (path, edition) => writeMetadata(path, edition),
   bulkEdit: (paths, edition) => bulkEdit(paths, edition),
   excludeTrack: (path) => excludeTrack(path),
+  forgetCover: (cle) => forgetCover(cle),
   addLibraryRoot: (path) => addLibraryRoot(path),
   libraryRoots: () => libraryRoots(),
+  recentlyAddedAlbums: (combien) => recentlyAddedAlbums(combien),
   networkSources: () => networkSources(),
-  addNetworkSource: (nom, hote, partage, cheminDistant, utilisateur) =>
-    addNetworkSource(nom, hote, partage, cheminDistant, utilisateur),
+  confirmNetworkSource: (nom, hote, partage, cheminDistant) =>
+    confirmNetworkSource(nom, hote, partage, cheminDistant),
   saveNetworkPassword: (sourceId, motDePasse) => saveNetworkPassword(sourceId, motDePasse),
   scanNetworkSource: (sourceId) => scanNetworkSource(sourceId),
 };
@@ -95,14 +114,17 @@ export interface Depot {
   exclure: (chemin: string) => Promise<void>;
   ajouterUnDossier: (chemin: string) => Promise<string[]>;
   dossiers: () => Promise<string[]>;
+  /** Les clés d'album les plus récemment ajoutées, les plus récentes d'abord. */
+  albumsRecemmentAjoutes: (combien: number) => Promise<string[]>;
   /** Les sources réseau enregistrées (ADR 0016). */
   sourcesReseau: () => Promise<SourceReseau[]>;
-  ajouterUneSourceReseau: (
+  /** Confirme la source que la modale vient d'explorer. L'utilisateur et le mot de passe
+   *  viennent de la session ouverte côté backend : ils ne repassent pas par l'interface. */
+  confirmerUneSourceReseau: (
     nom: string,
     hote: string,
     partage: string,
     cheminDistant: string,
-    utilisateur: string,
   ) => Promise<SourceReseau[]>;
   /** Enregistre un mot de passe dans le trousseau macOS. Il descend et ne remonte jamais. */
   enregistrerLeMotDePasse: (sourceId: string, motDePasse: string) => Promise<void>;
@@ -165,12 +187,18 @@ export function creerDepot(backend: Backend = IPC_REELLE): Depot {
     editer: async (chemin, edition) => {
       // La piste rendue par le backend vient de la RELECTURE du fichier audio (INV-07) :
       // on range donc celle-là, et pas ce qu'on croyait avoir écrit.
-      majDesPistes([await backend.writeMetadata(chemin, edition)]);
+      const avant = indexParChemin().get(chemin);
+      const apres = await backend.writeMetadata(chemin, edition);
+      majDesPistes([apres]);
+      await oublierLesPochettes(backend, avant ? [avant, apres] : [apres]);
       prevenirTousLesAbonnes();
     },
 
     editerEnLot: async (chemins, edition) => {
-      majDesPistes(await backend.bulkEdit([...chemins], edition));
+      const avant = chemins.map((c) => indexParChemin().get(c)).filter((p) => p !== undefined);
+      const apres = await backend.bulkEdit([...chemins], edition);
+      majDesPistes(apres);
+      await oublierLesPochettes(backend, [...avant, ...apres]);
       prevenirTousLesAbonnes();
     },
 
@@ -182,10 +210,11 @@ export function creerDepot(backend: Backend = IPC_REELLE): Depot {
 
     ajouterUnDossier: (chemin) => backend.addLibraryRoot(chemin),
     dossiers: () => backend.libraryRoots(),
+    albumsRecemmentAjoutes: (combien) => backend.recentlyAddedAlbums(combien),
 
     sourcesReseau: () => backend.networkSources(),
-    ajouterUneSourceReseau: (nom, hote, partage, cheminDistant, utilisateur) =>
-      backend.addNetworkSource(nom, hote, partage, cheminDistant, utilisateur),
+    confirmerUneSourceReseau: (nom, hote, partage, cheminDistant) =>
+      backend.confirmNetworkSource(nom, hote, partage, cheminDistant),
 
     enregistrerLeMotDePasse: async (sourceId, motDePasse) => {
       await backend.saveNetworkPassword(sourceId, motDePasse);
@@ -201,5 +230,24 @@ export function creerDepot(backend: Backend = IPC_REELLE): Depot {
   };
 }
 
-export { bibliotheque, estChargee };
+/**
+ * Rouvre la question de la pochette pour les clés que cette édition a touchées.
+ *
+ * Deux clés par piste, parce que le cache en connaît deux : la clé d'album pour la grille,
+ * le chemin pour le lecteur. Et les pistes d'AVANT autant que celles d'après — renommer un
+ * album lui donne une nouvelle clé, qui peut très bien porter un marqueur « rien trouvé »
+ * écrit avant l'édition, et un marqueur qui survit à ce qui l'a justifié est exactement le
+ * défaut que `forget_cover` existe pour fermer. La commande existait depuis le début ; elle
+ * n'était appelée de nulle part.
+ */
+async function oublierLesPochettes(backend: Backend, pistes: readonly Track[]): Promise<void> {
+  const cles = new Set<string>();
+  for (const p of pistes) {
+    cles.add(p.cle_album);
+    cles.add(p.path);
+  }
+  await Promise.all([...cles].map((c) => backend.forgetCover(c)));
+}
+
+export { estChargee, indexParChemin, toutesLesPistes };
 export type { SourceReseau };

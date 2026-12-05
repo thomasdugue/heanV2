@@ -5,7 +5,7 @@
    noirdesktop-v1, 2026-10-29) — le redesign v3 porté sur main d'octobre.
    PAS la version distribuée aux testeurs : voir ECARTS-DESIGN.md §0.
 
-   64 variables, réparties en DEUX blocs `:root` (le CSS de V1 en a deux,
+   64 variables de V1, réparties en DEUX blocs `:root` (le CSS de V1 en a deux,
    c'est reproduit tel quel ci-dessous) :
      - ligne 15 de styles.css : le socle ;
      - ligne 10657 : les 4 `--glass-*` du redesign v3, ajoutées par la
@@ -122,6 +122,52 @@
   --glass-md: rgba(255, 255, 255, 0.06);
   --glass-lo: rgba(255, 255, 255, 0.04);
   --glass-xs: rgba(255, 255, 255, 0.025);
+}
+
+/* --- bloc :root ajouté le 2026-12-02, à l'intégration de l'interface (ADR 0023) ---
+
+   Aucune de ces valeurs n'est inventée : chacune est une valeur de la cascade gagnante de
+   V1 qui vivait en dur dans `styles.css`, donc invisible pour le détecteur de couleurs. Les
+   nommer est ce qui rend l'interdiction « aucune couleur hors du fichier de tokens »
+   applicable aux composants — sans elles, chaque panneau aurait réécrit son rgba().
+
+   Le détail de chaque provenance est dans l'ADR 0023. */
+:root {
+  /* La fonte des chiffres. Appelée HUIT fois dans le CSS de V1 — numéros de piste, durées,
+     compteurs, les deux filigranes — et définie NULLE PART : la déclaration était invalide
+     et ces éléments héritaient de Geist Mono par accident, parce que `body` la portait.
+     Depuis que DM Sans est la fonte d'interface, l'accident ne joue plus. */
+  --font-mono: 'Geist Mono', 'SF Mono', 'Monaco', 'Menlo', monospace;
+
+  /* L'échelle d'opacité des surfaces flottantes. Elle monte avec ce qui passe derrière :
+     rien derrière la sidebar, le contenu sous la barre de lecture, le contenu par-dessus
+     lequel un menu se pose, et une décision pour une modale. Ce sont les quatre valeurs de
+     V1, relevées une par une. */
+  --surface-sidebar: rgba(17, 17, 17, 0.75);
+  --surface-player: rgba(17, 17, 17, 0.82);
+  --surface-flottante: rgba(25, 25, 25, 0.92);
+  --surface-modale: rgba(20, 20, 20, 0.95);
+  --voile-modale: rgba(0, 0, 0, 0.7);
+  /* Le fond d'une plaque de mesure, et le relief des contrôles audio : le seul endroit où
+     l'interface imite une matière. */
+  --fond-plaque: rgba(0, 0, 0, 0.3);
+  --relief-audio: inset 0 1px 2px rgba(0, 0, 0, 0.4), 0 0.5px 0 rgba(255, 255, 255, 0.04);
+
+  /* Trois ombres que le système nomme et que les 64 ne portaient pas. Celle du panneau va
+     vers la GAUCHE : elle dit qu'il flotte au-dessus de la page, pas qu'il l'a poussée. */
+  --shadow-panel: -8px 0 40px rgba(0, 0, 0, 0.5);
+  --shadow-menu: 0 8px 40px rgba(0, 0, 0, 0.55);
+  --shadow-modale: 0 16px 64px rgba(0, 0, 0, 0.6);
+
+  /* L'échelle de métaux des badges de qualité : argent 44,1 kHz, bronze 48, platine 96,
+     or 192. Elle contredit la première règle du système (aucune couleur d'accent statique)
+     et c'est une DÉCISION OUVERTE de Thomas — trois sorties possibles sont écrites dans le
+     composant QualityBadge. En attendant, V1 est portée telle quelle ; les quatre valeurs
+     sont ici pour que la trancher coûte quatre lignes, et non quatorze écrans. */
+  --metal-argent: #9aa0a6;
+  --metal-bronze: #cd7f32;
+  --metal-platine: #c0c5ce;
+  --metal-or: #ffd700;
 }
 
 /* --- @font-face déclarés dans styles.css --- */

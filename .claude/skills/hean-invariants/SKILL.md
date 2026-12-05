@@ -1,6 +1,6 @@
 ---
 name: hean-invariants
-description: Règles « ne JAMAIS casser » de heanV2 — les pièges de plateforme qu'aucun test ne prouvera, et les règles de travail sur le code (zones, 400 lignes, échappement, performance). Charger AVANT toute modif de code et avant toute review de diff. Le catalogue des 30 fiches est dans CATALOGUE.md, à n'ouvrir que pour ajouter ou modifier une règle.
+description: Règles « ne JAMAIS casser » de heanV2 — les pièges de plateforme qu'aucun test ne prouvera, et les règles de travail sur le code (zones, 400 lignes, échappement, performance). Charger AVANT toute modif de code et avant toute review de diff. Le catalogue des 31 fiches est dans CATALOGUE.md, à n'ouvrir que pour ajouter ou modifier une règle.
 ---
 
 # hean-invariants — ce qui ne doit jamais casser (V2)
@@ -14,7 +14,7 @@ description: Règles « ne JAMAIS casser » de heanV2 — les pièges de platefo
 
 **Règle du partage : ce qu'un test applique ne s'écrit pas pour être lu.**
 
-Les 30 fiches d'invariants vivent dans [`CATALOGUE.md`](CATALOGUE.md). Tu n'as pas à les lire
+Les 31 fiches d'invariants vivent dans [`CATALOGUE.md`](CATALOGUE.md). Tu n'as pas à les lire
 pour écrire du code : elles sont tenues par des tests, et `./check` t'arrêtera si tu en casses
 une. Ouvre le catalogue pour **ajouter une règle, en modifier une, ou comprendre un refus**.
 
@@ -37,7 +37,7 @@ en **prose** : une phrase dans un document ne peut pas échouer. Un test, si.
 | Pile | Ce que ça veut dire | Combien |
 |---|---|---|
 | **rayé** | L'architecture de V2 rend la faute inexprimable. Plus de règle à retenir. | 6 |
-| **test** | La règle est (ou sera) une vérification exécutable. Elle a quitté les têtes. | 22 |
+| **test** | La règle est (ou sera) une vérification exécutable. Elle a quitté les têtes. | 23 |
 | **irréductible** | Comportement de CoreAudio, de WebKit ou de Gatekeeper. Aucun test ne le prouve. | 2 + 7 pièges |
 
 **La mesure du succès : la pile « irréductible » ne grossit pas, et la pile « test » se
@@ -74,11 +74,17 @@ documentation Apple et qui coûteraient les mêmes semaines à redécouvrir.
 ### INV-18 — dylibbundler doit être suivi du fix des LC_RPATH dupliqués
 - pile : irréductible
 - gravité : 🔴 BLOQUANT
-- couverture : manuelle — piège PLAT-6, vérifiable dans le pipeline de release (phase 6)
-- pourquoi : `dylibbundler` ajoute un `LC_RPATH` à chaque dylib, mais ~66 des 92 dylibs Samba
-  de Homebrew en avaient déjà un → doublons → **dyld refuse de charger depuis Big Sur**.
-  Sans la passe `install_name_tool -delete_rpath` puis re-signature, l'app crash au lancement
-  sur tout Mac sans Homebrew, donc chez tous les testeurs.
+- couverture : manuelle — la règle n'est tenue pour vraie qu'une fois l'app lancée sur un Mac
+  **sans** Homebrew, et ça, aucun test d'ici ne le prouve. Ce que `scripts/release.sh`
+  automatise : les passes elles-mêmes, et le **refus de produire le DMG** s'il reste une
+  dépendance à chemin absolu hors du paquet (inspection qui sort en erreur si elle n'a lu
+  aucun binaire — ne rien lire ne doit pas rendre le même verdict qu'un bundle propre).
+  Le reste du risque, dyld, reste irréductible : il se mesure sur la machine d'arrivée.
+- pourquoi : `dylibbundler` ajoute un `LC_RPATH` à chaque dylib, mais **66 des 92** dylibs
+  Samba de Homebrew en avaient déjà un (mesuré le 2026-11-28, les chiffres de V1 étaient
+  exacts) → doublons → **dyld refuse de charger depuis Big Sur**. Sans la passe
+  `install_name_tool -delete_rpath` puis re-signature, l'app ne démarre pas sur un Mac sans
+  Homebrew. Et l'app non bundlée liait bien `/opt/homebrew` : le défaut est réel, pas théorique.
 
 ### Les cinq autres pièges de plateforme
 

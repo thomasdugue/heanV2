@@ -1,4 +1,4 @@
-# Catalogue des invariants — les 30 fiches
+# Catalogue des invariants — les 31 fiches
 
 <!-- Lu par `tools/check-invariants.mjs`, `tools/check-comptes.mjs` et `tools/gen/couverture.mjs`,
      conjointement avec SKILL.md. Garder le format `### INV-NN` + les quatre champs. -->
@@ -107,9 +107,13 @@ dette **visible**, que `./check` recompte à chaque passage.
 ### INV-02 — Pas de duplication visuelle sur la home
 - pile : test
 - gravité : 🟡 AVERTISSEMENT
-- couverture : planifiée (phase 3) — test de comportement sur « Recently Played »
+- couverture : test ecoutes.test.ts
 - pourquoi : la section dédupliquait par chemin de fichier, donc un même album écouté par
-  plusieurs pistes apparaissait plusieurs fois.
+  plusieurs pistes apparaissait plusieurs fois. La dette s'est refermée le 2026-12-05, quand
+  « Recently Played » est passée des albums aux PISTES : la règle vit dans le relevé local
+  (`ui/ecoutes`), qui ne garde qu'une entrée par clé d'album, et non à l'affichage — un seul
+  endroit à tenir. La clé est celle du backend (INV-01) et non `artiste|||album` comme en V1,
+  sans quoi un disque à « feat. » réapparaît N fois, qui est la faute d'INV-11.
 
 ### INV-03 — SMB : connexion périmée = retry automatique
 - pile : test
@@ -491,7 +495,7 @@ dette **visible**, que `./check` recompte à chaque passage.
   `\b` **ne matche jamais** en ERE POSIX — il rendait zéro sans rien lire ; et le quatrième
   était sensible à la casse, donc aveugle à `PASSWORD=…`, où un vrai secret se pose aussi
   bien. Le premier est remplacé par une recherche **par empreinte** (ADR
-  [0023](../../../docs/adr/0023-les-aiguilles-nommees-vivent-hachees.md)) : chercher toute la
+  [0027](../../../docs/adr/0027-les-aiguilles-nommees-vivent-hachees.md)) : chercher toute la
   classe `*.local` rend douze gabarits et aucun vrai nom, donc du bruit, et nommer l'aiguille
   la remettrait dans le dépôt.
 
@@ -525,6 +529,37 @@ dette **visible**, que `./check` recompte à chaque passage.
   moins qu'une panne franche, et c'est Thomas qui l'a payée, à la main, en premier.
   Correctif : pendant le déplacement c'est le doigt qui commande, et le sondage reprend la
   main à l'échéance qui suit le relâchement.
+
+---
+
+### INV-31 — Une modale ne vit jamais à l'intérieur d'une surface en verre
+
+- pile : test
+- gravité : 🟡 AVERTISSEMENT
+- couverture : planifiée (phase 4) — le détecteur doit remonter le graphe des composants
+  depuis chaque `position: fixed` jusqu'à une surface portant `backdrop-filter`. La matière
+  existe (le graphe d'imports est déjà construit par `regles-imports.ts`) ; ce qui manque est
+  la jonction entre ce graphe et les blocs `<style>`, qui est un travail de conception
+- pourquoi : né le 2026-12-02, en regardant l'écran. La modale d'ajout de source réseau était
+  posée dans `ReglagesReseau`, donc à l'intérieur du panneau des réglages — et **un élément
+  qui porte `backdrop-filter` devient le bloc conteneur de ses descendants en
+  `position: fixed`**. La modale ne s'est donc pas centrée dans la fenêtre mais dans les
+  360 px du panneau, voile compris : mesuré à 359 × 800 à x = 921 sur une fenêtre de
+  1 280 × 800. À l'écran, cela ne ressemblait pas à une modale mal placée — **cela ressemblait
+  à un panneau qui s'assombrit sans raison**, parce que la boîte tombait hors du cadre visible.
+  Ce qui vaut la règle n'est pas le défaut mais sa portée : `backdrop-filter` **est** la
+  mécanique du système de design — l'échelle de verre, les quatre surfaces flottantes, la
+  barre latérale, la barre de lecture, les menus. Tout ce qui est « au-dessus » dans ce
+  produit porte un filtre, donc toute modale ouverte depuis un de ces endroits tomberait dans
+  le même piège, et aucun des deux codes — ni celui de la modale, ni celui du panneau — ne
+  paraît fautif à la relecture. Le même raisonnement vaut pour `transform`, `filter`,
+  `perspective` et `contain: paint`, qui créent le même bloc conteneur.
+  🟡 et non 🔴 : rien n'est perdu, et le défaut se voit dès qu'on ouvre l'écran. Mais il ne se
+  voit **que** là — c'est la troisième fois en deux jours qu'un défaut d'interface ne se
+  signale qu'à l'exécution, après l'accueil noir et muet et la fonte déclarée sans être
+  chargée.
+  Correctif : la modale est posée par `App.svelte`, à la racine ; l'écran qui en a besoin la
+  **demande** par une fonction de rappel au lieu de l'héberger.
 
 ---
 

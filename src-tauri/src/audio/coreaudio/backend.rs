@@ -39,6 +39,7 @@ use super::routage::Routage;
 use super::tampon::{self, Jauge, Producteur};
 use crate::audio::backend::BackendAudio;
 use crate::audio::chain::Volume;
+use crate::audio::egaliseur::Gains;
 use crate::audio::error::ErreurAudio;
 use crate::audio::format::FormatAudio;
 
@@ -123,6 +124,19 @@ impl BackendCoreAudio {
         }
     }
 
+    /// Pousse la courbe vers le flux ouvert. Sans flux, il n'y a rien à régler : la courbe
+    /// vit dans `EtatPartage` et sera reposée à l'ouverture (voir `lecteur/pilotage.rs`).
+    pub fn definir_egaliseur(&self, actif: bool, gains: Gains) {
+        if let Some(etat) = &self.etat {
+            etat.egaliseur.definir(actif, gains);
+        }
+    }
+
+    /// Le niveau de sortie mesuré par le callback, de 0 à 1. Zéro quand rien ne joue.
+    pub fn niveau(&self) -> f32 {
+        self.etat.as_ref().map(|e| e.niveau()).unwrap_or(0.0)
+    }
+
     /// Coupe la lecture **tout de suite**, en jetant ce qui attend, et rend le matériel.
     ///
     /// C'est le pendant de [`BackendAudio::terminer`], qui lui *attend* la vidange du tampon
@@ -184,9 +198,13 @@ impl BackendAudio for BackendCoreAudio {
             let actuelle = frequence::frequence_du_peripherique(id)?;
             self.frequences_dorigine.entry(id).or_insert(actuelle);
             if actuelle != cible {
-                frequence::definir_frequence_du_peripherique(id, cible)?;
+                // Ce que le matériel sert VRAIMENT, et non ce qu'on lui a demandé : un DAC
+                // qui annonce 88,2 kHz puis reste à 44,1 n'est pas une panne — c'est un repli
+                // de plus, et il s'affiche comme les autres (ADR 0024).
+                frequence::definir_frequence_du_peripherique(id, cible)?
+            } else {
+                cible
             }
-            cible
         };
 
         let negociation = Negociation {

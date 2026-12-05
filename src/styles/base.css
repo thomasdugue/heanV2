@@ -1,0 +1,129 @@
+/* Le socle : remise à zéro, géométrie de la fenêtre, barres de défilement.
+   Les COULEURS n'ont pas le droit d'être ici — elles vivent dans tokens.css, qui est généré
+   depuis la cible de parité. Ce fichier-ci ne porte que des longueurs et des comportements. */
+
+:root {
+  /* --- Géométrie de la coquille ---------------------------------------------------------
+     Ces longueurs sont partagées par la sidebar, la barre de lecture et les cinq panneaux :
+     un panneau s'arrête AU-DESSUS de la barre de lecture, donc les deux doivent lire la même
+     valeur. Écrites deux fois, elles divergeraient au premier ajustement. */
+  --l-sidebar: 280px;
+  /* DEUX largeurs repliées, parce qu'il y a deux déclencheurs et deux sources. Le repli
+     automatique sous 900 px fait 48 px : c'est la valeur que le contrat anti-régression
+     nomme (V016), parce que c'est celle de V1. Le repli au bouton fait 56 px : c'est la
+     mesure de la planche `Main`. Les confondre trahirait l'une des deux. */
+  --l-sidebar-repliee: 48px;
+  --l-sidebar-pliee: 56px;
+  --l-player: 92px;
+  /* La bande réservée aux boutons de fenêtre macOS. `titleBarStyle: Overlay` les fait
+     flotter au-dessus du contenu : sans cette réserve, ils recouvrent le haut de la
+     sidebar. */
+  --l-titre: 38px;
+  --l-panneau: 320px;
+  --l-panneau-large: 380px;
+  --l-panneau-reglages: 360px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  /* DM Sans quand elle sera embarquée, la fonte système en attendant (voir fonts.css). */
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Aucune sélection de texte par défaut : c'est une application, pas un document. Elle est
+   rendue là où elle sert — un champ, une ligne de paroles, un détail technique à copier
+   dans un rapport de bug. */
+body,
+button {
+  user-select: none;
+}
+
+input,
+textarea,
+[data-selectable] {
+  user-select: text;
+}
+
+button {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* Le focus clavier est VISIBLE partout, et il ne se retire jamais : une interface qui cache
+   son focus est inutilisable à la tabulation. `:focus-visible` ne le montre qu'au clavier. */
+:focus-visible {
+  outline: 2px solid var(--glass-hi);
+  outline-offset: 2px;
+}
+
+/* --- Barres de défilement (V011) -------------------------------------------------------
+   Invisibles au repos, visibles au survol du conteneur. V1 le faisait, et c'est ce qui
+   permet à un carrousel de défiler sans qu'une barre grise traverse la grille d'albums. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: var(--radius-sm);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  transition: background-color var(--transition-normal);
+}
+
+*:hover::-webkit-scrollbar-thumb {
+  background-color: var(--glass-md);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--glass-hi);
+  background-clip: padding-box;
+}
+
+/* Un carrousel défile à la souris sans jamais montrer de barre : son geste est horizontal,
+   et une barre horizontale sous une rangée de pochettes coupe la rangée suivante. */
+[data-carrousel]::-webkit-scrollbar {
+  height: 0;
+}
+
+/* --- Mouvement -------------------------------------------------------------------------
+   Une seule déclaration globale, parce que la règle est globale : tout s'arrête si le
+   système demande une réduction des animations. Chaque composant qui anime quelque chose
+   d'essentiel (l'égaliseur d'une ligne en lecture, le cycle de la plaque) le redit chez lui
+   pour que la raison reste lisible à côté de l'animation. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
