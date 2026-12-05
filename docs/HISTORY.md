@@ -1945,18 +1945,18 @@ cd $HOME/Documents/Thomas/heanV2 && npm run tauri dev
   (`dits-source-reseau.ts`) et ses chemins (`chemins-distants.ts`) en sortent, éprouvés.
   392 lignes, et c'est encore tendu. `./check` vert.
 
-- **2026-12-05** (la reprise, trois fois) : « Recently Played » reprise de bout en bout, sur
-  capture d'écran puis retour de Thomas. **1.** Le clic ouvrait la page de l'album au lieu de
+- **2026-12-05** (la reprise, quatre fois) : « Recently Played » reprise de bout en bout, sur
+  capture d'écran puis retours de Thomas. **1.** Le clic ouvrait la page de l'album au lieu de
   jouer. Chaîne V1 lue d'abord : la grille y est bâtie PAR PISTE (`noir-tauri/src/views.js:1752`)
   et le clic appelle `app.playTrack` (`:2286`) — pas un défaut de V1, un défaut d'ici, où les
   deux rangées de l'accueil partageaient le gestionnaire du carrousel. **2.** Le menu d'album
   n'ayant aucun verbe de navigation, **« Go to album »** y entre — après les verbes d'action,
-  dans son groupe comme celui du menu de piste, masqué sur la page de l'album (seul de ses
-  quatre points d'appel où aller n'a pas de sens). **3.** Et la grille montre des **PISTES** qui
-  se lancent **dans la file de leur album**, départ au morceau cliqué — le contexte d'album de
-  V1, sans quoi la file dirait « 1 track ». Le relevé garde **une entrée par album portant sa
-  dernière piste** : un seul plafond pour les deux lectures, donc **douze veut toujours dire
-  douze albums** pour « Discover », et les entrées d'avant comptent encore pour la carte.
-  **INV-02 passe de « planifiée » à tenue** (13 actives, 9 planifiées) — dédup par clé du
-  backend, jamais `artiste|||album` comme V1, qui est la faute d'INV-11. ⚠️ `Accueil.svelte` est
-  à 400/400 : la section mérite son composant. `./check` VERT.
+  masqué sur la page de l'album (seul de ses quatre points d'appel où aller n'a pas de sens).
+  **3.** La grille montre des **PISTES** qui se lancent **dans la file de leur album**, départ au
+  morceau cliqué — sans quoi la file dirait « 1 track ». Le relevé garde **une entrée par album
+  portant sa dernière piste** : un seul plafond pour les deux lectures, donc **douze veut toujours
+  dire douze albums** pour « Discover ». **INV-02 passe de « planifiée » à tenue** (13 actives, 9
+  planifiées) — dédup par clé du backend, jamais `artiste|||album` comme V1, la faute d'INV-11.
+  **4.** Et la grille sort dans **`GrilleReprise.svelte`**, à comportement constant :
+  `Accueil.svelte` tombe de **400/400 à 302**. V002 se lit maintenant dans deux fichiers, la
+  frontière du test suivant celle du code. Quatre défauts injectés, quatre rouges. `./check` VERT.

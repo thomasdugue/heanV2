@@ -24,6 +24,7 @@
   import CarteAlbum from '../composants/CarteAlbum.svelte';
   import CartesMelange from '../composants/CartesMelange.svelte';
   import EnteteAccueil from '../coquille/EnteteAccueil.svelte';
+  import GrilleReprise from '../composants/GrilleReprise.svelte';
   import EtatVide from '../composants/EtatVide.svelte';
   import Pochette from '../composants/Pochette.svelte';
   import { toutesLesPistes, estChargee, indexParChemin } from '../../library/etat.svelte';
@@ -95,14 +96,6 @@
     if (album) allerALAlbum(album);
   }
 
-  /** La piste de la ligne cliquée, et l'album dans lequel elle s'écoute. */
-  function viseeDansLaReprise(e: MouseEvent): { piste: Track; album: Album } | undefined {
-    const ligne = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
-    const piste = ligne ? joues[Number(ligne.dataset.index)] : undefined;
-    const album = piste ? parCle.get(piste.cle_album) : undefined;
-    return piste && album ? { piste, album } : undefined;
-  }
-
   /**
    * **La reprise lance la piste DANS SON ALBUM**, comme V1 au commit de parité `e12a200` :
    * `app.playTrack(trackIndex, { type: 'album', id: albumKey, tracks: albumTrackPaths })`
@@ -111,20 +104,17 @@
    * morceau. L'ordre du disque est celui que le backend sert (`library/repository.rs:217`),
    * que `grouperEnAlbums` ne retouche pas, et l'origine est le nom du disque.
    */
-  function auClicJoue(e: MouseEvent): void {
-    const vise = viseeDansLaReprise(e);
-    if (!vise) return;
-    const depart = vise.album.pistes.indexOf(vise.piste);
-    gestes.jouer(vise.album.pistes, Math.max(0, depart), vise.album.nom);
+  function jouerLaReprise(piste: Track): void {
+    const album = parCle.get(piste.cle_album);
+    if (!album) return;
+    gestes.jouer(album.pistes, Math.max(0, album.pistes.indexOf(piste)), album.nom);
   }
 
   /** Le clic droit ouvre le menu d'une PISTE, puisque c'en est une. Il porte « Go to album » :
-   *  l'écart ouvert quand le clic gauche a cessé de naviguer se referme là. */
-  function auMenuDeLaReprise(e: MouseEvent): void {
-    const vise = viseeDansLaReprise(e);
-    if (!vise) return;
-    e.preventDefault();
-    gestes.ouvrirLeMenu({ genre: 'piste', pistes: [vise.piste] }, e);
+   *  l'écart ouvert quand le clic gauche a cessé de naviguer se referme là. Le `preventDefault`
+   *  est fait par la grille, à qui l'événement appartient. */
+  function menuDeLaReprise(piste: Track, e: MouseEvent): void {
+    gestes.ouvrirLeMenu({ genre: 'piste', pistes: [piste] }, e);
   }
 
   /** Les deux rangées d'albums de l'accueil ouvrent le même menu que la grille des albums. */
@@ -199,25 +189,7 @@
 
     {#if joues.length > 0}
       <h2>Recently Played</h2>
-      <div class="grille" onclick={auClicJoue} oncontextmenu={auMenuDeLaReprise} role="presentation">
-        {#each joues as piste, i (piste.path)}
-          <button type="button" class="ligne" data-index={i}>
-            <span class="vignette">
-              <Pochette
-                cle={piste.path}
-                genre="piste"
-                taille={48}
-                nom={piste.album}
-                rayon="var(--radius-sm)"
-              />
-            </span>
-            <span class="deux">
-              <span class="l1">{piste.titre}</span>
-              <span class="l2">{piste.artiste}</span>
-            </span>
-          </button>
-        {/each}
-      </div>
+      <GrilleReprise pistes={joues} onjouer={jouerLaReprise} onmenu={menuDeLaReprise} />
     {/if}
 
     {#if tetes.length > 0}
@@ -282,76 +254,6 @@
     font-size: var(--fs-section-title);
     font-weight: 600;
     letter-spacing: -0.02em;
-  }
-
-  /* Trois colonnes, deux, puis une. Les paliers sont ceux de V1 et ils sont vérifiés par le
-     contrat anti-régression (V002). */
-  .grille {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--sp-base);
-    margin-bottom: 48px;
-  }
-
-  @media (max-width: 768px) {
-    .grille {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  @media (max-width: 480px) {
-    .grille {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-
-  .ligne {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-md);
-    min-width: 0;
-    padding: 10px;
-    border-radius: var(--radius-md);
-    background: var(--color-bg-lighter);
-    border: 1px solid var(--glass-xs);
-    text-align: left;
-    transition:
-      background-color var(--transition-fast),
-      border-color var(--transition-fast);
-  }
-
-  .ligne:hover {
-    background: var(--color-bg-surface);
-    border-color: var(--glass-md);
-  }
-
-  .vignette {
-    flex: 0 0 auto;
-    display: block;
-    width: 48px;
-    height: 48px;
-  }
-
-  .deux {
-    min-width: 0;
-  }
-
-  .l1 {
-    display: block;
-    font-size: var(--fs-label);
-    color: var(--color-text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .l2 {
-    display: block;
-    font-size: var(--fs-small);
-    color: var(--color-text-muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   .rond {
