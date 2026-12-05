@@ -104,15 +104,25 @@ pub fn meilleure_frequence_supportee(source_hz: u32, supportees: &[u32]) -> u32 
     supportees.iter().copied().max().unwrap_or(44_100)
 }
 
-/// Règle la fréquence du périphérique, **puis la relit pour vérifier**.
+/// Règle la fréquence du périphérique, **puis la relit** — et rend celle qu'il sert vraiment.
 ///
 /// La relecture n'est pas de la prudence décorative : `AudioObjectSetPropertyData` peut
 /// rendre `0` sans que le matériel ait suivi, et la différence entre « réglé » et « demandé »
 /// est exactement celle entre bit-perfect et rééchantillonnage silencieux.
+///
+/// **Un périphérique qui n'a pas pris l'ordre n'est pas une panne** — décidé par Thomas le
+/// 2026-12-05 ([ADR 0024](../../../../docs/adr/0024-un-dac-qui-annonce-faux-se-replie.md)) :
+/// annoncer une fréquence puis ne pas la tenir, c'est ne pas en être capable, et un DAC
+/// incapable se replie comme les autres. Cette fonction rend donc la fréquence **obtenue**
+/// et ne lève plus `FormatRefuse` : le faire rendait le fichier muet alors que le matériel
+/// était prêt à le jouer converti.
+///
+/// L'appelant doit traiter ce retour comme la fréquence de sortie — c'est lui qui l'affiche
+/// (voir [`super::negociation::Negociation`]).
 pub fn definir_frequence_du_peripherique(
     id: AudioObjectID,
     hz: u32,
-) -> Result<(), ErreurAudio> {
+) -> Result<u32, ErreurAudio> {
     let adr = hal::globale(kAudioDevicePropertyNominalSampleRate);
     let demande = f64::from(hz);
     hal::ecrire(id, &adr, &demande, "régler la fréquence du périphérique")?;
@@ -121,19 +131,18 @@ pub fn definir_frequence_du_peripherique(
 
     let obtenue = frequence_du_peripherique(id)?;
     if obtenue != hz {
+        // `warn!` et non `error!` : la lecture continue, convertie, et l'écran le dit. C'est
+        // la seule trace qui distingue « le DAC a menti » de « le fichier était en 44,1 ».
         tracing::warn!(
             peripherique = id,
             demandee = hz,
             obtenue,
-            "le périphérique n'a pas pris la fréquence demandée"
+            "le périphérique n'a pas pris la fréquence demandée : repli sur ce qu'il sert"
         );
-        return Err(ErreurAudio::FormatRefuse {
-            demande: format!("{hz} Hz"),
-            obtenu: format!("{obtenue} Hz"),
-        });
+    } else {
+        tracing::info!(peripherique = id, hz, "fréquence du périphérique réglée");
     }
-    tracing::info!(peripherique = id, hz, "fréquence du périphérique réglée");
-    Ok(())
+    Ok(obtenue)
 }
 
 #[cfg(test)]

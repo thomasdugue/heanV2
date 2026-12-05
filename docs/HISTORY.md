@@ -1928,3 +1928,18 @@ cd $HOME/Documents/Thomas/heanV2 && npm run tauri dev
   et un chemin absent, donc elles sont nommées par le geste qui a échoué. Écrans dupliqués, appels
   SMB non : un seul parcours au backend. Écarts 15 à 19 fermés, 17 des deux côtés. ⚠️ **Rien n'a
   encore été regardé dans l'app** — ça demande un NAS : `docs/PROTOCOLE-PREMIER-LANCEMENT.md`.
+- **2026-12-05** (le son) : Thomas demande le repli et l'indicateur de dégradation — et
+  **demande d'abord de vérifier l'état avant de refaire**. Bien vu : trois des quatre pièces
+  existaient déjà, vérifiées des deux bouts. Le repli est `meilleure_frequence_supportee`
+  (porté de V1), les deux chiffres sont `Negociation`, l'affichage est `PlaqueBitPerfect`
+  (`SRC → OUT`, plaque métal perdue), et l'**ADR 0018** porte la doctrine depuis le 26/11.
+  Rien à refaire. **Le quatrième cas manquait** : le périphérique qui annonce 88,2 kHz, à qui
+  le HAL dit oui, et qui reste à 44,1 — mesuré sur les écouteurs de Thomas. Cet écart levait
+  `FormatRefuse`, donc **le morceau ne partait pas**. Or annoncer faux, c'est ne pas en être
+  capable : `definir_frequence_du_peripherique` rend maintenant la fréquence **obtenue**, le
+  backend la prend comme sortie, et le repli ordinaire fait le reste. **ADR 0024.** Au
+  passage, le commentaire de `FormatRefuse` disait l'inverse et citait un ADR qui ne parle pas
+  de fréquence. ⚠️ **Aucun test automatique possible** sans refondre la frontière du HAL : il
+  faudrait du matériel qui mente. Vérification manuelle nommée, étape **11bis** du protocole
+  son. Et une question ouverte laissée à Thomas : la **règle de choix** du repli, où trois
+  règles donnent trois fréquences (la plus proche au-dessus, la plus haute, le multiple entier).

@@ -282,8 +282,19 @@ impl Routage {
         for (id, hz) in frequences_dorigine.drain() {
             // Remettre la fréquence d'origine : Hean ne laisse pas le DAC dans un état que
             // personne n'a demandé.
-            if let Err(e) = super::frequence::definir_frequence_du_peripherique(id, hz) {
-                tracing::warn!(peripherique = id, hz, erreur = %e, "fréquence d'origine non restaurée");
+            match super::frequence::definir_frequence_du_peripherique(id, hz) {
+                // La fonction ne lève plus quand le matériel n'obéit pas (ADR 0024) : c'est
+                // donc ici, en comparant, qu'une restitution ratée se voit encore.
+                Ok(obtenue) if obtenue != hz => tracing::warn!(
+                    peripherique = id,
+                    hz,
+                    obtenue,
+                    "fréquence d'origine non restaurée : le périphérique n'a pas pris l'ordre"
+                ),
+                Ok(_) => {}
+                Err(e) => {
+                    tracing::warn!(peripherique = id, hz, erreur = %e, "fréquence d'origine non restaurée");
+                }
             }
         }
     }

@@ -35,8 +35,14 @@ pub enum ErreurAudio {
     #[error("format indéterminable : {chemin}")]
     FormatIndeterminable { chemin: PathBuf },
 
-    /// Le backend n'a pas pu servir le format demandé. Le bit-perfect interdit de
-    /// rééchantillonner (ADR 0002), donc ce cas est une erreur et non un repli.
+    /// Le backend n'a pas pu servir le format demandé, **et il n'y a pas de repli**.
+    ///
+    /// ⚠️ Ce commentaire disait l'inverse jusqu'au 2026-12-05 : « le bit-perfect interdit de
+    /// rééchantillonner (ADR 0002), donc ce cas est une erreur et non un repli ». Deux
+    /// faussetés en une phrase — l'ADR 0002 ne parle pas de fréquence (relevé par l'ADR
+    /// 0018), et un écart de FRÉQUENCE se replie maintenant au lieu de lever cette variante
+    /// (ADR 0024). Ce qui reste ici est ce qui n'a aucun repli : un format que la chaîne ne
+    /// sait pas porter, et l'écriture avant préparation.
     #[error("le backend ne peut pas servir {demande} (il propose {obtenu})")]
     FormatRefuse { demande: String, obtenu: String },
 
