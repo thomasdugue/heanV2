@@ -29,12 +29,12 @@
   interface Props {
     id: number;
     enLecture: string | null;
-    onrenommer: () => void;
-    onsupprimer: () => void;
     onretirer: (chemin: string) => void;
+    /** Ouvre le menu « … » de l'en-tête : Rename / Export M3U / Delete, comme la planche. */
+    onmenu: (e: MouseEvent) => void;
   }
 
-  let { id, enLecture, onrenommer, onsupprimer, onretirer }: Props = $props();
+  let { id, enLecture, onretirer, onmenu }: Props = $props();
 
   let saisie = $state('');
 
@@ -163,14 +163,19 @@
         <Bouton onclick={() => gestes.jouer(pistes, Math.floor(Math.random() * pistes.length), playlist.nom)}>Shuffle</Bouton>
         <Bouton onclick={() => gestes.ajouterALaFile(pistes)}>Add to queue</Bouton>
       {/if}
-      <button type="button" class="ico" aria-label="Rename playlist" title="Rename" onclick={onrenommer}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
-        </svg>
-      </button>
-      <button type="button" class="ico danger" aria-label="Delete playlist" title="Delete" onclick={onsupprimer}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="m19 6-1 14H6L5 6" />
+      <!-- La planche ne pose qu'UN bouton ici, « More playlist actions » : renommer, exporter
+           et supprimer vivent derrière, pas en clair dans l'en-tête. Une corbeille rouge
+           affichée en permanence sur une collection qu'on vient de remplir n'est pas la
+           hiérarchie voulue. -->
+      <button
+        type="button"
+        class="ico"
+        aria-label="More playlist actions"
+        title="More"
+        onclick={onmenu}
+      >
+        <svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true">
+          <circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" />
         </svg>
       </button>
     </div>
@@ -295,9 +300,5 @@
   .ico:hover {
     background: var(--glass-md);
     color: var(--color-text);
-  }
-
-  .ico.danger:hover {
-    color: var(--color-error-muted);
   }
 </style>
