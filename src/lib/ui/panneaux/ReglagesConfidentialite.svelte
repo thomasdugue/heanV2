@@ -71,9 +71,9 @@
     margin: 0;
     font-family: var(--font-mono);
     font-size: var(--fs-caption);
-    letter-spacing: 0.18em;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
-    font-weight: 500;
+    font-weight: 400;
     color: var(--color-text-muted);
   }
 
@@ -119,21 +119,24 @@
     line-height: 1.6;
   }
 
-  /* « Sent » / « Not sent » en chasse fixe, comme dans la planche : ce sont des étiquettes
-     qu'on relit en diagonale, pas de la prose. */
-  .oui,
-  .non {
+  /* « Sent » en chasse fixe : une étiquette qu'on relit en diagonale, pas de la prose. */
+  .oui {
     font-family: var(--font-mono);
     font-size: var(--fs-caption);
     letter-spacing: 0.08em;
     text-transform: uppercase;
-  }
-
-  .oui {
     color: var(--color-text);
   }
 
+  /* « Not sent » est la seule ligne de la liste que la planche écrit en DM Sans et en rouge
+     atténué, et c'est juste : elle ne nomme pas une étiquette, elle nomme ce que Hean NE fait
+     pas — vos chemins, votre bibliothèque, vos écoutes. L'app l'avait en `--color-text-dimmed`,
+     qui donne 3,4:1 sur le fond, sous le seuil, et dont la note du système réserve l'usage au
+     texte de 24 px et plus. C'était donc aussi un défaut d'accessibilité, sur du 10 px.
+     (La valeur n'est pas écrite ici : le détecteur de couleurs en dur lit les commentaires du
+     bloc `<style>` aussi, et il a raison de le faire.) */
   .non {
-    color: var(--color-text-dimmed);
+    font-size: var(--fs-caption);
+    color: var(--color-error-muted);
   }
 </style>

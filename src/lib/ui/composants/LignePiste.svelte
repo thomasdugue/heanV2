@@ -121,12 +121,14 @@
     grid-template-columns: 22px 24px minmax(0, 1fr) 150px 124px 52px 84px;
     align-items: center;
     gap: 14px;
-    padding: 0 var(--sp-base);
+    /* 19 px à gauche et non 16 : les 16 de la planche, plus les 3 du liseré de la ligne en
+       lecture, qui n'est plus une bordure (voir `.enLecture`). La géométrie ne bouge pas. */
+    padding: 0 var(--sp-base) 0 19px;
+    border-radius: var(--radius-sm);
     /* 48 px, et ce n'est pas négociable : la vue Pistes calcule ses positions dessus. */
     height: 48px;
     box-sizing: border-box;
     cursor: pointer;
-    border-left: 3px solid transparent;
   }
 
   .ligne.avecAlbum {
@@ -149,9 +151,13 @@
     background: var(--glass-hi);
   }
 
+  /* Le liseré est PEINT, il n'est plus une bordure. Une bordure gauche de 3 px rabote le
+     rayon de ce côté : le fond n'y était plus arrondi que de 4 − 3 = 1 px, et la ligne
+     arrivait carrée à gauche et arrondie à droite. Une ombre interne, elle, est découpée
+     par le rayon : les deux côtés s'arrondissent pareil. */
   .ligne.enLecture {
     background: var(--glass-hi);
-    border-left-color: var(--color-accent);
+    box-shadow: inset 3px 0 0 var(--color-accent);
   }
 
   .num,
@@ -164,6 +170,12 @@
        contraste — le texte le plus lu de l'application était le moins lisible. */
     color: var(--color-text-muted);
     text-align: right;
+  }
+
+  /* Un cran au-dessus de la durée, et c'est la planche qui le dit. La revue a mesuré le
+     numéro, pas la durée : elle reste où elle est plutôt que de suivre par symétrie. */
+  .num {
+    font-size: var(--fs-label);
   }
 
   .titre {

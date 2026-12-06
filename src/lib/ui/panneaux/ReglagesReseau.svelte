@@ -110,9 +110,9 @@
     margin: 0;
     font-family: var(--font-mono);
     font-size: var(--fs-caption);
-    letter-spacing: 0.18em;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
-    font-weight: 500;
+    font-weight: 400;
     color: var(--color-text-muted);
   }
 

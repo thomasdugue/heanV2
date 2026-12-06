@@ -15,3 +15,4 @@
 - [Mesurer commits et branches](mesurer-commits-et-branches.md) — mesurer sur `origin/main`, jamais sur le `main` local ni `--all` ; `git branch -r` compte les refs mortes ; le squash décale main de +1 ; les `refs/pull/*` de GitHub ne sont pas supprimables ; et un nombre d'historique se périme au prochain push.
 - [Ce que le masquage a laissé](ce-que-le-masquage-a-laisse.md) — le NAS a été masqué ; `admin`, `LOSSLESS` et `com.tdugue.*` restent par choix écrit : ne pas les re-signaler.
 - [Capture regex sur du Svelte](capture-regex-sur-du-svelte.md) — `[^>]*` se coupe au `=>` d'un gestionnaire : l'interdiction devient verte quoi qu'il arrive.
+- [Vérifier un token nouveau](verifier-un-token-nouveau.md) — les planches sont hors du dépôt ; la ligne « N relevées (ADR 0023) » dérive sans recompte.

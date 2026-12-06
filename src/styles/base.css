@@ -59,6 +59,15 @@ textarea,
   user-select: text;
 }
 
+/* `user-select` ne suffit pas : WebKit traîne nativement une image ou un lien par un chemin
+   séparé, qui survit à `user-select: none` et vole le glissement maison (PLAT-4). La règle
+   couvre les lignes ET leurs enfants — la pochette d'une ligne est une image. */
+img,
+[data-index],
+[data-index] * {
+  -webkit-user-drag: none;
+}
+
 button {
   font-family: inherit;
   font-size: inherit;

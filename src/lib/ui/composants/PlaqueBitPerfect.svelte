@@ -95,7 +95,7 @@
 </script>
 
 {#if metal}
-  <PlaqueMetal specs={specsMetal} mot={variante === 'hero' ? 'BIT PERFECT' : 'Bit perfect'} dit={ditMetal} {variante} />
+  <PlaqueMetal specs={specsMetal} mot="BIT PERFECT" dit={ditMetal} {variante} />
 {:else}
 
 <div class="plaque">
