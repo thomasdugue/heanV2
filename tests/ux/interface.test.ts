@@ -303,9 +303,18 @@ describe('interface', () => {
       /onmouseenter=\{\(\) => viser\(/,
     );
     expect(laterales, 'le dépôt ajoute les pistes à la playlist').toMatch(/ajouterAUnePlaylist\(/);
+    // Les cinq listes arment le glissement à travers `ui/lignes`, qui est le seul appelant de
+    // `saisir()` depuis le 2026-12-06 : les deux maillons de la chaîne sont donc vérifiés —
+    // la vue qui branche le geste, et le module qui le déclenche. Vérifier le seul mot
+    // `saisir(` dans les vues laisserait passer une vue qui n'arme plus rien.
     for (const vue of ['Pistes', 'Favoris', 'Album', 'Artiste', 'Playlist']) {
-      expect(lire(`src/lib/ui/vues/${vue}.svelte`), `${vue} arme un glissement`).toMatch(/saisir\(/);
+      expect(lire(`src/lib/ui/vues/${vue}.svelte`), `${vue} arme un glissement`).toMatch(
+        /\bauPresse(?:DeLigne|Delegue)\b/,
+      );
     }
+    expect(lire('src/lib/ui/lignes.ts'), 'et `ui/lignes` appelle bien `saisir`').toMatch(
+      /saisir\(lotDe\(/,
+    );
   });
 
   it('V006 — la vue Pistes tient 60 fps avec 10 000+ pistes', () => {

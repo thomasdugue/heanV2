@@ -2021,3 +2021,19 @@ cd $HOME/Documents/Thomas/heanV2 && npm run tauri dev
   `target` — un événement que la production ne rencontre jamais. Double complété, V005 éprouve
   les deux moitiés du geste. **Non corrigé, trouvé en chemin** : la sélection multiple n'existe
   que dans `Pistes.svelte` (F15, déjà 🟠). `./check --fast` vert, hors un lien cassé hérité.
+
+- **2026-12-06** (la sélection multiple, les cinq listes) : demandée par Thomas. **Ce que V1
+  faisait, mesuré avant d'écrire** : la sélection vivait dans `virtualScrollState`
+  (`views.js:138`) — la vue Pistes SEULE ; un album surlignait la ligne cliquée (`views.js:1293`)
+  et son clic droit appelait `showContextMenu` sans l'argument qui porte la sélection
+  (`panels.js:518`). L'étendre aux quatre autres listes est donc un **ajout**, pas un portage. Les
+  trois gestes d'une ligne sortent des cinq vues vers **`ui/lignes.ts`**, seul appelant de
+  `saisir()` : sans cette extraction l'ajout n'entrait pas — `Album.svelte` était à **397 lignes
+  sur 400**, il en fait 368. Entrent aussi le clic droit dans Artiste et Playlist, qui n'en avaient
+  pas. Les boutons d'une ligne restent sur UNE piste ; menu, clic droit et glissement portent sur
+  le lot. **Deux défauts trouvés en chemin** : « Remove from this playlist » ne retirait que la
+  première du lot (`actions-de-menu.ts`), et `$state(new Set())` n'est **pas réactif** — `proxy()`
+  rend intact tout objet qui n'est ni littéral ni tableau (`proxy.js:51`), donc aucune ligne ne se
+  repeignait ; même faute **déjà en place sur les favoris**, où le cœur ne changeait jamais.
+  `SvelteSet` aux deux endroits, règle **INV-32** née avec son détecteur. Quitter une vue vide la
+  sélection. **26 tests** (18 unitaires, 8 d'architecture). `./check` entier VERT.

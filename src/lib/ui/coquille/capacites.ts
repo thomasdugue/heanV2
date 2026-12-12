@@ -61,8 +61,8 @@ export function creerLesCapacites(ctx: Contexte): actions.Capacites {
       const ou = await ctx.avec(() => exporterPlaylistM3u(p.id));
       if (ou) poserUnAvis(`${p.nom} exported to ${ou.split('/').pop() ?? ou}.`);
     },
-    retirerDUnePlaylist: async (c, chemin) =>
-      void (await ctx.avec(() => col.retirerDUnePlaylist(c, [chemin]))),
+    retirerDUnePlaylist: async (c, chemins) =>
+      void (await ctx.avec(() => col.retirerDUnePlaylist(c, chemins))),
     exclure: async (chemin) => void (await ctx.avec(() => ctx.depot.exclure(chemin))),
   };
 }

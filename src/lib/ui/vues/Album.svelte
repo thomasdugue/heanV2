@@ -26,7 +26,7 @@
   import { ouvrirLeRetour } from '../../etat/retour.svelte';
   import { styleDAmbiance, suivreLAmbiance } from '../ambiance.svelte';
   import { gestes } from '../gestes';
-  import { saisir } from '../glisser.svelte';
+  import { auClicDelegue, auMenuDelegue, auPresseDelegue, estSelectionnee } from '../lignes';
   import { cibleDAlbum } from '../cibles';
   import { compte, duree, frequence } from '../affichage';
   import { estDistant } from '../../../ipc/client';
@@ -102,42 +102,12 @@
     chemins: pistes.map((p) => p.path),
   }));
 
-  /** Un `mousedown` sur une ligne arme le glissement vers une playlist (V005, PLAT-4). */
-  function auPresse(e: MouseEvent): void {
-    const ligne = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
-    const piste = ligne ? pistes[Number(ligne.dataset.index)] : undefined;
-    if (piste) saisir([piste], e);
-  }
-
   /**
-   * Le clic droit sur une ligne ouvre le menu de PISTE. Cette vue rend sa liste à la main au
-   * lieu de passer par `ListeVirtuelle`, qui porte ce geste pour toutes les autres : sans ce
-   * handler, la page Album était la seule liste de l'app sans menu contextuel.
+   * Ce que les lignes savent de leur liste ; leurs trois gestes vivent dans `ui/lignes`,
+   * partagés avec les quatre autres listes de l'app — dont la sélection multiple, qui
+   * n'existait que dans la vue Pistes.
    */
-  function auMenuDePiste(e: MouseEvent): void {
-    const ligne = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
-    if (!ligne) return;
-    const index = Number(ligne.dataset.index);
-    const piste = pistes[index];
-    if (!piste) return;
-    e.preventDefault();
-    gestes.ouvrirLeMenu({ genre: 'piste', pistes: [piste], index }, e);
-  }
-
-  function auGeste(e: MouseEvent): void {
-    const cible = e.target as HTMLElement | null;
-    const porteur = cible?.closest<HTMLElement>('[data-action]');
-    const ligne = cible?.closest<HTMLElement>('[data-index]');
-    if (!porteur || !ligne) return;
-    const index = Number(ligne.dataset.index);
-    const piste = pistes[index];
-    if (!piste) return;
-    const action = porteur.dataset.action;
-    if (action === 'favori') gestes.basculerFavori(piste.path);
-    else if (action === 'file') gestes.ajouterALaFile([piste]);
-    else if (action === 'menu') gestes.ouvrirLeMenu({ genre: 'piste', pistes: [piste], index }, e);
-    else if (e.detail >= 2) gestes.jouer(pistes, index, album?.nom ?? '');
-  }
+  const liste = $derived({ pistes, origine: album?.nom ?? '' });
 
   /**
    * Le clic droit sur l'en-tête ouvre le menu de l'ALBUM, celui que V1 posait sur les cartes
@@ -211,9 +181,9 @@
       <section
         class="liste"
         aria-label="Album tracks"
-        onclick={auGeste}
-        onmousedown={auPresse}
-        oncontextmenu={auMenuDePiste}
+        onclick={(e) => auClicDelegue(e, liste)}
+        onmousedown={(e) => auPresseDelegue(e, liste)}
+        oncontextmenu={(e) => auMenuDelegue(e, liste)}
         role="presentation"
       >
         {#each pistes as piste, i (piste.path)}
@@ -222,6 +192,7 @@
             numero={piste.piste}
             index={i}
             enLecture={piste.path === enLecture}
+            selectionnee={estSelectionnee(piste.path)}
             favorite={estFavorite(piste.path)}
             avecArtiste={false}
           />

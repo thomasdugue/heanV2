@@ -41,7 +41,10 @@ export interface Capacites {
   /** Crée une playlist déjà remplie — « Create playlist from this album ». */
   creerDepuis: (nom: string, chemins: readonly string[]) => Promise<void>;
   retirerDeLaFile: (index: number) => void;
-  retirerDUnePlaylist: (contenant: number, chemin: string) => Promise<void>;
+  /** Retire un LOT : la sélection multiple est entrée dans la page d'une playlist le
+   *  2026-12-06, et retirer la seule première piste de douze est le défaut de V1 par
+   *  excellence — le menu annonce un nombre, l'action en fait une. */
+  retirerDUnePlaylist: (contenant: number, chemins: readonly string[]) => Promise<void>;
   exclure: (chemin: string) => Promise<void>;
 }
 
@@ -109,8 +112,10 @@ export async function surDesPistes(id: string, cible: CibleDePistes, c: Capacite
     c.ouvrirSurLaPiste(premiere, id);
   } else if (id === 'retirerFile' && cible.index !== undefined) {
     c.retirerDeLaFile(cible.index);
-  } else if (id === 'retirerPlaylist' && cible.contenant !== undefined && premiere) {
-    await c.retirerDUnePlaylist(cible.contenant, premiere.path);
+  } else if (id === 'retirerPlaylist' && cible.contenant !== undefined) {
+    // En un seul appel, et non une boucle : le dépôt sait retirer plusieurs chemins d'un
+    // coup, donc une écriture et un rafraîchissement au lieu de N.
+    await c.retirerDUnePlaylist(cible.contenant, cible.pistes.map((x) => x.path));
   } else if (id === 'exclure') {
     // Une par une, et en série : chacune écrit dans la base, et l'exclusion est DÉFINITIVE
     // (INV-06). Les lancer en parallèle gagnerait quelques millisecondes et perdrait la
