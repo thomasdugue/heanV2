@@ -8,6 +8,7 @@
 // Le retour n'est pas un `history.back()` de navigateur : l'application n'a pas d'URL, et en
 // avoir une signifierait tenir deux sources de vérité en phase.
 
+import { viderLaSelection } from './selection.svelte';
 import type { Album, Artiste } from '../library/groupement';
 
 /** Les huit destinations de l'application. */
@@ -50,13 +51,33 @@ export function aller(cible: Vue): void {
   if (memeVue(courante, cible)) return;
   precedentes.push(courante);
   if (precedentes.length > PROFONDEUR) precedentes.shift();
-  courante = cible;
+  poser(cible);
 }
 
 /** Revient d'un cran. Sans historique, reste où on est — jamais d'écran vide. */
 export function revenir(): void {
   const avant = precedentes.pop();
-  if (avant) courante = avant;
+  if (avant) poser(avant);
+}
+
+/**
+ * **La seule écriture de `courante`**, et c'est la forme qui compte, pas la ligne.
+ *
+ * Changer d'écran abandonne la sélection de pistes. En V1 elle vivait DANS la liste virtuelle
+ * (`views.js:138`, `virtualScrollState.selectedTrackPaths`) : elle mourait avec elle, sans
+ * que personne ait à l'écrire. Ici elle est partagée par les cinq listes, donc une sélection
+ * faite dans un album suivrait l'utilisateur sur l'écran suivant et un geste y porterait sur
+ * des pistes qu'il ne voit plus.
+ *
+ * Trois fonctions écrivaient `courante`, et deux seulement oubliaient la sélection : il
+ * manquait `remplacer()`, c'est-à-dire **le chemin d'une page qui cesse d'exister** —
+ * supprimer la playlist qu'on regarde avec douze pistes sélectionnées dedans. Relevé par
+ * `invariant-guardian` le 2026-12-06. « Ne pas oublier de le répéter partout » est la forme
+ * de règle qu'INV-06 existe pour ne plus écrire : il n'y a donc plus qu'une porte.
+ */
+function poser(cible: Vue): void {
+  courante = cible;
+  viderLaSelection();
 }
 
 /**
@@ -64,7 +85,7 @@ export function revenir(): void {
  * supprimer une playlist doit quitter sa page, et un retour ne doit pas y ramener.
  */
 export function remplacer(cible: Vue): void {
-  courante = cible;
+  poser(cible);
   for (let i = precedentes.length - 1; i >= 0; i -= 1) {
     if (memeVue(precedentes[i] as Vue, cible)) precedentes.splice(i, 1);
   }
@@ -100,5 +121,5 @@ export function allerALArtiste(artiste: Pick<Artiste, 'nom'>): void {
 /** Remet tout à zéro. Réservé aux tests. */
 export function reinitialiserPourTest(): void {
   precedentes.length = 0;
-  courante = { nom: 'accueil' };
+  poser({ nom: 'accueil' });
 }

@@ -13,7 +13,16 @@
 // les doigts d'une main et changent une par une, les favoris sont un ensemble de chemins
 // qu'une ligne de liste interroge en temps constant. Ce sont des états d'interface, donc ils
 // sont réactifs — c'est exactement la frontière que le projet a posée.
+//
+// **Les favoris sont un `SvelteSet`, et ce n'est pas du style.** `$state(new Set())` ne rend
+// RIEN de réactif : `proxy()` laisse passer intact tout objet dont le prototype n'est ni
+// `Object.prototype` ni `Array.prototype` (`svelte/src/internal/client/proxy.js:51`). Le Set
+// marchait, `estFavorite()` disait vrai — et le cœur ne se repeignait pas, l'écran Favoris
+// non plus, son `$derived` ne lisant aucune source. Le commentaire ci-dessus affirmait donc
+// une réactivité que le code n'avait pas. Trouvé le 2026-12-06 par la règle née de la même
+// faute sur la sélection de pistes ; tenu par `tests/architecture/etat-dui-reactif.test.ts`.
 
+import { SvelteSet } from 'svelte/reactivity';
 import {
   addToPlaylist,
   createPlaylist,
@@ -28,7 +37,7 @@ import {
 } from '../../ipc/client';
 
 let lesPlaylists = $state.raw<readonly Playlist[]>([]);
-const lesFavoris = $state(new Set<string>());
+const lesFavoris = new SvelteSet<string>();
 let chargees = $state(false);
 
 export function playlists(): readonly Playlist[] {

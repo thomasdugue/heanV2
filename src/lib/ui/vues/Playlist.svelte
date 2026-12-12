@@ -19,7 +19,8 @@
   import { indexParChemin } from '../../library/etat.svelte';
   import { estFavorite, playlistParId, reordonnerUnePlaylist } from '../../library/collections.svelte';
   import { gestes } from '../gestes';
-  import { cibleVisee, neViserPlus, saisir, viser } from '../glisser.svelte';
+  import { auClicDelegue, auMenuDelegue, auPresseDelegue, estSelectionnee } from '../lignes';
+  import { cibleVisee, neViserPlus, viser } from '../glisser.svelte';
   import { poserUnAvis } from '../avis.svelte';
   import { ouvrirLePanneau } from '../../etat/panneau.svelte';
   import { ouvrirLeRetour } from '../../etat/retour.svelte';
@@ -29,12 +30,12 @@
   interface Props {
     id: number;
     enLecture: string | null;
-    onrenommer: () => void;
-    onsupprimer: () => void;
     onretirer: (chemin: string) => void;
+    /** Ouvre le menu « … » de l'en-tête : Rename / Export M3U / Delete, comme la planche. */
+    onmenu: (e: MouseEvent) => void;
   }
 
-  let { id, enLecture, onrenommer, onsupprimer, onretirer }: Props = $props();
+  let { id, enLecture, onretirer, onmenu }: Props = $props();
 
   let saisie = $state('');
 
@@ -96,28 +97,16 @@
     viser(cle, (bougees) => void reordonner(index, bougees));
   }
 
-  function auPresse(e: MouseEvent): void {
-    const ligne = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
-    const piste = ligne ? pistes[Number(ligne.dataset.index)] : undefined;
-    if (piste) saisir([piste], e);
-  }
-
-  function auGeste(e: MouseEvent): void {
-    const cible = e.target as HTMLElement | null;
-    const porteur = cible?.closest<HTMLElement>('[data-action]');
-    const ligne = cible?.closest<HTMLElement>('[data-index]');
-    if (!porteur || !ligne) return;
-    const index = Number(ligne.dataset.index);
-    const piste = pistes[index];
-    if (!piste) return;
-    const action = porteur.dataset.action;
-    if (action === 'favori') gestes.basculerFavori(piste.path);
-    else if (action === 'file') gestes.ajouterALaFile([piste]);
-    else if (action === 'retirer') onretirer(piste.path);
-    else if (action === 'menu') {
-      gestes.ouvrirLeMenu({ genre: 'piste', pistes: [piste], contenant: id, index }, e);
-    } else if (e.detail >= 2) gestes.jouer(pistes, index, playlist?.nom ?? '');
-  }
+  /**
+   * Ce que les lignes savent de leur liste. `contenant` est ce qui met « Remove from this
+   * playlist » dans le menu, et `retirer` est le bouton de la ligne.
+   */
+  const liste = $derived({
+    pistes,
+    origine: playlist?.nom ?? '',
+    contenant: id,
+    retirer: onretirer,
+  });
 </script>
 
 {#if !playlist}
@@ -163,14 +152,19 @@
         <Bouton onclick={() => gestes.jouer(pistes, Math.floor(Math.random() * pistes.length), playlist.nom)}>Shuffle</Bouton>
         <Bouton onclick={() => gestes.ajouterALaFile(pistes)}>Add to queue</Bouton>
       {/if}
-      <button type="button" class="ico" aria-label="Rename playlist" title="Rename" onclick={onrenommer}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
-        </svg>
-      </button>
-      <button type="button" class="ico danger" aria-label="Delete playlist" title="Delete" onclick={onsupprimer}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="m19 6-1 14H6L5 6" />
+      <!-- La planche ne pose qu'UN bouton ici, « More playlist actions » : renommer, exporter
+           et supprimer vivent derrière, pas en clair dans l'en-tête. Une corbeille rouge
+           affichée en permanence sur une collection qu'on vient de remplir n'est pas la
+           hiérarchie voulue. -->
+      <button
+        type="button"
+        class="ico"
+        aria-label="More playlist actions"
+        title="More"
+        onclick={onmenu}
+      >
+        <svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true">
+          <circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" />
         </svg>
       </button>
     </div>
@@ -186,8 +180,9 @@
   {:else}
     <div
       class="liste"
-      onclick={auGeste}
-      onmousedown={auPresse}
+      onclick={(e) => auClicDelegue(e, liste)}
+      onmousedown={(e) => auPresseDelegue(e, liste)}
+      oncontextmenu={(e) => auMenuDelegue(e, liste)}
       onmousemove={auSurvol}
       onmouseleave={() => pistes.forEach((_, i) => neViserPlus(`rang:${i}`))}
       role="presentation"
@@ -200,6 +195,7 @@
             numero={i + 1}
             index={i}
             enLecture={piste.path === enLecture}
+            selectionnee={estSelectionnee(piste.path)}
             favorite={estFavorite(piste.path)}
             avecRetrait
           />
@@ -295,9 +291,5 @@
   .ico:hover {
     background: var(--glass-md);
     color: var(--color-text);
-  }
-
-  .ico.danger:hover {
-    color: var(--color-error-muted);
   }
 </style>

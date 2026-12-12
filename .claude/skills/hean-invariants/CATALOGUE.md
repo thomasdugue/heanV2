@@ -1,4 +1,4 @@
-# Catalogue des invariants — les 31 fiches
+# Catalogue des invariants — les 32 fiches
 
 <!-- Lu par `tools/check-invariants.mjs`, `tools/check-comptes.mjs` et `tools/gen/couverture.mjs`,
      conjointement avec SKILL.md. Garder le format `### INV-NN` + les quatre champs. -->
@@ -561,5 +561,31 @@ dette **visible**, que `./check` recompte à chaque passage.
   Correctif : la modale est posée par `App.svelte`, à la racine ; l'écran qui en a besoin la
   **demande** par une fonction de rappel au lieu de l'héberger.
 
----
 
+### INV-32 — Un état d'UI partagé qui pilote un affichage doit lire un signal
+
+- pile : test
+- gravité : 🟡 AVERTISSEMENT
+- couverture : architecture `etat-dui-reactif.test.ts` — deux moitiés qui ne se remplacent pas :
+  l'interdit de forme sur tout `src/` (`$state(new Set|Map|Date|URL(…))`, les quatre
+  constructeurs que `proxy()` laisse passer) et sa contrepartie sur la sélection, qui a payé
+  la règle (`SvelteSet` importé, aucun `Set` ordinaire à côté — sans quoi remplacer l'un par
+  l'autre remettrait le défaut en place en passant au vert). **Ce que ce test ne peut pas
+  prouver est écrit dans son en-tête** : la réactivité de `SvelteSet` vit DANS
+  `svelte/reactivity`, pas dans notre code émis, donc le corps compilé de `estSelectionnee`
+  ne porte aucun `$.get(` même quand tout est juste — une assertion qui en exigerait un
+  échouerait sur du code correct. Essayée, retirée, consignée.
+- pourquoi : né le 2026-12-06, mesuré sur le code émis en mode client. **`$state(new Set())`
+  ne rend rien de réactif** : `proxy()` retourne intact tout objet dont le prototype n'est ni
+  `Object.prototype` ni `Array.prototype` (`svelte/src/internal/client/proxy.js:51-54`), et
+  `Set.prototype` sort par cette porte — sans erreur, sans avertissement. **Deux états étaient
+  écrits ainsi**, et les deux pilotaient un affichage : la sélection de pistes, le jour où elle
+  entrait dans les cinq listes, et les favoris, depuis la phase 3. Les `Set` fonctionnaient,
+  `estSelectionnee()` et `estFavorite()` disaient vrai — et aucune ligne ne se repeignait, le
+  cœur restant éteint sous le clic et l'écran Favoris ne se remplissant qu'après une
+  navigation. **18 tests unitaires et 3 d'architecture étaient verts.** C'est la famille de
+  l'accueil noir et muet (`bibliotheque-reactive.test.ts`) et le mode de défaut d'INV-30 : une
+  fonction qui a l'air présente et ne l'est pas se signale moins qu'une panne franche. Relevé
+  par `invariant-guardian` sur le diff qui livrait la sélection.
+
+---

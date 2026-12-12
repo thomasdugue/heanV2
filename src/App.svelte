@@ -200,15 +200,18 @@
       {recemment}
       piste={pisteCourante}
       onjouerPause={() => void lecture.jouerOuPause()}
-      onrenommerPlaylist={(id) => {
-        const p = col.playlistParId(id);
-        if (p) demande = { genre: 'renommer', id: p.id, nom: p.nom };
-      }}
-      onsupprimerPlaylist={(id) => {
-        const p = col.playlistParId(id);
-        if (p) demande = { genre: 'supprimer', id: p.id, nom: p.nom };
-      }}
       onretirerDePlaylist={(id, chemin) => void avec(() => col.retirerDUnePlaylist(id, [chemin]))}
+      onmenuDePlaylist={(id, e) => {
+        // Même menu que le clic droit de la barre latérale, moins « Play » et « Add to
+        // queue » : l'en-tête les porte déjà en boutons.
+        menu = {
+          x: e.clientX,
+          y: e.clientY,
+          entrees: entreesDePlaylist(false, true),
+          cible: null,
+          playlist: id,
+        };
+      }}
     />
   </main>
 

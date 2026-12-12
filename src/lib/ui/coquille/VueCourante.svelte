@@ -27,9 +27,9 @@
     /** Les clés d'album les plus récemment entrées en bibliothèque, venues de la base. */
     recemment: readonly string[];
     onjouerPause: () => void;
-    onrenommerPlaylist: (id: number) => void;
-    onsupprimerPlaylist: (id: number) => void;
     onretirerDePlaylist: (id: number, chemin: string) => void;
+    /** Le menu « … » de l'en-tête d'une playlist, ouvert à la position du clic. */
+    onmenuDePlaylist: (id: number, e: MouseEvent) => void;
   }
 
   let {
@@ -38,9 +38,8 @@
     erreur,
     recemment,
     onjouerPause,
-    onrenommerPlaylist,
-    onsupprimerPlaylist,
     onretirerDePlaylist,
+    onmenuDePlaylist,
   }: Props = $props();
 
   const courante = $derived(vue());
@@ -66,8 +65,7 @@
   <PlaylistVue
     id={courante.id}
     {enLecture}
-    onrenommer={() => onrenommerPlaylist(courante.id)}
-    onsupprimer={() => onsupprimerPlaylist(courante.id)}
     onretirer={(chemin) => onretirerDePlaylist(courante.id, chemin)}
+    onmenu={(e) => onmenuDePlaylist(courante.id, e)}
   />
 {/if}

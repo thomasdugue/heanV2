@@ -14,7 +14,11 @@ export default defineConfig({
   server: {
     port: 1420,
     strictPort: true,
-    watch: { ignored: ['**/src-tauri/**'] },
+    // `.claude/worktrees/` contient des copies complètes du dépôt, chacune avec son
+    // `tsconfig.json`, son `index.html` et son `dist/`. Surveillées, elles déclenchent des
+    // « changed tsconfig file detected » en rafale, chacun forçant un rechargement complet,
+    // jusqu'à faire tomber le serveur de dev. Elles ne sont pas des sources de l'app.
+    watch: { ignored: ['**/src-tauri/**', '**/.claude/**'] },
   },
   build: {
     // macOS 11+ seulement (ADR 0002) : la WebView est WebKit, pas besoin de transpiler plus bas.

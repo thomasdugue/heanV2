@@ -2,7 +2,7 @@
 
 <!-- FICHIER GÉNÉRÉ — NE PAS ÉDITER. Source : .claude/skills/hean-invariants/SKILL.md + CATALOGUE.md. Régénérer : npm run gen -->
 
-31 règles : 6 rayées par construction, 23 devenues des tests, 2 irréductibles.
+32 règles : 6 rayées par construction, 24 devenues des tests, 2 irréductibles.
 En V1, **3 sur 20** étaient couvertes par un test.
 
 | # | Règle | Pile | Gravité | Ce qui la protège |
@@ -38,3 +38,4 @@ En V1, **3 sur 20** étaient couvertes par un test.
 | INV-29 | Aucune donnée sensible dans un fichier suivi par git | 🧪 test | 🔴 BLOQUANT | architecture `aucune-donnee-sensible.test.ts` |
 | INV-30 | Un contrôle dont la valeur est sondée ne se relit pas pendant qu'on le manipule | 🧪 test | 🟡 AVERTISSEMENT | planifiée (phase 4) — **et la matière existe déjà**, les deux curseurs de |
 | INV-31 | Une modale ne vit jamais à l'intérieur d'une surface en verre | 🧪 test | 🟡 AVERTISSEMENT | planifiée (phase 4) — le détecteur doit remonter le graphe des composants |
+| INV-32 | Un état d'UI partagé qui pilote un affichage doit lire un signal | 🧪 test | 🟡 AVERTISSEMENT | architecture `etat-dui-reactif.test.ts` — deux moitiés qui ne se remplacent pas : |

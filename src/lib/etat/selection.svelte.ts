@@ -3,8 +3,22 @@
 // Un `Set` de chemins, et un **point d'ancrage** — la dernière piste cliquée sans modificateur.
 // L'ancrage est ce que V1 n'avait pas : sans lui, `Shift`+clic part de la première piste
 // sélectionnée, ce qui donne une plage fausse dès qu'on a cliqué ailleurs entre-temps.
+//
+// **`SvelteSet` et non `$state(new Set())`**, et c'est tout sauf un détail de style : la
+// seconde forme n'est PAS réactive. `proxy()` rend intact tout objet dont le prototype n'est
+// ni `Object.prototype` ni `Array.prototype` (`svelte/src/internal/client/proxy.js:51`), donc
+// `Set.prototype` sort par cette porte — sans erreur, sans avertissement. Le Set fonctionnait,
+// la sélection était juste, et AUCUNE ligne ne se repeignait : `estSelectionnee()` ne lisait
+// aucun signal, donc `class:selectionnee` n'était jamais réévalué. Relevé par
+// `invariant-guardian` le 2026-12-06 sur le code émis en mode client, le jour où la sélection
+// est entrée dans les cinq listes — 18 tests unitaires et 3 d'architecture étaient verts.
+// `SvelteSet` crée une source PAR CLÉ : un clic n'invalide donc pas les 3 000 lignes d'une
+// playlist rendue à la main, seulement les deux qui changent d'état. Tenu par
+// `tests/architecture/etat-dui-reactif.test.ts`.
 
-const choisies = $state(new Set<string>());
+import { SvelteSet } from 'svelte/reactivity';
+
+const choisies = new SvelteSet<string>();
 let ancre = $state<string | null>(null);
 
 export function selection(): ReadonlySet<string> {

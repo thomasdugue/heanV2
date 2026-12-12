@@ -139,6 +139,17 @@ describe('ce que les menus montrent', () => {
     expect(ids(e.filter((x) => x.destructive === true))).toEqual(['supprimer']);
   });
 
+  it("le menu « … » de l'en-tête : Rename, Export M3U, Delete, sans séparateur en tête", () => {
+    // La planche ne met que ces trois verbes derrière le « … » : « Play » et « Add to queue »
+    // sont déjà des boutons visibles de l'en-tête, les répéter ferait deux chemins pour le
+    // même verbe à 20 px d'écart.
+    const e = entreesDePlaylist(false, true);
+    expect(libelles(e)).toEqual(['Rename', 'Export M3U', 'Delete playlist']);
+    // Un séparateur sur la PREMIÈRE entrée dessinerait un filet flottant en haut du menu.
+    expect(e[0]?.separateurAvant ?? false).toBe(false);
+    expect(ids(e.filter((x) => x.destructive === true))).toEqual(['supprimer']);
+  });
+
   it('une playlist système ne se renomme ni ne se supprime', () => {
     // La règle de V1 : `playlist.isSystem || playlist.id === 'favorites'`.
     expect(ids(entreesDePlaylist(true))).toEqual(['jouerPlaylist', 'filePlaylist', 'exporter']);
@@ -167,25 +178,55 @@ function espion(): { trace: string[]; capacites: actions.Capacites } {
       choisirUnePlaylist: (pistes) => dire(`choisir ${pistes.length}`),
       creerDepuis: async (nom, chemins) => dire(`creer ${nom} ${chemins.length}`),
       retirerDeLaFile: (index) => dire(`retirerFile ${index}`),
-      retirerDUnePlaylist: async (contenant, chemin) => dire(`retirerPlaylist ${contenant} ${chemin}`),
+      retirerDUnePlaylist: async (contenant, chemins) =>
+        dire(`retirerPlaylist ${contenant} ${chemins.join('+')}`),
       exclure: async (chemin) => dire(`exclure ${chemin}`),
     },
   };
 }
+
+/**
+ * Les entrées qui appellent leur capacité UNE FOIS PAR PISTE, et pourquoi.
+ *
+ * `exclure` écrit dans la base à chaque appel et l'exclusion est définitive (INV-06) : les
+ * lancer en série garantit qu'un échec au milieu laisse un état lisible, ce qu'un appel
+ * groupé ne donnerait pas. Toute autre entrée doit appeler une fois, lot compris.
+ */
+const BOUCLENT = new Set(['exclure']);
 
 describe('ce que les entrées font', () => {
   it('aucune entrée affichée ne reste muette — c’est le défaut de V1', async () => {
     const cibles = [
       { genre: 'piste' as const, pistes: [a1], contenant: 7, index: 2 },
       { genre: 'file' as const, pistes: [a1], index: 2 },
+      // La sélection multiple, entrée dans les cinq listes le 2026-12-06 : un menu qui
+      // annonce « Play 2 tracks » et ne branche rien est le même défaut, au pluriel.
+      { genre: 'piste' as const, pistes: [a1, a2], contenant: 7, index: 2 },
     ];
     for (const cible of cibles) {
       for (const entree of entreesDuMenu(cible)) {
         const { trace, capacites } = espion();
         await actions.surDesPistes(entree.id, cible, capacites);
-        expect(trace, `${cible.genre}/${entree.id}`).toHaveLength(1);
+        // Un appel par entrée, exactement — et les entrées qui bouclent sont NOMMÉES, avec
+        // leur raison. Un `toBeGreaterThanOrEqual(1)` au pluriel aurait couvert les deux
+        // sens à la fois : une entrée qui appelle N fois là où une suffit est le défaut
+        // qu'on vient de corriger sur « Remove from this playlist », à l'envers.
+        const attendu = BOUCLENT.has(entree.id) ? cible.pistes.length : 1;
+        expect(trace, `${cible.genre}/${entree.id}`).toHaveLength(attendu);
       }
     }
+  });
+
+  it('« Remove from this playlist » retire TOUT le lot, en un seul appel', async () => {
+    // Le défaut de V1, celui que le menu multiple rendait invisible : l'étiquette disait
+    // douze, `panels.js` n'en retirait qu'une. Ici l'étiquette et l'action comptent pareil.
+    const cible = { genre: 'piste' as const, pistes: [a1, a2], contenant: 7 };
+    expect(
+      entreesDuMenu(cible).find((e) => e.id === 'retirerPlaylist')?.libelle,
+    ).toBe('Remove 2 from this playlist');
+    const { trace, capacites } = espion();
+    await actions.surDesPistes('retirerPlaylist', cible, capacites);
+    expect(trace).toEqual([`retirerPlaylist 7 ${a1.path}+${a2.path}`]);
   });
 
   it('un album et un ensemble : chaque verbe appelle quelque chose', async () => {

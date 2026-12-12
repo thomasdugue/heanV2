@@ -154,6 +154,16 @@ pub fn run() {
         .setup(move |app| {
             builder.mount_events(app);
             tracing::info!(version = env!("CARGO_PKG_VERSION"), base = %base.display(), "Hean démarre");
+            // Outils de développement : WKWebView n'offre aucun autre accès à l'inspecteur
+            // (pas de menu Développement, pas de raccourci), et « Inspect Element » du menu
+            // natif disparaît dès qu'une vue intercepte le clic droit. Debug uniquement.
+            #[cfg(debug_assertions)]
+            {
+                use tauri::Manager as _;
+                if let Some(f) = app.get_webview_window("main") {
+                    f.open_devtools();
+                }
+            }
             Ok(())
         })
         .run(tauri::generate_context!())

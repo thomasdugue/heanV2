@@ -93,7 +93,17 @@
     <span class="vignette vide" aria-hidden="true"></span>
   {/if}
 
-  <div class="quoi">
+  <!-- Le menu vit aussi sur le titre : la pochette seule ne suffit pas, c'est le nom que
+       l'on vise. Les deux ouvrent le même menu de piste. -->
+  <div
+    class="quoi"
+    role="presentation"
+    oncontextmenu={(e) => {
+      if (!piste) return;
+      e.preventDefault();
+      gestes.ouvrirLeMenu({ genre: 'piste', pistes: [piste] }, e);
+    }}
+  >
     {#if piste}
       <span class="titre">{piste.titre}</span>
       <button

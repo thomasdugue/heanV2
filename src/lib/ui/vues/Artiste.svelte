@@ -19,7 +19,7 @@
   import { ouvrirLePanneau } from '../../etat/panneau.svelte';
   import { ouvrirLeRetour } from '../../etat/retour.svelte';
   import { gestes } from '../gestes';
-  import { saisir } from '../glisser.svelte';
+  import { auClicDelegue, auMenuDelegue, auPresseDelegue, estSelectionnee } from '../lignes';
   import { cibleDAlbum, cibleDArtiste } from '../cibles';
   import { duree } from '../affichage';
 
@@ -71,27 +71,8 @@
     gestes.ouvrirLeMenu(cibleDArtiste(trouve), e);
   }
 
-  /** Un `mousedown` sur une ligne arme le glissement vers une playlist (V005, PLAT-4). */
-  function auPresse(e: MouseEvent): void {
-    const ligne = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
-    const piste = ligne ? isolees[Number(ligne.dataset.index)] : undefined;
-    if (piste) saisir([piste], e);
-  }
-
-  function auGeste(e: MouseEvent): void {
-    const cible = e.target as HTMLElement | null;
-    const porteur = cible?.closest<HTMLElement>('[data-action]');
-    const ligne = cible?.closest<HTMLElement>('[data-index]');
-    if (!porteur || !ligne) return;
-    const index = Number(ligne.dataset.index);
-    const piste = isolees[index];
-    if (!piste) return;
-    const action = porteur.dataset.action;
-    if (action === 'favori') gestes.basculerFavori(piste.path);
-    else if (action === 'file') gestes.ajouterALaFile([piste]);
-    else if (action === 'menu') gestes.ouvrirLeMenu({ genre: 'piste', pistes: [piste], index }, e);
-    else if (e.detail >= 2) gestes.jouer(isolees, index, artiste);
-  }
+  /** Les pistes isolées sont une liste de lignes comme les autres : `ui/lignes` les tient. */
+  const liste = $derived({ pistes: isolees, origine: artiste });
 </script>
 
 {#if !trouve}
@@ -161,13 +142,22 @@
 
     {#if isolees.length > 0}
       <h2>Single tracks</h2>
-      <div class="liste" onclick={auGeste} onmousedown={auPresse} role="presentation">
+      <!-- Le clic droit manquait ici comme sur la page Album : cette liste est rendue à la
+           main, donc elle n'héritait pas le geste de `ListeVirtuelle`. -->
+      <div
+        class="liste"
+        onclick={(e) => auClicDelegue(e, liste)}
+        onmousedown={(e) => auPresseDelegue(e, liste)}
+        oncontextmenu={(e) => auMenuDelegue(e, liste)}
+        role="presentation"
+      >
         {#each isolees as piste, i (piste.path)}
           <LignePiste
             {piste}
             numero={i + 1}
             index={i}
             enLecture={piste.path === enLecture}
+            selectionnee={estSelectionnee(piste.path)}
             favorite={estFavorite(piste.path)}
           />
         {/each}

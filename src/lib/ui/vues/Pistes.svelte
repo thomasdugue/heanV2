@@ -19,12 +19,10 @@
   import EtatVide from '../composants/EtatVide.svelte';
   import { toutesLesPistes } from '../../library/etat.svelte';
   import { estFavorite } from '../../library/collections.svelte';
-  import { cliquer, estSelectionnee, selection } from '../../etat/selection.svelte';
-  import { gestes } from '../gestes';
-  import { saisir } from '../glisser.svelte';
+  import { auClicDeLigne, auMenuDeLigne, auPresseDeLigne, estSelectionnee } from '../lignes';
   import { ouvrirLePanneau } from '../../etat/panneau.svelte';
   import { ouvrirLeRetour } from '../../etat/retour.svelte';
-  import { estDistant, type Track } from '../../../ipc/client';
+  import { estDistant } from '../../../ipc/client';
 
   interface Props {
     /** Le chemin de la piste en cours, pour l'égaliseur et le liseré. */
@@ -109,38 +107,8 @@
   const chemins = $derived(pistes.map((p) => p.path));
   const indexEnLecture = $derived(enLecture === null ? null : chemins.indexOf(enLecture));
 
-  /**
-   * Ce sur quoi un geste porte : la sélection si la piste visée en fait partie, cette piste
-   * seule sinon. C'est la règle de V1, et elle vaut pour les TROIS chemins — le bouton « ⋯ »,
-   * le clic droit et le glissement. Le clic droit l'ignorait : un menu « Remove from library »
-   * sur douze pistes sélectionnées n'en retirait qu'une.
-   */
-  function lotDe(piste: Track): readonly Track[] {
-    const choisies = selection();
-    return choisies.has(piste.path) ? pistes.filter((p) => choisies.has(p.path)) : [piste];
-  }
-
-  function auGeste(action: string, index: number, e: MouseEvent): void {
-    const piste = pistes[index];
-    if (!piste) return;
-    if (action === 'favori') {
-      gestes.basculerFavori(piste.path);
-      return;
-    }
-    if (action === 'file') {
-      gestes.ajouterALaFile([piste]);
-      return;
-    }
-    if (action === 'menu') {
-      gestes.ouvrirLeMenu({ genre: 'piste', pistes: lotDe(piste), index }, e);
-      return;
-    }
-    // Un clic simple sélectionne ; un double-clic joue. C'est le comportement de V1, et
-    // c'est ce qui rend la sélection multiple utilisable : sans ça, chaque clic relance la
-    // lecture et on ne peut rien sélectionner.
-    cliquer(piste.path, chemins, { commande: e.metaKey || e.ctrlKey, majuscule: e.shiftKey });
-    if (e.detail >= 2) gestes.jouer(pistes, index, 'All tracks');
-  }
+  /** Ce que les lignes savent de leur liste. Les gestes, eux, vivent dans `ui/lignes`. */
+  const liste = $derived({ pistes, origine: 'All tracks' });
 </script>
 
 <div class="tete">
@@ -188,15 +156,9 @@
   <ListeVirtuelle
     total={pistes.length}
     rendu={rendu}
-    onaction={auGeste}
-    onmenu={(index, e) => {
-      const piste = pistes[index];
-      if (piste) gestes.ouvrirLeMenu({ genre: 'piste', pistes: lotDe(piste), index }, e);
-    }}
-    onsaisir={(index, e) => {
-      const piste = pistes[index];
-      if (piste) saisir(lotDe(piste), e);
-    }}
+    onaction={(action, index, e) => auClicDeLigne(action, index, e, liste)}
+    onmenu={(index, e) => auMenuDeLigne(index, e, liste)}
+    onsaisir={(index, e) => auPresseDeLigne(index, e, liste)}
     viser={indexEnLecture}
   />
 {/if}

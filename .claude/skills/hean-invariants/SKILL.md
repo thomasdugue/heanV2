@@ -37,7 +37,7 @@ en **prose** : une phrase dans un document ne peut pas échouer. Un test, si.
 | Pile | Ce que ça veut dire | Combien |
 |---|---|---|
 | **rayé** | L'architecture de V2 rend la faute inexprimable. Plus de règle à retenir. | 6 |
-| **test** | La règle est (ou sera) une vérification exécutable. Elle a quitté les têtes. | 23 |
+| **test** | La règle est (ou sera) une vérification exécutable. Elle a quitté les têtes. | 24 |
 | **irréductible** | Comportement de CoreAudio, de WebKit ou de Gatekeeper. Aucun test ne le prouve. | 2 + 7 pièges |
 
 **La mesure du succès : la pile « irréductible » ne grossit pas, et la pile « test » se
@@ -233,6 +233,18 @@ censé voir.
   rien : l'élargir au bloc ou à ±2 lignes laissait les quatre assertions **vertes**, et la
   règle retombait dans l'état exact qui l'avait fait naître. Deux lignes d'assertion ont suffi.
   Relevé par `invariant-guardian`, qui a rejoué les mutations plutôt que de me croire.
+- **Un geste se branche, il ne se mentionne pas.** 🟡 Septième variante, et la deuxième qui
+  porte sur un **réglage** du détecteur plutôt que sur son corpus, son vocabulaire ou ses
+  données : ici la **position** du motif. Un détecteur qui cherche un nom de fonction à la
+  lettre (`/\bauClicDeLigne\b/`) se laisse satisfaire par deux choses qui ne branchent rien :
+  un **commentaire d'archéologie** (« avant, cette vue appelait `auClicDeLigne` ») et une
+  **ligne morte** — un `const mort = () => auClicDeLigne(…)` que personne n'appelle. Mesuré le
+  2026-12-06 sur `listes-de-pistes.test.ts` : les deux mutations passaient **vert** sur la
+  première version du fichier, donc la vue suivante pouvait oublier ses trois gestes sans rien
+  faire rougir — le mode de défaut exact qui avait coûté la règle. Le motif exige donc une
+  **position de branchement** (`on(?:click|action)={…auClic…`), et les deux mutations sont
+  écrites dans le test, pas dans ce paragraphe. Relevé par `invariant-guardian` le jour de la
+  naissance du test.
 - ⚠️ **Nettoyer l'injection : arbre propre avant, ou copie.** `git checkout <fichier>` pour
   retirer une faute injectée **efface aussi le travail non commité du même fichier**. Payé le
   2026-11-22 : deux modifications perdues, repérées seulement parce qu'un renvoi s'était remis
