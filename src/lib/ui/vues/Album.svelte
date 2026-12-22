@@ -109,6 +109,21 @@
     if (piste) saisir([piste], e);
   }
 
+  /**
+   * Le clic droit sur une ligne ouvre le menu de PISTE. Cette vue rend sa liste à la main au
+   * lieu de passer par `ListeVirtuelle`, qui porte ce geste pour toutes les autres : sans ce
+   * handler, la page Album était la seule liste de l'app sans menu contextuel.
+   */
+  function auMenuDePiste(e: MouseEvent): void {
+    const ligne = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
+    if (!ligne) return;
+    const index = Number(ligne.dataset.index);
+    const piste = pistes[index];
+    if (!piste) return;
+    e.preventDefault();
+    gestes.ouvrirLeMenu({ genre: 'piste', pistes: [piste], index }, e);
+  }
+
   function auGeste(e: MouseEvent): void {
     const cible = e.target as HTMLElement | null;
     const porteur = cible?.closest<HTMLElement>('[data-action]');
@@ -193,7 +208,14 @@
     <!-- La liste et la fiche côte à côte, et qui s'empilent sous 900 px : `flex-wrap` avec
          `420px` de base pour la liste, comme la planche. -->
     <div class="corps">
-      <section class="liste" aria-label="Album tracks" onclick={auGeste} onmousedown={auPresse} role="presentation">
+      <section
+        class="liste"
+        aria-label="Album tracks"
+        onclick={auGeste}
+        onmousedown={auPresse}
+        oncontextmenu={auMenuDePiste}
+        role="presentation"
+      >
         {#each pistes as piste, i (piste.path)}
           <LignePiste
             {piste}

@@ -293,7 +293,7 @@
     padding: 9px var(--sp-md);
     border-radius: var(--radius-sm);
     color: var(--color-text-muted);
-    font-size: var(--fs-label);
+    font-size: var(--fs-body);
     text-align: left;
     transition:
       background-color var(--transition-fast),

@@ -43,15 +43,28 @@ function parChemin(pistes: readonly Track[]): Map<string, Track> {
  * `glisser.svelte.ts` demande à l'extérieur — c'est pourquoi il est éprouvable sans DOM.
  */
 function fausseSouris(): {
-  evenement: (x: number, y: number) => MouseEvent;
+  evenement: (x: number, y: number, cible?: unknown) => MouseEvent;
   bouger: (x: number, y: number) => void;
   lacher: () => void;
   defaire: () => void;
+  defauts: () => number;
 } {
   const ecouteurs = new Map<string, ((e: MouseEvent) => void)[]>();
   const avant = { window: globalThis.window, document: globalThis.document };
-  const evenement = (x: number, y: number): MouseEvent =>
-    ({ button: 0, clientX: x, clientY: y }) as MouseEvent;
+  let defauts = 0;
+  // Un vrai `MouseEvent` porte TOUJOURS `preventDefault` et `target`. Les omettre faisait de
+  // ce double un événement que le code de production ne rencontre jamais : le jour où
+  // `saisir()` a eu besoin des deux, le test est tombé sur le double, pas sur le geste.
+  const evenement = (x: number, y: number, cible: unknown = null): MouseEvent =>
+    ({
+      button: 0,
+      clientX: x,
+      clientY: y,
+      target: cible,
+      preventDefault: () => {
+        defauts += 1;
+      },
+    }) as unknown as MouseEvent;
   const emettre = (nom: string, e: MouseEvent): void => {
     // Le retrait d'un écouteur REMPLACE le tableau stocké au lieu de le modifier : itérer sur
     // celui qu'on tient reste donc sûr, même quand `mouseup` se retire lui-même en passant.
@@ -74,6 +87,7 @@ function fausseSouris(): {
   });
   return {
     evenement,
+    defauts: () => defauts,
     bouger: (x, y) => emettre('mousemove', evenement(x, y)),
     lacher: () => emettre('mouseup', evenement(0, 0)),
     defaire: () => {
@@ -243,9 +257,21 @@ describe('interface', () => {
       const deux = piste({ path: '/m/b.flac', titre: 'Two' });
       const deposees: string[][] = [];
 
+      // 0. Un bouton de la ligne garde son geste : « Add to queue » n'amorce pas un
+      // glissement, et son clic ne doit pas lui être confisqué.
+      const bouton: { closest: (sel: string) => unknown } = {
+        closest: (sel) => (sel.includes('button') ? bouton : null),
+      };
+      saisir([une, deux], souris.evenement(10, 10, bouton));
+      expect(glissement(), 'presser un bouton ne glisse pas').toBeNull();
+      expect(souris.defauts(), 'et le clic du bouton n\u2019est pas confisqu\u00e9').toBe(0);
+
       // 1. On presse. Rien ne glisse encore : un clic ordinaire commence exactement ainsi.
       saisir([une, deux], souris.evenement(10, 10));
       expect(glissement(), 'presser ne glisse pas').toBeNull();
+      // Mais le d\u00e9faut est coup\u00e9 d\u00e8s le `mousedown` : WKWebView commence sa s\u00e9lection de
+      // texte l\u00e0, bien avant le seuil, et une classe pos\u00e9e plus tard arriverait trop tard.
+      expect(souris.defauts(), 'la s\u00e9lection native est coup\u00e9e au mousedown').toBe(1);
 
       // 2. Deux pixels : toujours un clic. C'est le seuil qui rend le clic possible.
       souris.bouger(11, 11);

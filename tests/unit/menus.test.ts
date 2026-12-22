@@ -139,6 +139,17 @@ describe('ce que les menus montrent', () => {
     expect(ids(e.filter((x) => x.destructive === true))).toEqual(['supprimer']);
   });
 
+  it("le menu « … » de l'en-tête : Rename, Export M3U, Delete, sans séparateur en tête", () => {
+    // La planche ne met que ces trois verbes derrière le « … » : « Play » et « Add to queue »
+    // sont déjà des boutons visibles de l'en-tête, les répéter ferait deux chemins pour le
+    // même verbe à 20 px d'écart.
+    const e = entreesDePlaylist(false, true);
+    expect(libelles(e)).toEqual(['Rename', 'Export M3U', 'Delete playlist']);
+    // Un séparateur sur la PREMIÈRE entrée dessinerait un filet flottant en haut du menu.
+    expect(e[0]?.separateurAvant ?? false).toBe(false);
+    expect(ids(e.filter((x) => x.destructive === true))).toEqual(['supprimer']);
+  });
+
   it('une playlist système ne se renomme ni ne se supprime', () => {
     // La règle de V1 : `playlist.isSystem || playlist.id === 'favorites'`.
     expect(ids(entreesDePlaylist(true))).toEqual(['jouerPlaylist', 'filePlaylist', 'exporter']);

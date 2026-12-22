@@ -198,8 +198,13 @@
     animation: cycle-specs 7s var(--ease-smooth) infinite;
   }
 
+  /* Les capitales sont ici et non dans la chaîne passée : c'est ce qui permet au composant de
+     n'en recevoir qu'une seule, au lieu d'une par variante qui finissait par diverger. Et
+     l'interlettrage est celui des planches — 3 px sur 9 px, soit 0,33 em — parce que c'est
+     l'espacement qui fait lire le mot comme une gravure et non comme une étiquette. */
   .mot {
-    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    letter-spacing: 0.33em;
     animation: cycle-mot 7s var(--ease-smooth) infinite;
   }
 

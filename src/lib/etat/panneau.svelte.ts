@@ -16,7 +16,7 @@ export type Panneau = 'file' | 'infos' | 'paroles' | 'egaliseur' | 'reglages';
 export const PANNEAUX: Record<Panneau, { titre: string; largeur: string; pleineHauteur: boolean }> = {
   file: { titre: 'Queue', largeur: 'var(--l-panneau)', pleineHauteur: false },
   egaliseur: { titre: 'Equalizer', largeur: 'var(--l-panneau)', pleineHauteur: false },
-  infos: { titre: 'Track info', largeur: 'var(--l-panneau-large)', pleineHauteur: false },
+  infos: { titre: 'Info', largeur: 'var(--l-panneau-large)', pleineHauteur: false },
   paroles: { titre: 'Lyrics', largeur: 'var(--l-panneau-large)', pleineHauteur: false },
   // Settings est la SEULE exception, et elle a un sens : les quatre autres parlent de ce qui
   // joue, donc la barre de lecture doit rester visible sous eux. Les réglages ne parlent pas

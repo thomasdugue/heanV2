@@ -22,7 +22,7 @@
   //
   // L'ordre est celui de la planche : Audio, Music folders, Network shares, Playback, Keyboard
   // shortcuts, Updates, Privacy, puis About.
-  import Bouton from '../composants/Bouton.svelte';
+  import BoutonMono from '../composants/BoutonMono.svelte';
   import Interrupteur from '../composants/Interrupteur.svelte';
   import { changerUnePreference, preferences } from '../../etat/preferences.svelte';
   import { quitApp } from '../../../ipc/client';
@@ -172,7 +172,7 @@
   <!-- Sur macOS, fermer la fenêtre ne quitte PAS le processus : sans ce bouton, la seule
        sortie depuis l'application est ⌘Q, qu'il faut connaître. La planche le pose en bas. -->
   <div class="quitter">
-    <Bouton onclick={() => void quitApp()}>Quit Hean</Bouton>
+    <BoutonMono danger onclick={() => void quitApp()}>Quit Hean</BoutonMono>
   </div>
 </section>
 
@@ -193,9 +193,9 @@
     margin: 0;
     font-family: var(--font-mono);
     font-size: var(--fs-caption);
-    letter-spacing: 0.18em;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
-    font-weight: 500;
+    font-weight: 400;
     color: var(--color-text-muted);
   }
 
@@ -216,8 +216,8 @@
   }
 
   .lab {
-    font-size: var(--fs-label);
-    color: var(--color-text);
+    font-size: var(--fs-body);
+    color: var(--color-text-secondary);
   }
 
   .desc,
@@ -226,6 +226,12 @@
     font-size: var(--fs-body);
     line-height: 1.6;
     color: var(--color-text-muted);
+  }
+
+  /* La planche mesure la description POSÉE SOUS UN LIBELLÉ, pas la prose d'état isolée : les
+     deux portent la même classe, et seule la première descend à 10 px. */
+  .textes .desc {
+    font-size: var(--fs-caption);
   }
 
   .curseur {

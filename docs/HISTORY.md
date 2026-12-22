@@ -2005,3 +2005,35 @@ cd $HOME/Documents/Thomas/heanV2 && npm run tauri dev
   **4.** Et la grille sort dans **`GrilleReprise.svelte`**, à comportement constant :
   `Accueil.svelte` tombe de **400/400 à 302**. V002 se lit maintenant dans deux fichiers, la
   frontière du test suivant celle du code. Quatre défauts injectés, quatre rouges. `./check` VERT.
+
+- **2026-12-05** (vague 1 de la conformité au canevas) : la revue mesurée entre dans le dépôt
+  (`docs/REVUE-CONFORMITE-CANEVAS-2026-12-05.md`) et ses six premiers oublis sont corrigés, un
+  commit chacun. Le plus visible : la **plaque bit-perfect** n'avait ni capitales ni
+  interlettrage, et `PlaqueBitPerfect` passait **deux chaînes pour le même mot** — c'était la
+  cause, le `text-transform` manquant rendait la divergence visible au lieu de l'absorber. Le
+  **panneau Infos** tenait deux registres : cinq champs en DM Sans rejoignent le mono capitales
+  des trois autres, et la liste passe en **trois colonnes** pour la rangée Year/Track/Genre de la
+  planche. Trois tokens nouveaux dans `tokens-canevas.css` — `--surface-panneau`,
+  `--ombre-panneau`, `--color-text-secondary` — tous nommant une valeur relevée (ADR 0023 §1).
+  `BoutonMono` naît parce que le même glissement s'était produit **trois fois séparément**
+  (`Reset`, `Check`, `Quit Hean`), chacun avec sa feuille de style et aucune nommant le registre ;
+  `Quit Hean` retrouve au passage `--color-error-muted`, et « Not sent » quitte un gris à 3,4:1
+  posé sur du 10 px. Deux hauteurs **écrites** plutôt que déduites (en-tête de panneau, bouton
+  mono) : déduites, elles bougeaient avec les métriques de la fonte. Reporté : la fin d'A7, tout
+  A8, et les quatre points du groupe B, qui attendent Thomas. `./check` VERT.
+
+- **2026-12-05** (les playlists, testées à deux) : protocole en 14 points joué par Thomas, cinq
+  défauts relevés, cinq corrigés. **1.** Le clic droit manquait sur une piste de la page Album et
+  sur le titre dans la barre du player : `Album.svelte` est la seule vue à dessiner sa liste à la
+  main, les autres héritent le geste de `ListeVirtuelle`. **2.** Le glissement peignait le texte en
+  bleu — WKWebView commence sa sélection dès le `mousedown`, avant le seuil : d'où `preventDefault()`
+  là (sauf sur les boutons de la ligne, qui gardent leur geste) et `-webkit-user-drag` sur les
+  lignes **et leurs enfants**, WebKit traînant une image par un chemin qu'ignore `user-select`.
+  **3.** L'en-tête de playlist portait un crayon et une corbeille là où le canevas a un seul
+  **`…`** : Rename / Export M3U / Delete — ce qui donne enfin un chemin à l'export. **4.** Le
+  serveur Vite mourait en boucle, il surveillait les quatre worktrees de `.claude/`. **5.** Et
+  `./check` a vu ce que les tests unitaires ne voyaient pas : V005 tombait sur
+  `e.preventDefault is not a function`, son double de souris n'ayant ni `preventDefault` ni
+  `target` — un événement que la production ne rencontre jamais. Double complété, V005 éprouve
+  les deux moitiés du geste. **Non corrigé, trouvé en chemin** : la sélection multiple n'existe
+  que dans `Pistes.svelte` (F15, déjà 🟠). `./check --fast` vert, hors un lien cassé hérité.

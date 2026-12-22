@@ -111,9 +111,9 @@
     margin: 0;
     font-family: var(--font-mono);
     font-size: var(--fs-caption);
-    letter-spacing: 0.18em;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
-    font-weight: 500;
+    font-weight: 400;
     /* Les titres de section des réglages de V1 étaient à 2,9:1 de contraste ; la revue les a
        remontés au plancher avec les autres gris. */
     color: var(--color-text-muted);

@@ -147,13 +147,17 @@ function entreesDUnEnsemble(): EntreeDeMenu[] {
  * (`playlist.isSystem || playlist.id === 'favorites'`). Il laissait « Rename » — renommer la
  * collection « Favorites » n'a pas de sens, donc elle part aussi, et c'est un écart assumé.
  */
-export function entreesDePlaylist(systeme = false): EntreeDeMenu[] {
-  const out: EntreeDeMenu[] = [
-    { id: 'jouerPlaylist', libelle: 'Play' },
-    { id: 'filePlaylist', libelle: 'Add to queue' },
-  ];
-  if (!systeme) out.push({ id: 'renommer', libelle: 'Rename', separateurAvant: true });
-  out.push({ id: 'exporter', libelle: 'Export M3U', separateurAvant: systeme });
+export function entreesDePlaylist(systeme = false, sansLecture = false): EntreeDeMenu[] {
+  // `sansLecture` sert l'en-tête de la vue Playlist : « Play » et « Add to queue » y sont déjà
+  // des boutons visibles, et la planche ne met que Rename / Export M3U / Delete derrière le
+  // « … ». Les répéter dans le menu ferait deux chemins pour le même verbe à 20 px d'écart.
+  const out: EntreeDeMenu[] = [];
+  if (!sansLecture) {
+    out.push({ id: 'jouerPlaylist', libelle: 'Play' });
+    out.push({ id: 'filePlaylist', libelle: 'Add to queue' });
+  }
+  if (!systeme) out.push({ id: 'renommer', libelle: 'Rename', separateurAvant: !sansLecture });
+  out.push({ id: 'exporter', libelle: 'Export M3U', separateurAvant: systeme && !sansLecture });
   if (!systeme) out.push({ id: 'supprimer', libelle: 'Delete playlist', destructive: true });
   return out;
 }

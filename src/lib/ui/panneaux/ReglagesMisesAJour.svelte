@@ -14,7 +14,7 @@
   // WebView Tauri ouvre la page DANS la fenêtre de l'application, par-dessus le lecteur).
   // Copier une ligne est moins élégant que cliquer ; perdre son écran de musique au profit
   // d'une page GitHub l'est beaucoup moins.
-  import Bouton from '../composants/Bouton.svelte';
+  import BoutonMono from '../composants/BoutonMono.svelte';
   import Interrupteur from '../composants/Interrupteur.svelte';
   import { changerUnePreference, preferences } from '../../etat/preferences.svelte';
   import { checkForUpdate, type Publication } from '../../../ipc/client';
@@ -72,9 +72,9 @@
 
   <div class="ligne">
     <span class="lab">Current version: {version ?? '—'}</span>
-    <Bouton onclick={() => void verifier()} desactive={resultat.genre === 'encours'}>
+    <BoutonMono variante="nu" onclick={() => void verifier()} desactive={resultat.genre === 'encours'}>
       {resultat.genre === 'encours' ? 'Checking…' : 'Check'}
-    </Bouton>
+    </BoutonMono>
   </div>
 
   {#if resultat.genre === 'ajour'}
@@ -106,9 +106,9 @@
     margin: 0;
     font-family: var(--font-mono);
     font-size: var(--fs-caption);
-    letter-spacing: 0.18em;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
-    font-weight: 500;
+    font-weight: 400;
     color: var(--color-text-muted);
   }
 
@@ -127,8 +127,8 @@
   }
 
   .lab {
-    font-size: var(--fs-label);
-    color: var(--color-text);
+    font-size: var(--fs-body);
+    color: var(--color-text-secondary);
   }
 
   .desc {
@@ -136,6 +136,10 @@
     font-size: var(--fs-body);
     line-height: 1.6;
     color: var(--color-text-muted);
+  }
+
+  .textes .desc {
+    font-size: var(--fs-caption);
   }
 
   /* V1 posait cette ligne en ambre. Le blanc plein, ici : la palette de heanV2 est
