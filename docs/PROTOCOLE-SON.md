@@ -195,16 +195,15 @@ jamais piloté ton DAC** : c'est la partie qui reste entièrement à éprouver.
     **Échec** : le son sort mais le DAC affiche une autre fréquence → c'est un
     rééchantillonnage silencieux, le défaut que tout ce travail existe pour fermer.
 
-11bis. **Un DAC qui annonce une fréquence sans la tenir joue quand même, converti.** C'est le
-    cas mesuré sur **tes écouteurs** : ils annoncent 88,2 kHz, Hean le règle, le HAL accepte,
-    et la relecture rend 44,1. Avant le 2026-12-05 la piste ne partait pas du tout. Joue un
-    FLAC en **88,2 kHz** sur eux. Tu dois **entendre le son**, et lire
-    `SRC 24/88 → OUT 44,1 kHz ↓` **sans** le badge bit-perfect. Dans le terminal :
-    `le périphérique n'a pas pris la fréquence demandée : repli sur ce qu'il sert`.
-    **Échec** : le silence, ou un message d'erreur, ou — le pire — la plaque métal
-    « Bit perfect » alors que la sortie tourne à 44,1. ⚠️ **Cette étape est la seule preuve
-    qui existera** : le repli du DAC menteur n'a aucun test automatique, et l'ADR 0024 dit
-    pourquoi il ne peut pas en avoir.
+11bis. **Un FLAC en 88,2 kHz sort en 88,2 kHz sur tes écouteurs.** Cette étape disait
+    l'inverse jusqu'au 2026-12-22 : on les croyait incapables, alors qu'ils mettent 200 à
+    500 ms à changer et que Hean relisait une seule fois, à 100 ms. Joue une piste en
+    44,1 kHz, puis une en **88,2**, puis une en **96**. Chaque fois la fréquence de sortie
+    doit être celle du fichier, et le terminal dire `fréquence du périphérique réglée` avec
+    son `attendu_ms`.
+    **Échec** : `le périphérique n'a pas pris la fréquence demandée` sur ces écouteurs, ou
+    `SRC 24/88 → OUT 44,1 kHz ↓`. ⚠️ Le repli du **vrai** DAC menteur (ADR 0024) n'a donc
+    plus de matériel connu pour l'éprouver : seule la boucle d'attente est testée.
 
 12. **Le mode exclusif s'active, et l'indicateur passe à « Bit-perfect ».** Coche la case.
     Il faut les quatre conditions réunies : pas de rééchantillonnage, volume à 100 %, mode

@@ -199,7 +199,7 @@ impl BackendAudio for BackendCoreAudio {
             self.frequences_dorigine.entry(id).or_insert(actuelle);
             if actuelle != cible {
                 // Ce que le matériel sert VRAIMENT, et non ce qu'on lui a demandé : un DAC
-                // qui annonce 88,2 kHz puis reste à 44,1 n'est pas une panne — c'est un repli
+                // qui annonce une fréquence sans jamais la prendre n'est pas une panne — c'est un repli
                 // de plus, et il s'affiche comme les autres (ADR 0024).
                 frequence::definir_frequence_du_peripherique(id, cible)?
             } else {

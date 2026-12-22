@@ -33,9 +33,19 @@ pub const FREQUENCES_STANDARD: [u32; 8] = [
     44_100, 48_000, 88_200, 96_000, 176_400, 192_000, 352_800, 384_000,
 ];
 
-/// Combien de temps on laisse au matériel pour confirmer un changement de fréquence.
-/// 100 ms, la valeur de V1 : un DAC USB reverrouille sa PLL, ce n'est pas instantané.
-const DELAI_DE_CONFIRMATION: Duration = Duration::from_millis(100);
+/// Le délai avant la première relecture. 100 ms, la valeur de V1 — mais V1 s'arrêtait là.
+const PREMIERE_RELECTURE: Duration = Duration::from_millis(100);
+
+/// L'écart entre deux relectures suivantes : le retard ajouté au démarrage d'une piste.
+const PAS_DE_RELECTURE: Duration = Duration::from_millis(20);
+
+/// Au-delà, le périphérique ne prendra pas la fréquence et on se replie.
+///
+/// Mesuré le 2026-12-22 sur la sortie casque du Mac mini de Thomas, 48 changements : 203 à
+/// 241 ms au repos, **jusqu'à 494 ms** quand ils s'enchaînent. Trois fois le pire cas : seul
+/// un périphérique qui n'obéit pas paie l'attente entière, et elle a lieu dans le fil de
+/// lecture, jamais dans celui de l'écran.
+const ATTENTE_MAX: Duration = Duration::from_millis(1_500);
 
 /// La fréquence à laquelle le périphérique tourne en ce moment.
 pub fn frequence_du_peripherique(id: AudioObjectID) -> Result<u32, ErreurAudio> {
@@ -104,11 +114,37 @@ pub fn meilleure_frequence_supportee(source_hz: u32, supportees: &[u32]) -> u32 
     supportees.iter().copied().max().unwrap_or(44_100)
 }
 
+/// Relit la fréquence jusqu'à ce qu'elle vaille `hz`, ou jusqu'à [`ATTENTE_MAX`]. Rend la
+/// dernière lue et le temps attendu.
+///
+/// La lecture et l'attente sont des paramètres pour qu'un test puisse jouer un matériel lent :
+/// c'est la seule partie de la négociation qui se vérifie sans DAC.
+fn attendre_la_frequence(
+    hz: u32,
+    mut lire: impl FnMut() -> Result<u32, ErreurAudio>,
+    mut dormir: impl FnMut(Duration),
+) -> Result<(u32, Duration), ErreurAudio> {
+    dormir(PREMIERE_RELECTURE);
+    let mut attendu = PREMIERE_RELECTURE;
+    loop {
+        let obtenue = lire()?;
+        if obtenue == hz || attendu >= ATTENTE_MAX {
+            return Ok((obtenue, attendu));
+        }
+        dormir(PAS_DE_RELECTURE);
+        attendu += PAS_DE_RELECTURE;
+    }
+}
+
 /// Règle la fréquence du périphérique, **puis la relit** — et rend celle qu'il sert vraiment.
 ///
 /// La relecture n'est pas de la prudence décorative : `AudioObjectSetPropertyData` peut
 /// rendre `0` sans que le matériel ait suivi, et la différence entre « réglé » et « demandé »
 /// est exactement celle entre bit-perfect et rééchantillonnage silencieux.
+///
+/// **Et une seule relecture ne suffit pas** : le changement est asynchrone. Relu une fois à
+/// 100 ms, un périphérique qui obéit en 200 ms passait pour un DAC incapable — Hean affichait
+/// 44,1 kHz pendant que la sortie passait à 96 (journal du 2026-12-22, 16:08:54).
 ///
 /// **Un périphérique qui n'a pas pris l'ordre n'est pas une panne** — décidé par Thomas le
 /// 2026-12-05 ([ADR 0024](../../../../docs/adr/0024-un-dac-qui-annonce-faux-se-replie.md)) :
@@ -127,9 +163,9 @@ pub fn definir_frequence_du_peripherique(
     let demande = f64::from(hz);
     hal::ecrire(id, &adr, &demande, "régler la fréquence du périphérique")?;
 
-    std::thread::sleep(DELAI_DE_CONFIRMATION);
-
-    let obtenue = frequence_du_peripherique(id)?;
+    let (obtenue, attendu) =
+        attendre_la_frequence(hz, || frequence_du_peripherique(id), std::thread::sleep)?;
+    let attendu_ms = attendu.as_millis() as u64;
     if obtenue != hz {
         // `warn!` et non `error!` : la lecture continue, convertie, et l'écran le dit. C'est
         // la seule trace qui distingue « le DAC a menti » de « le fichier était en 44,1 ».
@@ -137,10 +173,11 @@ pub fn definir_frequence_du_peripherique(
             peripherique = id,
             demandee = hz,
             obtenue,
+            attendu_ms,
             "le périphérique n'a pas pris la fréquence demandée : repli sur ce qu'il sert"
         );
     } else {
-        tracing::info!(peripherique = id, hz, "fréquence du périphérique réglée");
+        tracing::info!(peripherique = id, hz, attendu_ms, "fréquence du périphérique réglée");
     }
     Ok(obtenue)
 }
@@ -154,6 +191,61 @@ mod tests {
             mMinimum: f64::from(min),
             mMaximum: f64::from(max),
         }
+    }
+
+    /// Un périphérique simulé, à 44,1 kHz, qui passe à `cible` après `delai` (`None` : jamais).
+    fn negocier(cible: u32, delai: Option<u64>) -> (u32, Duration) {
+        let horloge = std::cell::Cell::new(Duration::ZERO);
+        attendre_la_frequence(
+            cible,
+            || {
+                let pris = delai.is_some_and(|ms| horloge.get() >= Duration::from_millis(ms));
+                Ok(if pris { cible } else { 44_100 })
+            },
+            |d| horloge.set(horloge.get() + d),
+        )
+        .expect("la lecture simulée n'échoue pas")
+    }
+
+    /// Le défaut du 2026-12-22 : la sortie casque met 200 à 500 ms à changer, et une relecture
+    /// unique à 100 ms la déclarait incapable. Les délais sont ceux mesurés sur le matériel.
+    #[test]
+    fn un_peripherique_lent_nest_pas_un_peripherique_incapable() {
+        for hz in [88_200, 96_000] {
+            for ms in [205, 241, 494] {
+                let (obtenue, attendu) = negocier(hz, Some(ms));
+                assert_eq!(obtenue, hz, "{hz} Hz pris après {ms} ms");
+                assert!(attendu < Duration::from_millis(ms) + PAS_DE_RELECTURE);
+            }
+        }
+    }
+
+    /// Un périphérique rapide ne paie pas l'attente des lents.
+    #[test]
+    fn un_peripherique_rapide_ne_fait_pas_attendre() {
+        assert_eq!(negocier(96_000, Some(50)), (96_000, PREMIERE_RELECTURE));
+    }
+
+    /// Le vrai DAC menteur (ADR 0024) se replie toujours, et en temps borné.
+    #[test]
+    fn un_peripherique_qui_nobeit_jamais_se_replie_en_temps_borne() {
+        assert_eq!(negocier(88_200, None), (44_100, ATTENTE_MAX));
+    }
+
+    /// Un périphérique débranché pendant l'attente rend son erreur tout de suite.
+    #[test]
+    fn une_lecture_qui_echoue_nest_pas_reessayee() {
+        let mut lectures = 0;
+        let rendu = attendre_la_frequence(
+            96_000,
+            || {
+                lectures += 1;
+                Err(ErreurAudio::AucunPeripherique)
+            },
+            |_| {},
+        );
+        assert!(rendu.is_err());
+        assert_eq!(lectures, 1);
     }
 
     /// Le cas usuel : un DAC annonce des fréquences discrètes, une plage par fréquence.
