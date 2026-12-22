@@ -87,7 +87,11 @@ function entreesDePistes(
     out.push({ id: 'retirerFile', libelle: 'Remove from queue', separateurAvant: true });
   }
   if (contenant !== undefined) {
-    out.push({ id: 'retirerPlaylist', libelle: 'Remove from this playlist', separateurAvant: true });
+    out.push({
+      id: 'retirerPlaylist',
+      libelle: plusieurs ? `Remove ${n} from this playlist` : 'Remove from this playlist',
+      separateurAvant: true,
+    });
   }
 
   out.push({

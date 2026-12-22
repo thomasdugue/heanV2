@@ -19,7 +19,8 @@
   import { indexParChemin } from '../../library/etat.svelte';
   import { estFavorite, playlistParId, reordonnerUnePlaylist } from '../../library/collections.svelte';
   import { gestes } from '../gestes';
-  import { cibleVisee, neViserPlus, saisir, viser } from '../glisser.svelte';
+  import { auClicDelegue, auMenuDelegue, auPresseDelegue, estSelectionnee } from '../lignes';
+  import { cibleVisee, neViserPlus, viser } from '../glisser.svelte';
   import { poserUnAvis } from '../avis.svelte';
   import { ouvrirLePanneau } from '../../etat/panneau.svelte';
   import { ouvrirLeRetour } from '../../etat/retour.svelte';
@@ -96,28 +97,16 @@
     viser(cle, (bougees) => void reordonner(index, bougees));
   }
 
-  function auPresse(e: MouseEvent): void {
-    const ligne = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]');
-    const piste = ligne ? pistes[Number(ligne.dataset.index)] : undefined;
-    if (piste) saisir([piste], e);
-  }
-
-  function auGeste(e: MouseEvent): void {
-    const cible = e.target as HTMLElement | null;
-    const porteur = cible?.closest<HTMLElement>('[data-action]');
-    const ligne = cible?.closest<HTMLElement>('[data-index]');
-    if (!porteur || !ligne) return;
-    const index = Number(ligne.dataset.index);
-    const piste = pistes[index];
-    if (!piste) return;
-    const action = porteur.dataset.action;
-    if (action === 'favori') gestes.basculerFavori(piste.path);
-    else if (action === 'file') gestes.ajouterALaFile([piste]);
-    else if (action === 'retirer') onretirer(piste.path);
-    else if (action === 'menu') {
-      gestes.ouvrirLeMenu({ genre: 'piste', pistes: [piste], contenant: id, index }, e);
-    } else if (e.detail >= 2) gestes.jouer(pistes, index, playlist?.nom ?? '');
-  }
+  /**
+   * Ce que les lignes savent de leur liste. `contenant` est ce qui met « Remove from this
+   * playlist » dans le menu, et `retirer` est le bouton de la ligne.
+   */
+  const liste = $derived({
+    pistes,
+    origine: playlist?.nom ?? '',
+    contenant: id,
+    retirer: onretirer,
+  });
 </script>
 
 {#if !playlist}
@@ -191,8 +180,9 @@
   {:else}
     <div
       class="liste"
-      onclick={auGeste}
-      onmousedown={auPresse}
+      onclick={(e) => auClicDelegue(e, liste)}
+      onmousedown={(e) => auPresseDelegue(e, liste)}
+      oncontextmenu={(e) => auMenuDelegue(e, liste)}
       onmousemove={auSurvol}
       onmouseleave={() => pistes.forEach((_, i) => neViserPlus(`rang:${i}`))}
       role="presentation"
@@ -205,6 +195,7 @@
             numero={i + 1}
             index={i}
             enLecture={piste.path === enLecture}
+            selectionnee={estSelectionnee(piste.path)}
             favorite={estFavorite(piste.path)}
             avecRetrait
           />

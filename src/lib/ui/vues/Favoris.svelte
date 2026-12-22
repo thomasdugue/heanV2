@@ -7,8 +7,7 @@
   import EtatVide from '../composants/EtatVide.svelte';
   import { toutesLesPistes } from '../../library/etat.svelte';
   import { favorisChemins } from '../../library/collections.svelte';
-  import { gestes } from '../gestes';
-  import { saisir } from '../glisser.svelte';
+  import { auClicDeLigne, auMenuDeLigne, auPresseDeLigne, estSelectionnee } from '../lignes';
   import { compte } from '../affichage';
 
   interface Props {
@@ -19,14 +18,7 @@
 
   const pistes = $derived(toutesLesPistes().filter((p) => favorisChemins().has(p.path)));
 
-  function auGeste(action: string, index: number, e: MouseEvent): void {
-    const piste = pistes[index];
-    if (!piste) return;
-    if (action === 'favori') gestes.basculerFavori(piste.path);
-    else if (action === 'file') gestes.ajouterALaFile([piste]);
-    else if (action === 'menu') gestes.ouvrirLeMenu({ genre: 'piste', pistes: [piste], index }, e);
-    else if (e.detail >= 2) gestes.jouer(pistes, index, 'Favorites');
-  }
+  const liste = $derived({ pistes, origine: 'Favorites' });
 </script>
 
 <EnteteVue titre="Favorites" compte={compte(pistes.length, 'track')} />
@@ -40,21 +32,22 @@
   <ListeVirtuelle
     total={pistes.length}
     rendu={rendu}
-    onaction={auGeste}
-    onmenu={(index, e) => {
-      const piste = pistes[index];
-      if (piste) gestes.ouvrirLeMenu({ genre: 'piste', pistes: [piste], index }, e);
-    }}
-    onsaisir={(index, e) => {
-      const piste = pistes[index];
-      if (piste) saisir([piste], e);
-    }}
+    onaction={(action, index, e) => auClicDeLigne(action, index, e, liste)}
+    onmenu={(index, e) => auMenuDeLigne(index, e, liste)}
+    onsaisir={(index, e) => auPresseDeLigne(index, e, liste)}
   />
 {/if}
 
 {#snippet rendu(index: number)}
   {@const piste = pistes[index]}
   {#if piste}
-    <LignePiste {piste} numero={index + 1} {index} enLecture={piste.path === enLecture} favorite />
+    <LignePiste
+      {piste}
+      numero={index + 1}
+      {index}
+      enLecture={piste.path === enLecture}
+      selectionnee={estSelectionnee(piste.path)}
+      favorite
+    />
   {/if}
 {/snippet}
