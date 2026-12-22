@@ -39,7 +39,7 @@ les caches de V1. D'où **3 421** pistes ici contre 3 443 au §1 — l'écart n'
 |---|---|---|
 | 44,1 kHz | **2 337** | 68 % |
 | 48 kHz | 345 | |
-| 88,2 kHz | **116** | la fréquence que les écouteurs de Thomas annoncent sans la tenir |
+| 88,2 kHz | **116** | servie par les écouteurs de Thomas, en 200 à 500 ms (corrigé le 2026-12-22) |
 | 96 kHz | 360 | |
 | 176,4 kHz | 1 | |
 | 192 kHz | 258 | |
@@ -50,7 +50,7 @@ les caches de V1. D'où **3 421** pistes ici contre 3 443 au §1 — l'écart n'
 
 - **La règle de choix du repli ne change pas** (question ouverte depuis l'[ADR 0024](adr/0024-un-dac-qui-annonce-faux-se-replie.md), fermée le 2026-12-05). Le raffinement proposé — descendre dans la **même famille** plutôt qu'en changeant de famille, soit 176,4 → 88,2 au lieu de 176,4 → 96, qui est un rapport entier — ne concerne que les 176,4 et 352,8 kHz : **4 pistes sur 3 421**. Thomas a tranché : on ne touche pas.
 - **Le repli vers le HAUT ne concerne aucune piste.** Il demanderait un fichier sous 44,1 kHz, et il n'y en a pas une seule. Le cas du MP3 en 32 kHz, documenté dans `meilleure_frequence_supportee`, est donc théorique ici.
-- **Les 116 pistes en 88,2 kHz sont la mesure du correctif du 2026-12-05.** Sur une sortie qui annonce 88,2 kHz sans la servir, elles ne partaient pas du tout avant lui.
+- **Les 116 pistes en 88,2 kHz sont la mesure du correctif du 2026-12-05.** Sur une sortie qui annonce 88,2 kHz sans la servir, elles ne partaient pas du tout avant lui. ⚠️ **Les écouteurs de Thomas n'en sont pas une** : ils servent 88,2 kHz, mais en plus de 100 ms, et la relecture unique concluait trop tôt (mesuré le 2026-12-22).
 
 ## 2. Dossier de données — 889 Mo
 

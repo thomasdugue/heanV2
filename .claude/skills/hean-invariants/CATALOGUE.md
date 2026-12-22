@@ -1,4 +1,4 @@
-# Catalogue des invariants — les 32 fiches
+# Catalogue des invariants — les 33 fiches
 
 <!-- Lu par `tools/check-invariants.mjs`, `tools/check-comptes.mjs` et `tools/gen/couverture.mjs`,
      conjointement avec SKILL.md. Garder le format `### INV-NN` + les quatre champs. -->
@@ -587,5 +587,26 @@ dette **visible**, que `./check` recompte à chaque passage.
   l'accueil noir et muet (`bibliotheque-reactive.test.ts`) et le mode de défaut d'INV-30 : une
   fonction qui a l'air présente et ne l'est pas se signale moins qu'une panne franche. Relevé
   par `invariant-guardian` sur le diff qui livrait la sélection.
+
+---
+
+### INV-33 — Un appareil audio qui n'a pas encore obéi n'a pas refusé
+
+- pile : test
+- gravité : 🟡 AVERTISSEMENT
+- couverture : planifiée (phase 1) — seule la négociation de fréquence est déjà testée, ni le mode exclusif ni AirPlay.
+  Le test existant est `un_peripherique_lent_nest_pas_un_peripherique_incapable`, dans
+  `frequence.rs`, sur un appareil simulé. Ce qui manque : le mode exclusif (`exclusif.rs`) se
+  relit une seule fois, aussitôt après l'écriture, et l'activation d'AirPlay (`routage.rs`)
+  attend 800 ms sans rien relire. Aucun défaut n'y a été mesuré : c'est à éprouver sur le
+  matériel avant d'y toucher
+- pourquoi : après avoir demandé un changement à un appareil audio, relire son état plusieurs
+  fois, jusqu'à une limite de temps, avant de conclure qu'il a refusé. Né le 2026-12-22, sur le
+  journal de 16:08:54 : la fréquence était relue une seule fois, à 100 ms, alors que les
+  écouteurs de Thomas mettent **203 à 494 ms** à en changer (48 changements mesurés). Un
+  appareil lent passait pour incapable, et du 96 kHz était converti en 44,1 pour rien.
+  La limite de temps compte autant que la répétition : un appareil qui n'obéit jamais existe
+  aussi, et il doit se replier (ADR 0024) au lieu de bloquer la lecture.
+  🟡 et non 🔴 : le son continue, seulement converti. Gravité et règle acceptées par Thomas.
 
 ---

@@ -2053,3 +2053,17 @@ cd $HOME/Documents/Thomas/heanV2 && npm run tauri dev
   repeignait ; même faute **déjà en place sur les favoris**, où le cœur ne changeait jamais.
   `SvelteSet` aux deux endroits, règle **INV-32** née avec son détecteur. Quitter une vue vide la
   sélection. **26 tests** (18 unitaires, 8 d'architecture). `./check` entier VERT.
+
+- **2026-12-22** (la fréquence, relue trop tôt) : le journal de 16:08:54 affichait 96 → 44,1 kHz
+  rééchantillonné, puis la fermeture relisait 96. **Cause confirmée sur le matériel** : 48
+  changements mesurés sur la sortie casque du Mac mini, tous pris, en 203 à 241 ms au repos et
+  jusqu'à 494 ms enchaînés — or `definir_frequence_du_peripherique` relisait une seule fois, à
+  100 ms. Elle relit maintenant toutes les 20 ms, 1,5 s au plus, et journalise `attendu_ms`.
+  **Le constat matériel de l'ADR 0024 était faux** : les écouteurs servent 88,2 kHz (12
+  changements mesurés sur 12, et déjà deux fois dans le journal du 5 décembre à 22:15). Sa
+  décision reste juste pour un DAC qui n'obéit jamais ; MESURES-V1 et l'étape 11bis du
+  protocole sont corrigés. La mesure d'origine n'est pas dans les journaux gardés : même cause
+  par recoupement, pas par relecture de la trace. **4 tests** sur la boucle d'attente, qui se
+  passe du HAL. Entre aussi `VERIFICATION-VAGUE-1-2026-12-05.md`, qui n'existait que sur un Mac. **Trouvé en
+  chemin, non corrigé** : les trois tests de `network/exploration.rs` partagent la `SESSION`
+  globale et se marchent dessus en parallèle (1 échec sur 60 lancements).
